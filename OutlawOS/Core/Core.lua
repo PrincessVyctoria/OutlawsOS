@@ -1388,8 +1388,12 @@ do
         local t = GetTime()
         -- a full cleanup when OutlawOS itself is over its limit (150 MB). If that does not bring it under (it is
         -- real data, not garbage), try again only every half hour rather than stall the game for nothing.
-        if t - (GC.lastMeasure or 0) >= 20 and t - GC.lastFull > (GC.backoff or 120) and idle() then
+        -- The per-addon figure costs 125 to 145 ms, so it is read every 20 seconds only while all Lua memory is
+        -- growing (25 MB or more since the last read) and otherwise every 5 minutes.
+        local grown = (not GC.scanKB) or (kb - GC.scanKB) >= 25600
+        if t - (GC.lastMeasure or 0) >= (grown and 20 or 300) and t - GC.lastFull > (GC.backoff or 120) and idle() then
             GC.lastMeasure = t
+            GC.scanKB = kb
             local mb = addonMB()
             GC.addonMB = mb
             local limit = tonumber(GuildOS.db and GuildOS.db.settings and GuildOS.db.settings.autoGCAddonMB) or GC.LIMIT_MB

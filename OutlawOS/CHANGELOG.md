@@ -1,6 +1,116 @@
-## 2.07.04 (23 Dec 2026) — [Fix] Far fewer guild crate pop-ups
+## 2.12.04 (23 Dec 2026) — [Fix] Far fewer guild crate pop-ups, less memory garbage from guild sync
 
-- **Guild crate pop-ups are rare now.** A guildmate's opening only shows for a Legendary or a gold voucher of 10g or more, and no more than one a minute (it used to be every Epic too). Openings from while you were offline never show when you log in. Your own openings always play. Settings > Guild crate openings still turns them off.
+- **Guild crate pop-ups are rare now:** a guildmate's opening shows only for a Legendary or a gold voucher of 10g or more, and at most one a minute. Before, every Epic and every voucher showed, up to four in a row. Your own openings always show, and Settings > Guild crate openings still turns the rest off.
+- **Nothing from while you were away:** only openings from the last minute count, and no guild crate pop-up shows in the first 90 seconds after a login or reload.
+- **Crate openings cost less:** each guildmate's opening made every client work out the whole guild's Marks again. Openings are now gathered and looked at together, at most once every 10 seconds, and skipped when no pop-up could show and no big voucher is possible.
+- **Every guild message makes far less garbage:** the compression tables are reused from one message to the next. In a test, sending a 300-byte message went from 51 KB of garbage to 2 KB, and reading one from 14 KB to 1.4 KB. What goes over the wire is byte for byte the same, so older versions still understand it.
+- **Guild bank sync:** a bank log from a member who is a few lines behind is recognised without building anything (it made about 400 KB each time).
+
+## 2.12.03 (18 Dec 2026) — [Fix] No festive music in dungeons and raids
+
+- **Instance music:** a member reported no music inside dungeons like Sunken Temple and Blackrock Depths. The Winter Veil music uses the game's own music player, which keeps the zone music silent while it is in use. The festive music no longer starts inside dungeons, raids, battlegrounds or arenas, and when you zone into one OutlawOS lets go of the game's music so the instance's own tune plays. If you are still affected, `/oosmusic` turns OutlawOS music off.
+- **Do this:** quit WoW fully and start it again (2.12.00 brought new files too). Everyone should be on 2.12.03 so the rewards count for them.
+
+## 2.12.02 (18 Dec 2026) — [Fix] Frame prizes show the real frame
+
+- **Frame prizes have a picture:** when a crate gives you a Showcase frame, the reveal card, the crate preview and the watching card now show the actual frame, animated like in the Shop. Before, they showed only a coloured box with the frame's name.
+- **Do this:** quit WoW fully and start it again (2.12.00 brought new files too). Everyone should be on 2.12.02 so the rewards count for them.
+
+## 2.12.01 (18 Dec 2026) — [Fix] Crate chances in Recent Doings make sense
+
+- **Clearer crate chances:** a crate line in Recent Doings now gives the chance of the rarity first and then of that one item, for example (Common 70%, this item 2.7%). Before, only the item's chance was shown, so a Common from a Plain crate looked like a 2.7% long shot and a lone Legendary looked likelier than a Rare. The odds themselves did not change.
+- **Do this:** quit WoW fully and start it again (2.12.00 brought new files too). Everyone should be on 2.12.01 so the rewards count for them.
+
+## 2.12.00 (18 Dec 2026) — [Feature] Less lag with a big guild online
+
+- **Lighter Marks sync:** the ledger batches other members send are checked against what you already hold before any work is done on them, so most of the sync load from Marks (about 20 seconds and 800 MB of garbage in a 90 minute session) is gone.
+- **Less stutter with a big guild online:** rebuilding the Marks figures (which every synced Marks entry could trigger) is about five times faster: each crate tier's prize list is built once per rebuild instead of once per crate, prize ratings are looked up once, the chat line colour is worked out only when a line prints, and the figures are kept for 90 seconds instead of 30. Every crate result is exactly the same as before. The automatic memory cleanup also no longer scans every addon's memory every 20 seconds: it does that only while memory is growing, and otherwise every 5 minutes (the scan itself took 125 to 145 ms).
+- **Do this:** quit WoW fully and start it again (2.11.00 brought new files too). Everyone should be on 2.12.00 so the rewards count for them.
+
+## 2.11.00 (17 Dec 2026) — [Feature] Challenges: daily, weekly, monthly and a guild challenge
+
+- **New Shop tab: Challenges.** 10 daily, 5 weekly and 3 monthly challenges, and 1 challenge for the whole guild each week. Everyone gets the same ones, and a new set comes with each day, week and month (the day and week turn at 7 PM Eastern).
+- **They pay by themselves.** Daily: 10 Marks each. Weekly: 50 Marks and a Fine crate each. Monthly: 150 Marks and a Gilded crate each. A chat line and a pop-up tell you.
+- **What they ask:** earn or spend Marks, open crates, buy things, spin the Lucky Draw, gift Marks or a crate, claim the daily Marks, spend Shards, and clear dungeons (with 3 or more Outlaws, full clears, bosses, Bounty Board). Dungeon ones use the clears OutlawOS logs for you.
+- **Re-roll:** on Daily, Weekly and Monthly, every unfinished challenge has a Re-roll button. It swaps that challenge for a fresh one. You get 3 re-rolls for each of day, week and month. The first is free; the 2nd and 3rd cost Marks (daily 10 and 25, weekly 25 and 60, monthly 50 and 120). Before the Bounty Board starts on 21 Dec, a day has only 2 fresh challenges to swap in.
+- **All 14 profile Frames are new and animated** (Gilded, Frost, Ember, Moss, Royal, Shadow, Thorn, Feather, Sunburst, Rune, Amethyst, Timber, Amber, Dove). They glint, flicker and drift on cards and in the Frame Picker. Shadow now has art.
+- **Animated Shop icons:** the Showcase slots, Showcase Frame, Line Under Name, Roster Tag, Wishlist Slot, Keepsake Swap, Extra Re-roll, Newsroom Shout-Out and Post a Bounty icons are now animated. The Golden Spyglass also has the new 3D picture.
+- **The five crates have new painted pictures with an idle sparkle** (Shop > Crates, Inventory and the Bounty Board pop-up). The open-crate pictures are still the old ones for now.
+- **Crate opening has a golden light burst** when the lid pops, and unclaimed Season Pass rewards get a passing glint.
+- **The OUTLAWOS title in the header shimmers** with a slow sweep of golden light.
+- **Recent Doings shows the chance** of each crate prize, like "Rare (4.2%)".
+- **The OutlawOS Update card has four working pages** (click the dots), and the lamps on the Next Event picture flicker.
+- **Less lag from Marks syncing:** entries from guildmates are now folded in once every few seconds instead of rebuilding everyone's Marks on each message.
+- **The Winter Veil (festival) crate now costs 100 Marks** instead of 250. Crates already bought at 250 still count.
+- **The Kingpin crate now costs 500 Marks** instead of 800. Kingpin crates already bought at 800 still count.
+- **Officers can gift crates:** up to 10 a week each, at most 3 to any one member, from the Admin tab (Crates for one member). The Guildmaster has no limit.
+- **Thank-You Boost now adds 10 Marks** to each of your next 5 gifts (was 8).
+- **Bounty Board pays 25 Marks** to each of the first ten members who clear a bounty (posting still costs 100). Clears before tonight keep what they were paid.
+- **Harder challenges pay more:** dailies 10 to 50 Marks, weeklies 50 to 100, monthlies 150 to 300 (each row shows its own reward). Challenges paid before tonight keep the flat pay.
+- **The Sales report compares crate results to the odds in force** when each crate was opened, so it no longer flags the Winter Veil, Grand and Kingpin crates by mistake.
+- **The Shop's Style tab is now called Buy Cosmetics** and sits right after Crates.
+- **Notoriety now earns 5 Marks per point** (was 3).
+- **Season Pass tiers can be unlocked early with Marks** (8 Marks per Notoriety point the tier asks for) on both the free and Premium rows. The Season Pass tab now sits next to the Shop, before Crates.
+- **Gold voucher chances are a little lower:** 4%, 5%, 7%, 10%, 16% (Plain to Kingpin) and 12% for the festival crate.
+- **The Challenges tab has new painted rows:** carved wooden plaques, a gold progress gauge that turns hot near the end, difficulty gems, a coin by each reward, and wax seals that stamp when you finish.
+- **3D keepsakes:** the spyglass, passport, lantern, cloak and ticket are new painted 3D objects that sit on the Showcase pedestals.
+- **The guild challenge** is counted from everyone's Marks records. Everyone who helped at all gets a Kingpin crate when the guild reaches the goal, and the top three helpers a Gilded crate on top, paid when the week is over. The tab shows the total, your part and the top helpers.
+- **Starts Fri 18 Dec** (7 PM Eastern Thursday). Earlier play does not count. Bounty Board challenges start with the Monday 21 Dec board.
+- **Do this: quit WoW fully and start it again** (new files). Everyone should be on 2.11.00 so the rewards count for them.
+
+## 2.10.00 (17 Dec 2026) — [Feature] Raffle and anniversary crates, Open all, voucher reminders, free-crate report
+
+- **Raffle crate:** everyone who entered the Sunday raffle and did not win gets a free Plain crate once the draw is over (3 places drawn and 15 minutes quiet). A pop-up tells you. From the Sunday 20 Dec raffle.
+- **Anniversary crate:** a free Grand crate on the day you joined the guild, once a year, and up to 3 days late if you were away. It uses the join date OutlawOS already holds, so it only works for members whose join date it knows.
+- **Open all:** Shop > Inventory has an Open all button when you have 2 or more crates waiting. It opens them all at once without the show and lists what you got.
+- **Voucher reminder for officers:** a chat line at login, when new vouchers arrive and every hour while any are unpaid, with the total and the age of the oldest.
+- **Sales report:** a new part shows crates bought against free ones (daily, Bounty Board, raffle, anniversary, festival, guild gifts), and vouchers won, paid and unpaid.
+- **Already there:** the drop rates are in Shop > Crates (the Drop rates button), and bought crates can be gifted from each crate's Gift button. Free crates cannot be gifted on, on purpose.
+- **Do this:** `/reload` is enough. Everyone should be on 2.10.00 so the crates count for them.
+
+## 2.09.02 (17 Dec 2026) — [Fix] A pop-up for your Bounty Board crate
+
+- **A pop-up now tells you the moment a Bounty Board clear pays a crate:** "You received a Fine crate for completing a Bounty Board dungeon!" It shows the crate's picture, its name in its own colour and a gold-edged frame.
+- Click it to open your Inventory, or leave it and it fades after 10 seconds. If more than one arrives in a row they show one after another.
+- **Do this:** `/reload` is enough.
+
+## 2.09.01 (17 Dec 2026) — [Fix] The Bounty Board crate arrives the moment you finish the dungeon
+
+- **The free crate for a Bounty Board clear now drops as soon as OutlawOS logs the clear,** instead of at the next login or half-hour check. You see the chat line right away.
+- Clears an officer types in or pastes later still pay at the next check, as before.
+- **Do this:** `/reload` is enough.
+
+## 2.09.00 (17 Dec 2026) — [Feature] A random crate for every Bounty Board clear
+
+- **Clear a Bounty Board dungeon and you get a random crate.** It lands in Shop > Inventory and OutlawOS tells you in chat. You get one per board dungeon per week, so up to 8 a week.
+- **Which crate:** Plain 50%, Fine 30%, Gilded 14%, Grand 5%, Kingpin 1%. It is rolled from your clear, so nobody can pick.
+- It uses the same clears the Bounty Board already counts for you (the ones OutlawOS logs, and the ones officers type in or paste). It checks at login and every half hour.
+- **Starts with the Monday 21 Dec board.** Clears before that do not pay a crate.
+- **Do this:** `/reload` is enough. Everyone should be on 2.09.00 so the crates count for them.
+
+## 2.08.01 (17 Dec 2026) — [Fix] Lucky Draw every 12 hours, better Thank-you boost
+
+- **The Lucky Draw is free every 12 hours** (it was once every 7 days by mistake). The screen now says so.
+- **The Thank-you boost is better:** it now covers your next 5 gifts of 5 Marks or more (was 3), and each carries 8 extra Marks (was 5), so up to 40 extra Marks in all (was 15). Price is still 50 Marks. Boosts already bought count with the new numbers.
+- **Do this:** `/reload` is enough. Everyone should be on 2.08.01 so their Marks agree.
+
+## 2.08.00 (17 Dec 2026) — [Feature] One free Plain crate every day
+
+- **Everyone gets 1 free Plain crate a day.** It waits in Shop > Inventory and counts as a normal Plain crate. It does not stack: it can only be opened on its own day (the same day as the daily 25 Marks, which changes at 7 PM Eastern), so a missed one is gone and you never hold more than one.
+- Free crates cost nothing and do not touch your Marks balance. Today's crate is there from this update.
+- **Do this:** `/reload` is enough. Everyone should be on 2.08.00 so the free crate counts for them.
+
+## 2.07.05 (17 Dec 2026) — [Fix] The weekly shelf is 3 keepsakes and 3 Style items
+
+- **From Monday 21 Dec (Marks week 2973) the shelf shows 3 keepsakes and 3 Style items, each 5% to 50% off,** instead of 4 and 2. The keepsakes are one Epic, one Rare and one Uncommon; the Common one is gone. This week's shelf is unchanged, so nothing already bought is affected.
+- **Style duo** now buys all three Style items for 10% less than their sale prices.
+- **Do this:** `/reload` is enough. Everyone should be on 2.07.05 before Monday, or their shelf will not match.
+
+## 2.07.04 (17 Dec 2026) — [Fix] The recruiting popup is for officers and Recruiters only
+
+- **The "post the recruitment message" popup no longer shows for anyone who is not an officer or a Recruiter.** Members of the Herald rank and above who are not Recruiters used to get it every couple of minutes, and some thought they had to post in every zone. Nobody has to.
+- The Recruitment tab now says "Officers and Recruiters" under "Who posts the ad".
+- **Do this:** `/reload` is enough.
 
 ## 2.07.03 (17 Dec 2026) — [Fix] New Wanted poster art, quieter Activity %, mains-only OutlawOS %
 

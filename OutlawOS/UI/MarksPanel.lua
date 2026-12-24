@@ -527,7 +527,7 @@ local function buildShop(f)
         P:Info("Past shelves", table.concat(lines, "\n\n") .. "\n\nSales come around in a new mix every week, so an item you missed can come back.")
     end)
     v.duo = mkBtn(v.shelf, "Style duo", 190, 30, "gold", 14); v.duo:SetPoint("TOPRIGHT", -630, -20)
-    tip(v.duo, function(t) t:AddLine("Style duo", 1, 0.85, 0.4); t:AddLine("Buys both Style items on your shelf for " .. M.DUO_PCT .. "% less than their sale prices.", 1, 1, 1, true) end)
+    tip(v.duo, function(t) t:AddLine("Style duo", 1, 0.85, 0.4); t:AddLine("Buys all the Style items on your shelf for " .. M.DUO_PCT .. "% less than their sale prices.", 1, 1, 1, true) end)
     tip(v.past, function(t) t:AddLine("Past shelves", 1, 0.85, 0.4); t:AddLine("What was on sale in the last four weeks.", 1, 1, 1, true) end)
     v.plank = artTex(v.shelf, "mk_shelf", nil, nil, "BORDER"); v.plank:SetHeight(34)
     v.cards = {}
@@ -575,6 +575,7 @@ local function buildShop(f)
         t.name = txt(t, 13, GOLD, "CENTER", true); t.name:SetPoint("TOPLEFT", 12, -18); t.name:SetPoint("TOPRIGHT", -12, -18); t.name:SetWordWrap(true)
         t.name:SetText(TILE_NAME[it])
         t.icon = artTex(t, TILE_ART[it], 64, 64, "ARTWORK")
+        if GuildOS.IconAnim then GuildOS.IconAnim.Reg(t.icon, it) end
         if it == "frame" then
             t.sw = {}
             for i, fr in ipairs(M.FRAMES) do if i <= 6 then t.sw[i] = artTex(t, "mk_sw_" .. fr[1], 22, 17, "OVERLAY") end end
@@ -676,12 +677,12 @@ local function paintShop(f)
             local total, have = 0, false
             for _, r in ipairs(items) do total = total + M.DuoPrice(r.price); if a and a.opts[r.id] then have = true end end
             v.duo:Show()
-            setLabel(v.duo, have and "Style duo: owned" or ("Both Style items  " .. total))
+            setLabel(v.duo, have and "Style duo: owned" or ((#items == 2 and "Both" or "All " .. #items) .. " Style items  " .. total))
             local can = not have and bal >= total
             v.duo:SetStyle(can and "gold" or (have and "dark" or "pricey")); v.duo:SetEnabled(can)
             v.duo:SetScript("OnClick", function()
-                P:Choose("Buy both Style items?", { { "go", "Yes, for " .. total .. " Marks (" .. M.DUO_PCT .. "% off the sale)" } }, function()
-                    local ok, n2 = M:BuyDuo(); report(ok, ok and "both Style items" or n2)
+                P:Choose("Buy " .. (#items == 2 and "both" or "all " .. #items) .. " Style items?", { { "go", "Yes, for " .. total .. " Marks (" .. M.DUO_PCT .. "% off the sale)" } }, function()
+                    local ok, n2 = M:BuyDuo(); report(ok, ok and (#items == 2 and "both Style items" or "all the Style items") or n2)
                 end)
             end)
         else v.duo:Hide() end
@@ -1004,6 +1005,7 @@ local function buildProfile(f)
         b.sel = pic(b, "mt_slot_glow", "BACKGROUND"); b.sel:SetBlendMode("ADD"); b.sel:SetVertexColor(1, 0.8, 0.3, 1)
         b.fill = b:CreateTexture(nil, "BORDER"); b.fill:SetColorTexture(0.04, 0.06, 0.1, 0.9)
         b.tex = artTex(b, "mk_fr_" .. def[1], nil, nil, "ARTWORK")
+        if GuildOS.FrameAnim then GuildOS.FrameAnim.Reg(b.tex, def[1]) end
         b.lock = artTex(b, "mk_icon_lockb", 30, 38, "OVERLAY"); b.lock:SetPoint("CENTER", b.tex, "CENTER", 0, 0)
         b.nm = txt(b, 14, IVORY, "CENTER", true); b.nm:SetPoint("BOTTOM", 0, 2); b.nm:SetText(def[2])
         b.id, b.name = def[1], def[2]
@@ -1106,6 +1108,7 @@ local function paintProfile(f)
         end
     end
     setArt(c.pframe, (fx.frame and M.FRAME_BY[fx.frame]) and ("mk_fr_" .. fx.frame) or "mk_frame_square")
+    if GuildOS.FrameAnim then GuildOS.FrameAnim.Reg(c.pframe, (fx.frame and M.FRAME_BY[fx.frame]) and fx.frame or nil) end
     c.eTag:SetEnabled(M:Owns("tag")); c.eTag.tipText = (not M:Owns("tag")) and "Buy a Roster Tag in the Shop first." or nil
     c.eLine:SetEnabled(M:Owns("line")); c.eLine.tipText = (not M:Owns("line")) and "Buy a Line Under Name in the Shop first." or nil
 
@@ -1135,7 +1138,7 @@ local function paintProfile(f)
         local pin = pins[idx]
         b.k = (not b.locked) and pin and K().BY_ID[pin.id] or nil
         setArt(b.base, b.locked and "mk_ped_locked" or (b.k and "mk_ped_gold" or "mk_ped_silver"))
-        b.icon:ClearAllPoints(); b.icon:SetPoint("CENTER", b.base, "CENTER", 0, base * 0.17); b.icon:SetSize(base * 0.42, base * 0.42)
+        b.icon:ClearAllPoints(); b.icon:SetPoint("CENTER", b.base, "CENTER", 0, base * 0.29); b.icon:SetSize(base * 0.42, base * 0.42)
         if b.k then b.icon:SetTexture(iconPath(b.k)); b.icon:Show() else b.icon:Hide() end
         if GuildOS.MarksFX then pcall(GuildOS.MarksFX.Peg, b, me, idx, b.k ~= nil, pin and pin.rec and pin.rec.at, true, function() P:Paint() end, not b.locked) end
         b.cap:SetText(b.locked and "Buy in Shop" or (b.k and "" or "Empty"))
@@ -1226,7 +1229,7 @@ local function buildGuild(f)
         b.posters[i] = p
     end
     b.empty = txt(b, 16, INKSOFT, "CENTER", true); b.empty:SetPoint("CENTER", 0, 10); b.empty:SetWidth(420)
-    b.empty:SetText("No open bounties. Post one in the Shop: the first ten guildmates to clear the dungeon earn " .. M.BOUNTY_PAY2 .. " Marks each.")
+    b.empty:SetText("No open bounties. Post one in the Shop: the first ten guildmates to clear the dungeon earn " .. M.BOUNTY_PAY3 .. " Marks each.")
     b.empty:SetWordWrap(true)
     b.go = mkBtn(b, "Post a bounty", 190, 36, "gold", 15); b.go:SetPoint("TOP", b.empty, "BOTTOM", 0, -16)
     b.go:SetScript("OnClick", function() local _, dis, fn = itemAction("bounty", M:Balance(M.me()), nil, M.me()); if dis or not fn then P:Tab("shop") else fn() end end)
@@ -1284,7 +1287,7 @@ local function paintGuild(f)
         b.sow:SetText(t1 .. "   (most cheers, at least " .. M.SOW_MIN .. ")")
     end
     local list = M:Bounties()
-    b.sub:SetText(M.BOUNTY_PAY2 .. " Marks each to the first " .. M.BOUNTY_SLOTS .. " who clear it")
+    b.sub:SetText(M.BOUNTY_PAY3 .. " Marks each to the first " .. M.BOUNTY_SLOTS .. " who clear it")
     local pw = math.floor(math.min(220, (lw - 56 - 3 * 16) / 4))
     local ph = math.floor(math.min(topH - 110, pw * 1.3))
     b.empty:SetShown(#list == 0); b.go:SetShown(#list == 0)
@@ -1302,7 +1305,7 @@ local function paintGuild(f)
             local label = x.mine and "Claimed" or (mineP and "Yours" or "Claim")
             p.btn:SetStyle((x.mine or mineP or x.left <= 0) and "dark" or "red"); setLabel(p.btn, label)
             p.btn:SetEnabled(not (x.mine or mineP or x.left <= 0))
-            p.btn:SetScript("OnClick", function() local ok, r = M:ClaimBounty(x.key); report(ok, ok and ("claimed " .. M.BOUNTY_PAY2 .. " Marks") or r) end)
+            p.btn:SetScript("OnClick", function() local ok, r = M:ClaimBounty(x.key); report(ok, ok and ("claimed " .. M.BOUNTY_PAY3 .. " Marks") or r) end)
         end
     end
 
@@ -1866,7 +1869,7 @@ end
 ----------------------------------------------------------------------
 -- Crates, Season Pass and Rivalries each have a page of their own. A page's painted background goes here when there is one;
 -- until then it gets a plain dark panel.
-local PAGE_ART = { pass = "mk_pass_bg", crates = "mk_crates_bg", rivals = "mk_rivals_bg", inv = "mk_inv_bg", earn = "mk_earn_bg" }
+local PAGE_ART = { pass = "mk_pass_bg", crates = "mk_crates_bg", rivals = "mk_rivals_bg", inv = "mk_inv_bg", earn = "mk_earn_bg", chal = "mk_chal_bg" }
 local FRAME_ART_INNER = {   -- the empty window of each reveal-card frame, as fractions of its square picture
     { 0.242, 0.127, 0.768, 0.744 }, { 0.254, 0.193, 0.748, 0.748 }, { 0.236, 0.189, 0.768, 0.742 }, { 0.262, 0.217, 0.738, 0.752 }, { 0.279, 0.264, 0.717, 0.736 } }
 
@@ -1994,7 +1997,7 @@ local function buildCrates(f)
         c.gift:SetScript("OnClick", function() P:GiftCrateFlow(i) end)
         c.ptrack = c:CreateTexture(nil, "ARTWORK", nil, 1); c.ptrack:SetColorTexture(0, 0, 0, 0.65)
         c.pfill = c:CreateTexture(nil, "ARTWORK", nil, 2); c.pfill:SetColorTexture(0.35, 0.8, 0.45, 0.95)
-        c:SetScript("OnEnter", function() c.pic:SetTexture(MEDIA .. M:CrateOpenIcon(i) .. ".tga") end)
+        c:SetScript("OnEnter", function() if not (GuildOS.IconAnim and GuildOS.IconAnim.fps["crate" .. i]) then c.pic:SetTexture(MEDIA .. M:CrateOpenIcon(i) .. ".tga") end end)
         -- hover: what is left in each rarity, and what you get when you own it all (pays Shards), plus this week's Featured prize
         c:HookScript("OnEnter", function()
             if not GameTooltip then return end
@@ -2014,7 +2017,7 @@ local function buildCrates(f)
             GameTooltip:Show()
         end)
         c:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-        c:SetScript("OnLeave", function() c.pic:SetTexture(MEDIA .. M:CrateIcon(i) .. ".tga") end)
+        c:SetScript("OnLeave", function() if not (GuildOS.IconAnim and GuildOS.IconAnim.Reg(c.pic, "crate" .. i)) then c.pic:SetTexture(MEDIA .. M:CrateIcon(i) .. ".tga") end end)
         v.cards[i] = c
     end
     v.strip = box(v, 0.78)
@@ -2197,6 +2200,7 @@ local function paintCrates(f)
         local c = v.cards[i]
         c:ClearAllPoints(); c:SetPoint("TOPLEFT", pad + (i - 1) * (cw + gap), -top); c:SetSize(cw, ch)
         c.pic:ClearAllPoints(); c.pic:SetPoint("TOP", 0, -12); c.pic:SetSize(math.min(cw - 30, ch - 190, 190), math.min(cw - 30, ch - 190, 190)); c.pic:SetTexture(MEDIA .. M:CrateIcon(i) .. ".tga")
+        if GuildOS.IconAnim then GuildOS.IconAnim.Reg(c.pic, "crate" .. i) end
         if c.badge then c.badge:ClearAllPoints(); c.badge:SetPoint("TOPRIGHT", c, "TOPRIGHT", -8, -8); c.badge:SetTexture(MEDIA .. M:CrateBadge() .. ".tga") end
         c.name:ClearAllPoints(); c.name:SetPoint("TOP", c.pic, "BOTTOM", 0, -6); c.name:SetWidth(cw - 16); c.name:SetText(cr.name)
         c.what:ClearAllPoints(); c.what:SetPoint("TOP", c.name, "BOTTOM", 0, -8); c.what:SetWidth(cw - 28); c.what:SetText(cr.what)
@@ -2420,6 +2424,8 @@ local function paintPass(f)
         local F = st.free[i]
         local c = v.free[i]
         c.ic:SetTexture(icon(i, "free")); c.ic:SetSize(88 * sc, 88 * sc); at(c.ic, x, PASS_FREE_Y); c.ic:SetAlpha(F.got and 1 or 0.6); c.ic:Show()
+        if not c.gl then c.gl = v:CreateTexture(nil, "OVERLAY", nil, 3); c.gl:SetBlendMode("ADD"); c.gl:Hide() end
+        if F.ready and not F.got and GuildOS.IconAnim and GuildOS.IconAnim.Reg(c.gl, "glint") then c.gl:SetSize(120 * sc, 120 * sc); at(c.gl, x, PASS_FREE_Y); c.gl:Show() else c.gl:Hide() end
         at(c.pill, x, PASS_FREE_Y - 92); c.pill:Show()
         c.bg:ClearAllPoints(); c.bg:SetPoint("CENTER", v, "TOPLEFT", x * sx, -((PASS_FREE_Y - 116) * sy)); c.bg:SetSize(232 * sx, 22 * sy); c.bg:Show()
         do   -- two lines on a plate that fits them: the Notoriety needed, then the reward
@@ -2442,7 +2448,15 @@ local function paintPass(f)
         elseif F.ready then
             setLabel(c.pill, "Claim"); c.pill:SetStyle("gold"); c.pill:SetEnabled(true)
             c.pill:SetScript("OnClick", function() local ok, rr = M:ClaimFree(i); report(ok, ok and "free reward claimed" or rr) end)
-        else setLabel(c.pill, "Locked"); c.pill:SetStyle("dark"); c.pill:SetEnabled(false) end
+        else
+            local afford = M:Balance(me) >= F.price
+            setLabel(c.pill, "Unlock " .. F.price); c.pill:SetStyle(afford and "gold" or "pricey"); c.pill:SetEnabled(afford)
+            c.pill:SetScript("OnClick", function()
+                P:Info("Unlock this tier", "Spend " .. F.price .. " Marks to unlock and claim this free reward now (it asks for " .. F.gain .. " Notoriety this month, you have " .. st.gain .. ")?", "Yes, unlock it", function()
+                    local ok, rr = M:UnlockTier("f", i); report(ok, ok and "tier unlocked and claimed" or rr)
+                end)
+            end)
+        end
         local T = st.tiers[i]
         local d = v.prem[i]
         d.ic:SetTexture(icon(i, "prem")); d.ic:SetSize(88 * sc, 88 * sc); at(d.ic, x, PASS_PREM_Y); d.ic:SetAlpha(T.got and 1 or 0.6); d.ic:Show()
@@ -2474,7 +2488,15 @@ local function paintPass(f)
             setLabel(d.pill, "Claim"); d.pill:SetStyle("gold"); d.pill:SetEnabled(true)
             d.pill:SetScript("OnClick", function() local ok, rr = M:ClaimPass(i); report(ok, ok and "pass reward claimed" or rr) end)
         else
-            setLabel(d.pill, st.owned and "Locked" or "Premium"); d.pill:SetStyle("dark"); d.pill:SetEnabled(false)
+            if st.owned then
+                local afford = M:Balance(me) >= T.price
+                setLabel(d.pill, "Unlock " .. T.price); d.pill:SetStyle(afford and "gold" or "pricey"); d.pill:SetEnabled(afford)
+                d.pill:SetScript("OnClick", function()
+                    P:Info("Unlock this tier", "Spend " .. T.price .. " Marks to unlock and claim this Premium reward now (it asks for " .. T.gain .. " Notoriety this month, you have " .. st.gain .. ")?", "Yes, unlock it", function()
+                        local ok, rr = M:UnlockTier("p", i); report(ok, ok and "tier unlocked and claimed" or rr)
+                    end)
+                end)
+            else setLabel(d.pill, "Premium"); d.pill:SetStyle("dark"); d.pill:SetEnabled(false) end
         end
     end
 end
@@ -2533,6 +2555,29 @@ local function buildInventory(f)
     v.lrule = v.left:CreateTexture(nil, "ARTWORK"); v.lrule:SetColorTexture(0.80, 0.60, 0.25, 0.5); v.lrule:SetHeight(1)
     v.lrule:SetPoint("TOPLEFT", 16, -46); v.lrule:SetPoint("TOPRIGHT", -16, -46)
     v.empty = txt(v.left, 15, SOFT, "LEFT"); v.empty:SetPoint("TOPLEFT", 22, -64); v.empty:SetWordWrap(true)
+    v.openAll = mkBtn(v.left, "Open all", 130, 30, "gold", 14); v.openAll:SetPoint("TOPRIGHT", -16, -10)
+    tip(v.openAll, function(t) t:AddLine("Open all", 1, 0.85, 0.4); t:AddLine("Opens every crate waiting here in one go, without the show, and lists what you got.", 1, 1, 1, true) end)
+    v.openAll:SetScript("OnClick", function()
+        local list = M:CrateInbox()
+        if #list == 0 then return end
+        P:Choose("Open all " .. #list .. " crates?", { { "go", "Yes, open all " .. #list } }, function()
+            local lines, n, golds = {}, 0, 0
+            for _, g in ipairs(list) do
+                local ok, name, prize, gold = M:OpenGift(g.key)
+                if ok then
+                    n = n + 1
+                    local cr = M.CRATES[g.tier]
+                    lines[#lines + 1] = (cr and cr.name or "Crate") .. ":  " .. tostring(name) .. (gold and ("  + a " .. M:GoldText(gold) .. " voucher") or "")
+                    if gold then golds = golds + 1 end
+                else
+                    lines[#lines + 1] = (M.CRATES[g.tier] and M.CRATES[g.tier].name or "Crate") .. ":  could not open (" .. tostring(name) .. ")"
+                end
+            end
+            P.lastPrize = "Opened " .. n .. " crate" .. (n == 1 and "" or "s")
+            report(n > 0, "opened " .. n .. " crate" .. (n == 1 and "" or "s"))
+            P:Info("Crates opened", table.concat(lines, "\n"))
+        end)
+    end)
     v.crows = {}
     for i = 1, INVROWS do
         local r = CreateFrame("Frame", nil, v.left)
@@ -2572,6 +2617,7 @@ local function paintInventory(f)
     local list = inv.crates
     local fit = math.max(1, math.min(INVROWS, math.floor((bh - top - 24 - 70) / 74)))
     v.empty:SetWidth(lw - 44)
+    if v.openAll then v.openAll:SetShown(#M:CrateInbox() > 1) end
     v.empty:SetText(#list == 0 and "Nothing waiting. When a guildmate gifts you a crate it shows up here, and you open it when you like." or "")
     for i, r in ipairs(v.crows) do
         local g = list[i]
@@ -2579,6 +2625,7 @@ local function paintInventory(f)
             r:Show(); r:ClearAllPoints(); r:SetPoint("TOPLEFT", 14, -58 - (i - 1) * 74); r:SetPoint("TOPRIGHT", -14, -58 - (i - 1) * 74); r:SetHeight(68)
             local cr = M.CRATES[g.tier]
             r.ic:SetTexture(MEDIA .. M:CrateIcon(g.tier) .. ".tga")
+            if GuildOS.IconAnim then if g.tier <= 5 then GuildOS.IconAnim.Reg(r.ic, "crate" .. g.tier) else GuildOS.IconAnim.Clear(r.ic) end end
             r.t:SetText((cr and cr.name or "Crate") .. " from " .. M:Proper(g.from))
             r.s:SetWidth(lw - 74 - 150); r.s:SetText(date("%d %b", g.at) .. (g.note and ("  -  " .. g.note) or ""))
             r.btn:SetStyle("gold"); r.btn:SetEnabled(true)
@@ -2591,7 +2638,7 @@ local function paintInventory(f)
     local rows = {}
     rows[#rows + 1] = { "Crate discount", inv.disc and ("You gifted a crate: your next crate costs " .. math.floor(M.CRATE_DISC * 100) .. "% less. It applies on its own.") or "None right now. Gift someone a crate and your next crate is 10% off.", "Gift a crate", function() P:Tab("crates") end }
     rows[#rows + 1] = { "Shards", inv.shards .. " Shards. Every crate you open pays " .. math.floor(M.SHARD_PCT * 100) .. "% of its price in Shards. Spend them in the Style tab or the Frame Picker: a Style item or frame costs its Marks price in Shards.", "Style", function() P.styleSlot = "bd"; P:Tab("style") end }
-    rows[#rows + 1] = { "Gift boost", inv.boost > 0 and (inv.boost .. " left: your next " .. inv.boost .. " gifts of 5 Marks or more give the receiver +5 Marks. It applies on its own.") or "None left. The Gift boost is in the Shop.", "Shop", function() P:Tab("shop") end }
+    rows[#rows + 1] = { "Gift boost", inv.boost > 0 and (inv.boost .. " left: your next " .. inv.boost .. " gifts of 5 Marks or more give the receiver +" .. M.BOOST_BONUS .. " Marks. It applies on its own.") or "None left. The Gift boost is in the Shop.", "Shop", function() P:Tab("shop") end }
     rows[#rows + 1] = { "Shop re-rolls", inv.rollsLeft .. " left this week (" .. (M.ROLL_BASE + inv.rollUp) .. " a week, " .. inv.rollUp .. " of " .. M.ROLL_UP_MAX .. " extra bought).", "Shop", function() P:Tab("shop") end }
     rows[#rows + 1] = { "Free bundle crate", #inv.freeBundle > 0 and ("Ready: the 5th " .. table.concat(inv.freeBundle, ", ") .. " is free this week.") or "Open 4 crates of one kind in a Marks week and the 5th is free, once a week.", "Crates", function() P:Tab("crates") end }
     do
@@ -2740,7 +2787,7 @@ local function paintEarn(f)
     v.ptr:ClearAllPoints(); v.ptr:SetPoint("TOP", v.wheel, "TOP", 0, ws * 0.035); v.ptr:SetSize(ws * 0.17, ws * 0.17)
     if not v.rolling then v.big:SetText(P.lastSpin and tostring(P.lastSpin) or "") end
     v.info:ClearAllPoints(); v.info:SetPoint("TOP", v.wheel, "BOTTOM", 0, -12); v.info:SetWidth(lw - 40)
-    local every = M.SPIN_DAYS == 1 and "every day" or ("once every " .. M.SPIN_DAYS .. " days")
+    local every = "once every " .. M.SPIN_HOURS .. " hours"
     local ex = sp.extra or 0
     v.info:SetText((sp.ready and ("Your spin is ready. Free " .. every .. ".") or ("Next spin in " .. fmtLeft(sp.left) .. ". Free " .. every .. ".")) .. (ex > 0 and ("  Extra spins: " .. ex .. ".") or ""))
     v.spin:ClearAllPoints(); v.spin:SetPoint("TOP", v.info, "BOTTOM", 0, -10)
@@ -2827,7 +2874,7 @@ local ADMIN_ROWS = {
     { id = "drop", gm = true, style = "gold", label = "Crates for everyone", desc = "Free crates for every member. They wait in Inventory and nothing comes off your Marks." },
     { id = "sched", gm = true, style = "gold", label = "Schedule crates", desc = "Crates for everyone that arrive on a date you pick, so they go out while you are away." },
     { id = "pending", gm = true, style = "dark", label = "Scheduled drops", desc = "What is scheduled, and cancel one." },
-    { id = "dropone", gm = true, style = "gold", label = "Crates for one member", desc = "The same, for one guildmate: a prize, a thank-you, a make-good." },
+    { id = "dropone", style = "gold", label = "Crates for one member", desc = "Free crates for one guildmate: a prize, a thank-you, a make-good. Officers: up to 10 a week in all, 3 to any one member." },
     { id = "grant", style = "gold", label = "Grant Marks", desc = "1 to 500 Marks to a member, with a reason they see. For a contest or a welcome." },
     { id = "void", style = "red", label = "Void an entry", desc = "Undo and refund one ledger entry (the # column in History)." },
     { id = "sales", style = "gold", label = "Sales report", desc = "What people buy: top items, crates against their odds, Marks per week, items nobody buys. For balancing." },
@@ -2963,14 +3010,17 @@ local function paintAdmin(f)
     y = 70 + perCol * 46
     b.rtitle:ClearAllPoints(); b.rtitle:SetPoint("TOPLEFT", 28, -(y + 14))
     local list = {}
-    if gm then
-        for _, a in pairs(M:Calc().fam) do
-            for _, e in ipairs(a.history or {}) do if e.k == "cdrop" then list[#list + 1] = e end end
+    if staff then
+        local mine = M:MyFam()
+        for fam, a in pairs(M:Calc().fam) do
+            if gm or fam == mine then
+                for _, e in ipairs(a.history or {}) do if e.k == "cdrop" then list[#list + 1] = e end end
+            end
         end
         table.sort(list, function(x, y2) return x.at > y2.at end)
     end
-    b.rtitle:SetShown(gm)
-    b.none:ClearAllPoints(); b.none:SetPoint("TOPLEFT", 28, -(y + 44)); b.none:SetShown(gm and #list == 0)
+    b.rtitle:SetShown(staff)
+    b.none:ClearAllPoints(); b.none:SetPoint("TOPLEFT", 28, -(y + 44)); b.none:SetShown(staff and #list == 0)
     for i, t in ipairs(b.recent) do
         local e = list[i]
         if e then
@@ -2982,8 +3032,10 @@ local function paintAdmin(f)
     end
 end
 
-local ORDER = { "shop", "crates", "earn", "inv", "pass", "rivals", "gifts", "profile", "style", "guild", "history", "admin" }
-local TABNAME = { shop = "Shop", crates = "Crates", earn = "Earn", inv = "Inventory", pass = "Season Pass", rivals = "Rivalries", gifts = "Gifts", profile = "Profile", style = "Style", guild = "Guild", history = "History", admin = "Admin" }
+P.H = { pageFrame = pageFrame, txt = txt, mkBtn = mkBtn, box = box, pageSize = pageSize, place0 = place0, setLabel = setLabel,
+    HEAD = HEAD, IVORY = IVORY, GOLD = GOLD, SOFT = SOFT, GREEN = GREEN }
+local ORDER = { "shop", "pass", "crates", "style", "earn", "chal", "inv", "rivals", "gifts", "profile", "guild", "history", "admin" }
+local TABNAME = { shop = "Shop", crates = "Crates", earn = "Earn", chal = "Challenges", inv = "Inventory", pass = "Season Pass", rivals = "Rivalries", gifts = "Gifts", profile = "Profile", style = "Buy Cosmetics", guild = "Guild", history = "History", admin = "Admin" }
 
 -- Lanterns, the candle and the fireplace flicker: a soft warm glow laid over each flame in the painted pages,
 -- brightening and dimming a little out of step with one another. Positions are fractions of the picture.
@@ -3088,6 +3140,7 @@ local function build(parent)
     f.pass = buildPass(f)
     f.inv = buildInventory(f)
     f.earn = buildEarn(f)
+    f.chal = P.BuildChal and P.BuildChal(f) or nil
     f.rivals = buildRivals(f)
     f.gifts = buildGifts(f, UI)
     f.prof = buildProfile(f)
@@ -3122,11 +3175,15 @@ function P:Paint()
         local shown = {}
         for _, id in ipairs(ORDER) do if id ~= "admin" or isStaff then shown[#shown + 1] = id end end
         local room = (f:GetWidth() or 1200) - 36
-        local w = math.max(80, math.min(116, math.floor(room / #shown) - 5))
+        local WIDE = 40   -- "Buy Cosmetics" needs a longer button than the others
+        local w = math.max(80, math.min(116, math.floor((room - WIDE) / #shown) - 5))
         for id, t in pairs(f.tabs) do t:Hide() end
+        local x = 18
         for i, id in ipairs(shown) do
             local t = f.tabs[id]
-            t:ClearAllPoints(); t:SetSize(w, 34); t:SetPoint("TOPLEFT", 18 + (i - 1) * (w + 5), -88); t:Show()
+            local tw = (id == "style") and (w + WIDE) or w
+            t:ClearAllPoints(); t:SetSize(tw, 34); t:SetPoint("TOPLEFT", x, -88); t:Show()
+            x = x + tw + 5
         end
     end
     local b = M:Breakdown(me)
@@ -3154,13 +3211,14 @@ function P:Paint()
         local c = on and INK or IVORY
         t.label:SetTextColor(c[1], c[2], c[3]); t.label:SetShadowOffset(on and 0 or 1, on and 0 or -1)
     end
-    f.shopv:SetShown(pg == "shop"); f.crates:SetShown(pg == "crates"); f.pass:SetShown(pg == "pass"); f.inv:SetShown(pg == "inv"); f.earn:SetShown(pg == "earn"); f.rivals:SetShown(pg == "rivals"); f.gifts:SetShown(pg == "gifts"); f.prof:SetShown(pg == "profile"); f.style:SetShown(pg == "style")
+    f.shopv:SetShown(pg == "shop"); f.crates:SetShown(pg == "crates"); f.pass:SetShown(pg == "pass"); f.inv:SetShown(pg == "inv"); f.earn:SetShown(pg == "earn"); if f.chal then f.chal:SetShown(pg == "chal") end f.rivals:SetShown(pg == "rivals"); f.gifts:SetShown(pg == "gifts"); f.prof:SetShown(pg == "profile"); f.style:SetShown(pg == "style")
     f.guild:SetShown(pg == "guild"); f.hist:SetShown(pg == "history") f.admin:SetShown(pg == "admin")
     if pg == "shop" then paintShop(f)
     elseif pg == "crates" then paintCrates(f)
     elseif pg == "pass" then paintPass(f)
     elseif pg == "inv" then paintInventory(f)
     elseif pg == "earn" then paintEarn(f)
+    elseif pg == "chal" then if P.PaintChal then P.PaintChal(f) end
     elseif pg == "rivals" then paintRivals(f)
     elseif pg == "gifts" then paintGifts(f)
     elseif pg == "profile" then paintProfile(f)

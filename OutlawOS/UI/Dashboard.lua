@@ -2200,10 +2200,18 @@ function GuildOS:CreateDashboardPanel(panel)
             end
             local HEAD = { r = 0.10, g = 0.07, b = 0.05 }
             local INK = { r = 0.20, g = 0.13, b = 0.08 }
-            local headline = text(body, nv and "New version available!" or "Newest in the guild.", 0, math.floor(ch * 0.205), math.floor(cw * 0.60), HEAD)
+            local page = card.updPage or 0
+            card.onPage = function() GuildOS:SafeCall(fillUpdate, card) end
+            local PG = {
+                { "What's new in " .. tostring(mine) .. ".", "Challenges you can re-roll, painted and animated crates, new Frames and 3D Keepsakes. Click the version tag for the full list." },
+                { "Daily, weekly, monthly.", "Open the Shop's Challenges tab. Each kind lets you re-roll three times, and the first is free. The guild challenge pays everyone." },
+                { "Need a hand?", "Found a bug or have an idea? Tell an officer or post in Discord. The error text from BugSack helps the most." },
+            }
+            local headline = text(body, (page >= 1 and PG[page][1]) or (nv and "New version available!" or "Newest in the guild."), 0, math.floor(ch * 0.205), math.floor(cw * 0.60), HEAD)
             serif(headline, math.max(15, math.floor(ch * 0.098)))
             local copy = nv and "OutlawOS has been updated. Check out the latest changes and get the new version from GitHub."
                 or string.format("Version %s, the newest anyone in the guild runs. A newer one may be on CurseForge: search OutlawOS.", tostring(mine))
+            if page >= 1 then copy = PG[page][2] end
             local desc = text(body, copy, 0, math.floor(ch * 0.355), math.floor(cw * 0.60), INK, nil, true)
             GuildOS.Art.RefFont(desc, math.max(12, math.floor(ch * 0.066)))
             desc:SetSpacing(math.max(2, math.floor(ch * 0.03)))
@@ -2226,7 +2234,7 @@ function GuildOS:CreateDashboardPanel(panel)
                 GameTooltip:Show()
             end)
             tagFrame:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-            if nv then
+            if nv and page == 0 then
                 local bw, bh = math.floor(cw * 0.215), math.floor(ch * 0.155)
                 local view = UI:CreateButton(body, "View Details", bw, bh)
                 UI:SetButtonVariant(view, "ghost")

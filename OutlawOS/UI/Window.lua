@@ -1035,6 +1035,13 @@ local function createWindow()
             wordmark:SetShadowColor(0, 0, 0, 0.85)
             wordmark:SetShadowOffset(2, -2)
             wordmark:SetText("OUTLAWOS")
+            -- The painted, shimmering title sits over the lettering (the lettering stays for sizing and as the fallback).
+            if not hdr.wmAnim then hdr.wmAnim = bar:CreateTexture(nil, "OVERLAY", nil, 4); hdr.wmAnim:SetBlendMode("ADD") end
+            if GuildOS.IconAnim and GuildOS.IconAnim.Reg(hdr.wmAnim, "title") then
+                local tw = math.max(150, math.ceil(wordmark:GetStringWidth()) + 40)
+                hdr.wmAnim:ClearAllPoints(); hdr.wmAnim:SetPoint("CENTER", wordmark, "CENTER", 0, 0)
+                hdr.wmAnim:SetSize(tw, tw * 130 / 720); hdr.wmAnim:Show(); wordmark:SetAlpha(0)
+            else wordmark:SetAlpha(1) end
             -- Sync and Discord become flat captions inside the pill; Search becomes an icon.
             for _, b in ipairs({ syncBtn, discordBtn, searchBtn }) do
                 b.baseBorder = nil; if b.underline then b.underline:Hide() end
@@ -1049,6 +1056,8 @@ local function createWindow()
             settingsBtn.label:SetTextColor(0.906, 0.863, 0.773)
             settingsBtn:Fit()
         else
+            if hdr.wmAnim then hdr.wmAnim:Hide() end
+            wordmark:SetAlpha(1)
             GuildOS:ApplyFont(wordmark, 36, "wordmark")
             syncBtn.label:SetText(L["Sync"]); discordBtn.label:SetText("Discord")
             syncBtn.label:ClearAllPoints(); syncBtn.label:SetPoint("CENTER")
@@ -1503,7 +1512,7 @@ local function createWindow()
             if isBar then
                 if em then em:ClearAllPoints(); em:SetSize(36, 32); em:SetPoint("LEFT", bar, "LEFT", 4, 0) end
                 GuildOS.Art.SetSerif(wordmark, 19, "", "capsBold")
-                wordmark:SetTextColor(0.94, 0.80, 0.55); wordmark:SetText("OUTLAWOS")
+                wordmark:SetTextColor(0.94, 0.80, 0.55); wordmark:SetText("OUTLAWOS"); wordmark:SetAlpha(1); if hdr.wmAnim then hdr.wmAnim:Hide() end
                 wordmark:ClearAllPoints(); wordmark:SetPoint("LEFT", bar, "LEFT", 46, 0)
                 if bar.artCandle then bar.artCandle:Hide() end
                 if self.ekoGlow then self.ekoGlow:Hide() end

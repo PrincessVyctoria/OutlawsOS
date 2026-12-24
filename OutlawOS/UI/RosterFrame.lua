@@ -4560,7 +4560,7 @@ function GuildOS:CreateRecruitmentPanel(parent, _mainFrame)
                 local interval = GuildOS.db.guildRecruitment and GuildOS.db.guildRecruitment.interval or 120
                 local R = GuildOS.Recruitment
                 local blocked = R and GuildOS:IsOnGuildDB() and not R:MemberMayPost()
-                autoStatusText:SetText(blocked and L["Your rank does not post the guild's message."]
+                autoStatusText:SetText(blocked and L["Only officers and Recruiters post the guild's message."]
                     or string.format(L["(popup every %ds)"], interval))
             else
                 autoBtn.label:SetText(L["Auto-Send: OFF"])
@@ -5217,7 +5217,7 @@ function GuildOS:CreateRecruitmentPanel(parent, _mainFrame)
     -- button anyone can click.
     local rankLabel = RowLabel(chanBlock, L["Who posts the ad:"], 0)
     local rankBtn = UI:CreateText(chanBlock, "", 11, C.text.r, C.text.g, C.text.b)
-    rankBtn:SetText(table.concat((GuildOS.Recruitment and GuildOS.Recruitment.POST_RANKS) or {}, ", "))
+    rankBtn:SetText("Officers and Recruiters")
 
     -- Broadcast button, under the settings it sends
     local broadcastBtn = UI:CreateButton(chanBlock, L["Broadcast to Members"], 180, 24)
@@ -7091,7 +7091,7 @@ function GuildOS:CreateRecruitmentPanel(parent, _mainFrame)
         end
         A.otherAdd:SetScript("OnClick", addOther); A.other.edit:SetScript("OnEnterPressed", addOther)
         A.whoL = T(A.ch, 17, K.CREAM); A.whoL:SetText(L["Who posts the ad:"])
-        A.who = T(A.ch, 16, K.IVORY); A.who:SetText(table.concat(R.POST_RANKS or {}, ", "))
+        A.who = T(A.ch, 16, K.IVORY); A.who:SetText("Officers and Recruiters")
         A.bcast = btn(A.ch, 240, 40, "ld_btn_dark", L["Broadcast to Staff"], 17, "Interface\\Icons\\Spell_Holy_PrayerOfSpirit"); A.bcast:Fit(220)
         A.bcast:SetScript("OnClick", function() if R then R:BroadcastStatus() end end)
         A.bcastN = T(A.ch, 14, K.SOFT); A.bcastN:SetText(L["Share your ad and settings with all officers and recruiters."]); A.bcastN:SetWordWrap(true)

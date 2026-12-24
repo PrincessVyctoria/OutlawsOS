@@ -775,7 +775,7 @@ function Recruitment:ApplyIncoming(info, sender, channel)
 end
 
 -- The ranks that post the guild's ad. Fixed here, by the rank names the game gives them, so nobody can
--- change it by a click. A member of any other rank is never asked to post. Officers always can.
+-- change it by a click. Since 17 Dec 2026 the popup itself goes only to officers and Recruiters (MemberMayPost).
 Recruitment.POST_RANKS = { "Guild Master", "Co-Guild Master", "Officer", "Raid Marshal", "Herald" }
 local postRankSet = {}
 for _, name in ipairs(Recruitment.POST_RANKS) do postRankSet[name] = true end
@@ -815,9 +815,8 @@ end
 -- the officers chose (#150).
 function Recruitment:MemberMayPost()
     if not GuildOS:IsOnGuildDB() then return false end
-    if GuildOS:CanRecruit() then return true end
-    local _, rankName = GetGuildInfo("player")
-    return rankName ~= nil and postRankSet[rankName] == true
+    -- The ad popup is for officers and Recruiters only (17 Dec 2026): nobody else is asked to post.
+    return GuildOS:CanRecruit() and true or false
 end
 
 -- Reconcile the member popup ticker with the current guild config and the

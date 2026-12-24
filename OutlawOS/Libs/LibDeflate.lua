@@ -726,6 +726,26 @@ local _FLUSH_MODE_BYTE_BOUNDARY = 2
 -- no flush, just get num of bits written so far
 local _FLUSH_MODE_NO_FLUSH = 3
 
+-- OutlawOS: the work tables below are kept and reused by the next message instead of being built again for each
+-- one. A guild sync message is usually under 300 bytes, and compressing one made about 50 KB of garbage (14 KB to
+-- unpack one). Nothing here yields, so one set is enough; each table is emptied before use, so an error part way
+-- through leaves nothing behind. The bytes produced are the same as before.
+local _wipe = wipe or function(t) for k in pairs(t) do t[k] = nil end return t end
+local _SCRATCH_KEEP = 8192   -- tables that grew past this are let go, not kept
+local _writer_buffer = {}
+local _scratch = {}
+local function _Scratch(name)
+  if not name then return {} end   -- the fixed tables built once at load are kept for good
+  local t = _scratch[name]
+  if t then return _wipe(t) end
+  t = {}
+  _scratch[name] = t
+  return t
+end
+local _BITLENS = {[285] = "bl285", [29] = "bl29", [18] = "bl18"}
+local _CODES = {[285] = "co285", [29] = "co29", [18] = "co18"}
+local _node_pool = {}
+
 --[[
 	Create an empty writer to easily write stuffs as the unit of bits.
 	Return values:
@@ -738,7 +758,7 @@ local function CreateWriter()
   local cache = 0
   local cache_bitlen = 0
   local total_bitlen = 0
-  local buffer = {}
+  local buffer = _writer_buffer
   -- When buffer is big enough, flush into result_buffer to save memory.
   local result_buffer = {}
 
@@ -816,8 +836,11 @@ local function CreateWriter()
       end
     end
 
-    local flushed = table_concat(buffer)
-    buffer = {}
+    local flushed = table_concat(buffer, "", 1, buffer_size)
+    if buffer_size > _SCRATCH_KEEP then
+      buffer = {}
+      _writer_buffer = buffer
+    end
     buffer_size = 0
     result_buffer[#result_buffer + 1] = flushed
 
@@ -911,10 +934,10 @@ end
 -- @param max_bitlen The max huffman bit length among all symbols.
 -- @return The huffman code of all symbols.
 local function GetHuffmanCodeFromBitlen(bitlen_counts, symbol_bitlens,
-                                        max_symbol, max_bitlen)
+                                        max_symbol, max_bitlen, reuse)
   local huffman_code = 0
-  local next_codes = {}
-  local symbol_huffman_codes = {}
+  local next_codes = _Scratch("next_codes")
+  local symbol_huffman_codes = reuse or {}
   for bitlen = 1, max_bitlen do
     huffman_code = (huffman_code + (bitlen_counts[bitlen - 1] or 0)) * 2
     next_codes[bitlen] = huffman_code
@@ -968,11 +991,12 @@ end
 local function GetHuffmanBitlenAndCode(symbol_counts, max_bitlen, max_symbol)
   local heap_size
   local max_non_zero_bitlen_symbol = -1
-  local leafs = {}
-  local heap = {}
-  local symbol_bitlens = {}
-  local symbol_codes = {}
-  local bitlen_counts = {}
+  local leafs = _Scratch("leafs")
+  local heap = _Scratch("heap")
+  local symbol_bitlens = _Scratch(_BITLENS[max_symbol])
+  local symbol_codes = _Scratch(_CODES[max_symbol])
+  local bitlen_counts = _Scratch("bitlen_counts")
+  local nodes_used = 0
 
   --[[
 		tree[1]: weight, temporarily used as parent and bitLengths
@@ -983,12 +1007,18 @@ local function GetHuffmanBitlenAndCode(symbol_counts, max_bitlen, max_symbol)
   local number_unique_symbols = 0
   for symbol, count in pairs(symbol_counts) do
     number_unique_symbols = number_unique_symbols + 1
-    leafs[number_unique_symbols] = {count, symbol}
+    local node = _node_pool[number_unique_symbols]
+    if not node then
+      node = {0, 0, false, false}
+      _node_pool[number_unique_symbols] = node
+    end
+    node[1], node[2], node[3], node[4] = count, symbol, false, false
+    leafs[number_unique_symbols] = node
   end
 
   if (number_unique_symbols == 0) then
     -- no code.
-    return {}, {}, -1
+    return symbol_bitlens, symbol_codes, -1
   elseif (number_unique_symbols == 1) then
     -- Only one code. In this case, its huffman code
     -- needs to be assigned as 0, and bit length is 1.
@@ -1009,7 +1039,14 @@ local function GetHuffmanBitlenAndCode(symbol_counts, max_bitlen, max_symbol)
       heap_size = heap_size - 1
       local rightChild = MinHeapPop(heap, heap_size)
       heap_size = heap_size - 1
-      local newNode = {leftChild[1] + rightChild[1], -1, leftChild, rightChild}
+      nodes_used = nodes_used + 1
+      local newNode = _node_pool[number_unique_symbols + nodes_used]
+      if not newNode then
+        newNode = {0, 0, false, false}
+        _node_pool[number_unique_symbols + nodes_used] = newNode
+      end
+      newNode[1], newNode[2] = leftChild[1] + rightChild[1], -1
+      newNode[3], newNode[4] = leftChild, rightChild
       MinHeapPush(heap, newNode, heap_size)
       heap_size = heap_size + 1
     end
@@ -1018,7 +1055,8 @@ local function GetHuffmanBitlenAndCode(symbol_counts, max_bitlen, max_symbol)
     local number_bitlen_overflow = 0
 
     -- Calculate bit length of all nodes
-    local fifo = {heap[1], 0, 0, 0} -- preallocate some spaces.
+    local fifo = _Scratch("fifo")
+    fifo[1] = heap[1]
     local fifo_size = 1
     local index = 1
     heap[1][1] = 0
@@ -1079,7 +1117,8 @@ local function GetHuffmanBitlenAndCode(symbol_counts, max_bitlen, max_symbol)
     end
 
     symbol_codes = GetHuffmanCodeFromBitlen(bitlen_counts, symbol_bitlens,
-                                            max_symbol, max_bitlen)
+                                            max_symbol, max_bitlen,
+                                            symbol_codes)
     return symbol_bitlens, symbol_codes, max_non_zero_bitlen_symbol
   end
 end
@@ -1101,10 +1140,10 @@ local function RunLengthEncodeHuffmanBitlen(lcode_bitlens,
                                             dcode_bitlens,
                                             max_non_zero_bitlen_dcode)
   local rle_code_tblsize = 0
-  local rle_codes = {}
-  local rle_code_counts = {}
+  local rle_codes = _Scratch("rle_codes")
+  local rle_code_counts = _Scratch("rle_code_counts")
   local rle_extra_bits_tblsize = 0
-  local rle_extra_bits = {}
+  local rle_extra_bits = _Scratch("rle_extra_bits")
   local prev = nil
   local count = 0
 
@@ -1200,7 +1239,7 @@ end
 -- rebuilt each time. Compression made about 55 bytes of garbage for every byte it was given (a lot of tiny
 -- tables), and the output is the same bytes as before.
 local _chain_pool, _chain_pool_n = {}, 0
-local _CHAIN_POOL_MAX = 4096
+local _CHAIN_POOL_MAX = 16384
 local function _NewChain()
   if _chain_pool_n > 0 then
     local t = _chain_pool[_chain_pool_n]
@@ -1218,6 +1257,7 @@ local function _FreeChain(t)
   end
 end
 local _shared_string_table, _shared_hi = nil, 0
+local _small_hash_tables, _mid_hash_tables = nil, nil   -- two sizes: emptying a big one for every tiny message would be slow
 
 
 -- Do LZ77 process. This function uses the majority of the CPU time.
@@ -1314,16 +1354,16 @@ local function GetBlockLZ77Result(level, string_table, hash_tables, block_start,
   hash = (string_table[block_start - offset] or 0) * 256 +
            (string_table[block_start + 1 - offset] or 0)
 
-  local lcodes = {}
+  local lcodes = _Scratch("lcodes")
   local lcode_tblsize = 0
-  local lcodes_counts = {}
-  local dcodes = {}
+  local lcodes_counts = _Scratch("lcodes_counts")
+  local dcodes = _Scratch("dcodes")
   local dcodes_tblsize = 0
-  local dcodes_counts = {}
+  local dcodes_counts = _Scratch("dcodes_counts")
 
-  local lextra_bits = {}
+  local lextra_bits = _Scratch("lextra_bits")
   local lextra_bits_tblsize = 0
-  local dextra_bits = {}
+  local dextra_bits = _Scratch("dextra_bits")
   local dextra_bits_tblsize = 0
 
   local match_available = false
@@ -1793,7 +1833,14 @@ local function Deflate(configs, WriteBits, WriteString, FlushWriter, str,
     string_table = {}
   end
   _shared_string_table = nil   -- not shared again until this compression ends well
-  local hash_tables = {}
+  local hash_tables
+  if #str <= 2048 then
+    hash_tables, _small_hash_tables = _small_hash_tables or {}, nil   -- taken; given back below when this ends well
+  elseif #str <= 20000 then
+    hash_tables, _mid_hash_tables = _mid_hash_tables or {}, nil
+  else
+    hash_tables = {}
+  end
   local is_last_block = nil
   local block_start
   local block_end
@@ -1976,6 +2023,14 @@ local function Deflate(configs, WriteBits, WriteString, FlushWriter, str,
   end
   -- OutlawOS: hand the chains and the byte table back for the next compression.
   for _, t in pairs(hash_tables) do _FreeChain(t) end
+  if strlen <= 2048 then
+    _small_hash_tables = _wipe(hash_tables)
+  elseif strlen <= 20000 then
+    _mid_hash_tables = _wipe(hash_tables)
+  end
+  if strlen > _SCRATCH_KEEP then
+    _scratch.lcodes, _scratch.dcodes, _scratch.lextra_bits, _scratch.dextra_bits = nil, nil, nil, nil
+  end
   if strlen <= 20000 then
     _shared_string_table = string_table
     _shared_hi = strlen + 8
@@ -2360,8 +2415,8 @@ end
 -- @return The count of each huffman bit length.
 -- @return A table to convert huffman codes to deflate codes.
 -- @return The minimum huffman bit length.
-local function GetHuffmanForDecode(huffman_bitlens, max_symbol, max_bitlen)
-  local huffman_bitlen_counts = {}
+local function GetHuffmanForDecode(huffman_bitlens, max_symbol, max_bitlen, counts_name, symbols_name)
+  local huffman_bitlen_counts = _Scratch(counts_name)
   local min_bitlen = max_bitlen
   for symbol = 0, max_symbol do
     local bitlen = huffman_bitlens[symbol] or 0
@@ -2370,7 +2425,7 @@ local function GetHuffmanForDecode(huffman_bitlens, max_symbol, max_bitlen)
   end
 
   if huffman_bitlen_counts[0] == max_symbol + 1 then -- No Codes
-    return 0, huffman_bitlen_counts, {}, 0 -- Complete, but decode will fail
+    return 0, huffman_bitlen_counts, _Scratch(symbols_name), 0 -- Complete, but decode will fail
   end
 
   local left = 1
@@ -2383,13 +2438,13 @@ local function GetHuffmanForDecode(huffman_bitlens, max_symbol, max_bitlen)
   end
 
   -- Generate offsets info symbol table for each length for sorting
-  local offsets = {}
+  local offsets = _Scratch("d_offsets")
   offsets[1] = 0
   for len = 1, max_bitlen - 1 do
     offsets[len + 1] = offsets[len] + (huffman_bitlen_counts[len] or 0)
   end
 
-  local huffman_symbols = {}
+  local huffman_symbols = _Scratch(symbols_name)
   for symbol = 0, max_symbol do
     local bitlen = huffman_bitlens[symbol] or 0
     if bitlen ~= 0 then
@@ -2578,7 +2633,7 @@ local function DecompressDynamicBlock(state)
     return -3
   end
 
-  local rle_codes_huffman_bitlens = {}
+  local rle_codes_huffman_bitlens = _Scratch("d_rle")
 
   for i = 1, ncode do
     rle_codes_huffman_bitlens[_rle_codes_huffman_bitlen_order[i]] = ReadBits(3)
@@ -2586,14 +2641,14 @@ local function DecompressDynamicBlock(state)
 
   local rle_codes_err, rle_codes_huffman_bitlen_counts,
         rle_codes_huffman_symbols, rle_codes_huffman_min_bitlen =
-    GetHuffmanForDecode(rle_codes_huffman_bitlens, 18, 7)
+    GetHuffmanForDecode(rle_codes_huffman_bitlens, 18, 7, "d_rle_c", "d_rle_s")
   if rle_codes_err ~= 0 then -- Require complete code set here
     -- dynamic block code description: code lengths codes incomplete
     return -4
   end
 
-  local lcodes_huffman_bitlens = {}
-  local dcodes_huffman_bitlens = {}
+  local lcodes_huffman_bitlens = _Scratch("d_l")
+  local dcodes_huffman_bitlens = _Scratch("d_d")
   -- Read length/literal and distance code length tables
   local index = 0
   while index < nlen + ndist do
@@ -2655,7 +2710,8 @@ local function DecompressDynamicBlock(state)
 
   local lcodes_err, lcodes_huffman_bitlen_counts, lcodes_huffman_symbols,
         lcodes_huffman_min_bitlen = GetHuffmanForDecode(lcodes_huffman_bitlens,
-                                                        nlen - 1, 15)
+                                                        nlen - 1, 15,
+                                                        "d_l_c", "d_l_s")
   -- dynamic block code description: invalid literal/length code lengths,
   -- Incomplete code ok only for single length 1 code
   if (lcodes_err ~= 0 and
@@ -2664,7 +2720,8 @@ local function DecompressDynamicBlock(state)
 
   local dcodes_err, dcodes_huffman_bitlen_counts, dcodes_huffman_symbols,
         dcodes_huffman_min_bitlen = GetHuffmanForDecode(dcodes_huffman_bitlens,
-                                                        ndist - 1, 15)
+                                                        ndist - 1, 15,
+                                                        "d_d_c", "d_d_s")
   -- dynamic block code description: invalid distance code lengths,
   -- Incomplete code ok only for single length 1 code
   if (dcodes_err ~= 0 and

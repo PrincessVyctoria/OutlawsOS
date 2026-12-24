@@ -128,13 +128,21 @@ function A:StopMusic()
     if self.handle and StopSound then StopSound(self.handle) end
     self.handle, self.mode, self.playing = nil, nil, false
 end
+-- Inside a dungeon, raid or battleground the game's own music matters, and the game's PlayMusic keeps the zone music
+-- silent for as long as it is in use: no festive music there.
+local function inInstance()
+    if not IsInInstance then return false end
+    local inInst, kind = IsInInstance()
+    return inInst and (kind == "party" or kind == "raid" or kind == "pvp" or kind == "arena" or kind == "scenario") or false
+end
 function A:PlayTrack(att, i)
     local tr = att.preset.tracks[i]
     if not tr then return end
+    if inInstance() then return end
     if self.handle and StopSound then StopSound(self.handle); self.handle = nil end
     att.trackIdx, self.trackLeft = i, tr[2]
     if self:GameMusicOn() and PlayMusic then
-        PlayMusic(tr[1]); self.mode = "music"
+        PlayMusic(tr[1]); self.mode = "music"; self.usedPlayMusic = true
     elseif PlaySoundFile then
         local _, h = PlaySoundFile(tr[1], GuildOS:SoundChannel("Master"))
         self.handle, self.mode = h, "sfx"
@@ -250,6 +258,12 @@ do
     ev:SetScript("OnEvent", function()
         local f = GuildOS.AFKScreen and GuildOS.AFKScreen.frame
         if not (f and f:IsShown()) then A:RestoreAfkVolume() end
+        -- A loading screen into an instance: let go of the game's music so the instance's own tune plays
+        if inInstance() then
+            local was = A.playing
+            if was then A:StopMusic(); A.owner = nil end
+            if A.usedPlayMusic and StopMusic then pcall(StopMusic); A.usedPlayMusic = nil end
+        end
     end)
 end
 

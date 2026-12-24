@@ -19,6 +19,81 @@ function X.Art(tex, key)
     return true
 end
 
+-- Animated frames: each frame has Media/mk_fra_<id>.tga, a sheet of 8 cells (4 across, 2 down, 256 pixels each).
+-- Any texture that shows a frame registers here and a single ticker turns its cell about 8 times a second.
+local FA = GuildOS.FrameAnim or {}
+GuildOS.FrameAnim = FA
+FA.reg = FA.reg or setmetatable({}, { __mode = "k" })
+local function faSet(tex, r, i)
+    local a = r.a
+    local c, row = i % 4, math.floor(i / 4)
+    local u0, v0 = c * 0.25, row * 0.5
+    tex:SetTexture(MEDIA .. "mk_fra_" .. r.id .. ".tga")
+    tex:SetTexCoord(u0, u0 + a[1] / 1024, v0, v0 + a[2] / 512)
+    local g = r.glow
+    if g then g:SetTexture(MEDIA .. "mk_fra_" .. r.id .. ".tga"); g:SetTexCoord(u0, u0 + a[1] / 1024, v0, v0 + a[2] / 512) end
+end
+-- id: a frame id; nil stops it.
+function FA.Reg(tex, id, glow)
+    if not tex then return end
+    local a = id and GuildOS.ShopArt and GuildOS.ShopArt["mk_fr_" .. id]
+    if a and a[8] then
+        local r = { id = id, a = a, glow = glow }
+        FA.reg[tex] = r
+        faSet(tex, r, FA.cur or 0)
+    else
+        FA.reg[tex] = nil
+    end
+end
+if not FA.ticker and CreateFrame then
+    FA.ticker = CreateFrame("Frame")
+    FA.ticker:SetScript("OnUpdate", function()
+        local i = math.floor((GetTime and GetTime() or 0) * 8) % 8
+        if i == FA.cur then return end
+        FA.cur = i
+        for tex, r in pairs(FA.reg) do
+            if tex.IsVisible and tex:IsVisible() then faSet(tex, r, i) end
+        end
+    end)
+end
+
+-- Animated Shop icons: Media/mk_ia_<item>.tga is a sheet of 8 cells (4 across, 2 down, 256 pixels each) filling the whole cell.
+local IA = GuildOS.IconAnim or {}
+IA.last = IA.last or {}
+GuildOS.IconAnim = IA
+IA.fps = { pin4 = 6.7, pin5 = 6.2, frame = 5.6, line = 5.6, tag = 5.6, wish = 5.6, swap = 5.6, rollup = 5.6, shout = 5.6, bounty = 5.6, crate1 = 4.0, crate2 = 5.6, crate3 = 5.6, crate4 = 5.6, crate5 = 4.5, burst = 8, glint = 8, title = 5.6 }
+IA.reg = IA.reg or setmetatable({}, { __mode = "k" })
+local function iaSet(tex, id, i)
+    local c, row = i % 4, math.floor(i / 4)
+    tex:SetTexture(MEDIA .. "mk_ia_" .. id .. ".tga")
+    tex:SetTexCoord(c * 0.25, c * 0.25 + 0.25, row * 0.5, row * 0.5 + 0.5)
+end
+-- Gives a texture the animated picture of a Shop item; returns false when that item has no animated picture.
+function IA.Reg(tex, id)
+    if not (tex and id and IA.fps[id]) then return false end
+    IA.reg[tex] = id
+    iaSet(tex, id, 0)
+    return true
+end
+-- Stops animating a texture and gives back its whole picture.
+function IA.Clear(tex)
+    if not tex then return end
+    IA.reg[tex] = nil; IA.last[tex] = nil
+    tex:SetTexCoord(0, 1, 0, 1)
+end
+if not IA.ticker and CreateFrame then
+    IA.ticker = CreateFrame("Frame")
+    IA.ticker:SetScript("OnUpdate", function()
+        local t = GetTime and GetTime() or 0
+        for tex, id in pairs(IA.reg) do
+            if tex.IsVisible and tex:IsVisible() then
+                local i = math.floor(t * IA.fps[id]) % 8
+                if IA.last[tex] ~= i then IA.last[tex] = i; iaSet(tex, id, i) end
+            end
+        end
+    end)
+end
+
 local function rgb(c, alpha) return c[1], c[2], c[3], alpha or 1 end
 
 -- The painted pieces for bought styles: Media/mk_<kind>_<id>.tga. Returns the path, or nil when that option is not worn.
@@ -97,13 +172,15 @@ function X.Paint(s, who, nameFS, def)
     local art = fx.frame and M.FRAME_BY and M.FRAME_BY[fx.frame] and GuildOS.ShopArt and GuildOS.ShopArt["mk_fr_" .. fx.frame]
     if art then
         s.ring:ClearAllPoints(); s.ring:SetPoint("CENTER", s.anchor, "CENTER", 0, 0)
-        s.ring:SetSize(s.pw / 0.78, s.ph / 0.81)
+        s.ring:SetSize(s.pw / (art[6] or 0.78), s.ph / (art[7] or 0.81))
         X.Art(s.rtex, "mk_fr_" .. fx.frame)
         s.rtex.fxGlow:SetTexture(s.rtex:GetTexture()); s.rtex.fxGlow:SetTexCoord(0, art[1] / art[3], 0, art[2] / art[4])
+        FA.Reg(s.rtex, fx.frame, s.rtex.fxGlow)
         s.ring:Show()
         local fa = fx.fa and M.OPT_BY["fa:" .. fx.fa] and fx.fa or nil
         animate(s.ring, s.rtex, fa)
     else
+        FA.Reg(s.rtex, nil)
         s.ring:Hide(); animate(s.ring, s.rtex, nil)
     end
     -- backdrop behind the picture

@@ -330,6 +330,15 @@ function Art.Tavern(card)
         hdr:SetPoint("RIGHT", card, "RIGHT", -42, 0)
         hdr:SetDrawLayer("OVERLAY", 7)
     end
+    -- The street's lamps (picture pixels) glow warmly and flicker over the painting.
+    local LAMPS = { { 752, 112, 70 }, { 710, 194, 46 }, { 561, 224, 40 }, { 489, 238, 34 }, { 640, 236, 30 } }
+    local glows = {}
+    for i, lp in ipairs(LAMPS) do
+        local g = card:CreateTexture(nil, "BACKGROUND", nil, 4)
+        g:SetTexture("Interface\\AddOns\\OutlawOS\\Media\\mt_slot_glow.tga"); g:SetBlendMode("ADD"); g:SetVertexColor(1, 0.72, 0.3, 0.5)
+        glows[i] = g
+    end
+    local UV = { 0, 1, 0, 1 }
     local function fit(w, h)
         w, h = w or card:GetWidth() or 1, h or card:GetHeight() or 1
         if w < 2 or h < 2 then return end
@@ -338,13 +347,32 @@ function Art.Tavern(card)
         local A, V = TAVERN_W / TAVERN_H, TAVERN_H / 512
         local asp = w / h
         if asp < A then
-            band:SetTexCoord(1 - asp / A, 1, 0, V)
+            band:SetTexCoord(1 - asp / A, 1, 0, V); UV = { 1 - asp / A, 1, 0, V }
         else
             local keep = A / asp
             local v0 = V * (1 - keep) * 0.5
-            band:SetTexCoord(0, 1, v0, v0 + V * keep)
+            band:SetTexCoord(0, 1, v0, v0 + V * keep); UV = { 0, 1, v0, v0 + V * keep }
+        end
+        for i, lp in ipairs(LAMPS) do
+            local px = (lp[1] / TAVERN_W - UV[1]) / (UV[2] - UV[1])
+            local py = (lp[2] / 512 - UV[3]) / (UV[4] - UV[3])
+            local g = glows[i]
+            if px < 0 or px > 1 or py < 0 or py > 1 then g:Hide() else
+                local sz = lp[3] * h / (TAVERN_H * (UV[4] - UV[3]) / V)
+                g:ClearAllPoints(); g:SetPoint("CENTER", card, "TOPLEFT", px * w, -py * h); g:SetSize(sz * 2, sz * 2); g:Show()
+            end
         end
     end
+    local fk = CreateFrame("Frame", nil, card)
+    fk:SetScript("OnUpdate", function()
+        local t = GetTime and GetTime() or 0
+        for i, g in ipairs(glows) do
+            if g:IsShown() then
+                local f = 0.62 + 0.18 * math.sin(t * (5.1 + i * 1.3) + i * 2) + 0.12 * math.sin(t * (13.7 + i * 2.1) + i) + 0.08 * math.sin(t * 29 + i * 5)
+                g:SetAlpha(math.max(0.2, math.min(1, f)))
+            end
+        end
+    end)
     fit(card:GetWidth(), card:GetHeight())
     card:HookScript("OnSizeChanged", function(_, w, h) fit(w, h) end)
 end
@@ -462,6 +490,21 @@ function Art.UpdateCard(card)
         dot:SetTexture(tex(i == 0 and "update_dot_on" or "update_dot_off"))
         dots[i] = dot
     end
+    -- The page dots switch the card's page; the card's own filler (card.onPage) rewrites the words.
+    card.updPage = 0
+    local function setPage(i)
+        card.updPage = i
+        for j = 0, 3 do dots[j]:SetTexture(tex(j == i and "update_dot_on" or "update_dot_off")) end
+        if card.onPage then card.onPage(i) end
+    end
+    card.setUpdatePage = setPage
+    local hits = {}
+    for i = 0, 3 do
+        local b = CreateFrame("Button", nil, card)
+        b:SetFrameLevel(card:GetFrameLevel() + 8)
+        b:SetScript("OnClick", function() setPage(i) end)
+        hits[i] = b
+    end
     local function place(w, h)
         w, h = w or card:GetWidth() or 0, h or card:GetHeight() or 0
         if w < 2 or h < 2 then return end
@@ -488,6 +531,7 @@ function Art.UpdateCard(card)
             dots[i]:SetSize(ds, ds)
             dots[i]:ClearAllPoints()
             dots[i]:SetPoint("CENTER", card, "TOPLEFT", math.floor(w * 0.5 + (i - 1.5) * gap), -math.floor(h * 0.82))
+            hits[i]:ClearAllPoints(); hits[i]:SetPoint("CENTER", dots[i], "CENTER", 0, 0); hits[i]:SetSize(ds + 10, ds + 10)
         end
     end
     place(card:GetWidth(), card:GetHeight())

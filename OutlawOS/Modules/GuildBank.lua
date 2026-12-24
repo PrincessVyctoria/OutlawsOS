@@ -431,6 +431,13 @@ sig = function(e)
     return table.concat({ e.ty or "", e.n or "", e.id or 0, e.c or 0, e.g or 0, e.t2 or 0 }, "|")
 end
 GuildBank._sig = sig
+-- A kept line's signature never changes (its time is not part of it), so it is built once and forgotten with the line.
+local sigKept = setmetatable({}, { __mode = "k" })
+local function keptSig(e)
+    local v = sigKept[e]
+    if not v then v = sig(e); sigKept[e] = v end
+    return v
+end
 GuildBank.LEDGER_V = LEDGER_V
 
 -- The lines of stream `k` (a tab, or 0 for money) in the ledger, in the order they were added.
@@ -455,6 +462,12 @@ end
 --      MATCH_HOURS not paired already, and only the unpaired are new (two equal deposits in one
 --      hour stay two). These go in at their time, so the stream's end stays the newest lines.
 -- Returns how many lines were added. Pure apart from the ledger it writes.
+local mergeScratch = {}   -- the stream's lines during the check below, reused so a repeat makes no garbage
+local function sameLine(e, r)
+    return (e.ty or "") == (r.ty or "") and (e.n or "") == (r.n or "") and (e.id or 0) == (r.id or 0)
+        and (e.c or 0) == (r.c or 0) and (e.g or 0) == (r.g or 0) and (e.t2 or 0) == (r.t2 or 0)
+        and math.abs((e.t or 0) - (r.t or 0)) < SAME_EVENT
+end
 function GuildBank:MergeStream(k, list)
     -- Most peer history packets repeat the newest window we already have. Check that case
     -- directly against the ledger before building Stream/ signature arrays. This is equivalent
@@ -482,9 +495,26 @@ function GuildBank:MergeStream(k, list)
             end
         end
     end
+    -- A peer that is a few lines behind sends a window that sits whole further back in ours: it adds nothing
+    -- either (the "read a matched whole" rule below), so look for it before building a signature per kept line.
+    if #list > 0 then
+        local sc, n = mergeScratch, 0
+        for i = 1, #ledger do
+            local e = ledger[i]
+            if e.k == k then n = n + 1; sc[n] = e end
+        end
+        local whole = false
+        for j = n - #list, 1, -1 do
+            local i = 1
+            while i <= #list and sameLine(sc[j + i - 1], list[i]) do i = i + 1 end
+            if i > #list then whole = true; break end
+        end
+        for i = 1, n do sc[i] = nil end
+        if whole then return 0 end
+    end
     local kept = self:Stream(k)
     local ks, ls, newest = {}, {}, -math.huge
-    for i, e in ipairs(kept) do ks[i] = sig(e); newest = math.max(newest, e.t or 0) end
+    for i, e in ipairs(kept) do ks[i] = keptSig(e); newest = math.max(newest, e.t or 0) end
     for i, e in ipairs(list) do ls[i] = sig(e) end
     local function runAt(j, n)   -- list[1..n] is kept[j..j+n-1], read again
         for i = 1, n do
@@ -507,9 +537,10 @@ function GuildBank:MergeStream(k, list)
         else
             atEnd = false
             local bySig, taken, tol = {}, {}, MATCH_HOURS * 3600
+            for i = 1, #ls do bySig[ls[i]] = bySig[ls[i]] or {} end   -- only what the read asks about
             for i, e in ipairs(kept) do
-                bySig[ks[i]] = bySig[ks[i]] or {}
-                table.insert(bySig[ks[i]], e)
+                local b = bySig[ks[i]]
+                if b then b[#b + 1] = e end
             end
             for i, e in ipairs(list) do
                 local pick, pickD

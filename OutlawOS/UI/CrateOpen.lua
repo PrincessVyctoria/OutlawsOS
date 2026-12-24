@@ -12,7 +12,18 @@ if not GuildOS then return end
 
 local CO = {}
 GuildOS.CrateOpen = CO
+CO.WATCH_GAP = 60        -- seconds between two guild crate pop-ups
+CO.WATCH_GOLD = 1000     -- silver: a gold voucher this big (10g) shows whatever the prize is
+CO.LOGIN_QUIET = 90      -- no guild crate pop-ups this long after a login or reload
 CO._loadT = GetTime and GetTime() or 0
+-- Could a guildmate's crate show a pop-up right now? Asked before the result is worked out, which is the costly part.
+function CO:CanWatch()
+    local t = GetTime and GetTime() or 0
+    if t - self._loadT < self.LOGIN_QUIET then return false end
+    if self._lastWatch and t - self._lastWatch < self.WATCH_GAP then return false end
+    if GuildOS.db and GuildOS.db.settings and GuildOS.db.settings.marksCratesOff then return false end
+    return not CO.Busy()
+end
 
 local MEDIA = "Interface\\AddOns\\OutlawOS\\Media\\"
 local floor, min, max, abs, sin, random = math.floor, math.min, math.max, math.abs, math.sin, math.random
@@ -84,6 +95,7 @@ function CO.Visual(prize)
     elseif kind == "frame" and M then
         local fr = M.FRAME_BY[p1]
         v.rar = "rare"; v.sub = "Showcase frame"; v.frameRgb = (fr and fr[3]) or { 0.8, 0.8, 0.8 }; v.txt = fr and fr[2] or "Frame"
+        if fr then v.tex = MEDIA .. "mk_fr_" .. p1 .. ".tga"; v.wide = 1; v.frameId = p1; v.txt = nil end   -- the real frame picture, as in the Shop
     elseif kind == "keep" then
         local K = GuildOS.Keepsakes
         local c = K and K.BY_ID[p1]
@@ -112,6 +124,7 @@ function CO.Holder(parent, size)
         if v.frameRgb then
             -- a Showcase frame: draw the frame itself, a coloured border around a dark window, so you can see which one it is
             local c, w, e = v.frameRgb, s * 0.82, max(4, floor(s / 11))
+            if v.tex then w = s * 0.62 end   -- with the real picture, only a dark window behind it and the glow are drawn here
             local x0, y0 = (cx or 0) - w / 2, (cy or 0) + w / 2
             self.fill:ClearAllPoints(); self.fill:SetPoint("CENTER", parent, "CENTER", cx or 0, cy or 0); self.fill:SetSize(w, w)
             self.fill:SetColorTexture(c[1] * 0.25, c[2] * 0.25, c[3] * 0.25, 0.95); self.fill:Show()
@@ -120,7 +133,8 @@ function CO.Holder(parent, size)
             E[2]:ClearAllPoints(); E[2]:SetPoint("BOTTOMLEFT", parent, "CENTER", x0, y0 - w); E[2]:SetSize(w, e)
             E[3]:ClearAllPoints(); E[3]:SetPoint("TOPLEFT", parent, "CENTER", x0, y0); E[3]:SetSize(e, w)
             E[4]:ClearAllPoints(); E[4]:SetPoint("TOPRIGHT", parent, "CENTER", x0 + w, y0); E[4]:SetSize(e, w)
-            for i = 1, 4 do E[i]:SetColorTexture(c[1], c[2], c[3], 1); E[i]:Show() end
+            if v.tex then for i = 1, 4 do E[i]:Hide() end
+            else for i = 1, 4 do E[i]:SetColorTexture(c[1], c[2], c[3], 1); E[i]:Show() end end
             self.glow:ClearAllPoints(); self.glow:SetPoint("CENTER", parent, "CENTER", cx or 0, cy or 0)
             self.glow:SetSize(s * 1.2, s * 1.2); self.glow:SetVertexColor(c[1], c[2], c[3], 0.6); self.glow:Show()
         end
@@ -129,6 +143,7 @@ function CO.Holder(parent, size)
             if (v.wide or 1) > 1 then w = s; hh = max(8, s / v.wide) end
             self.tex:ClearAllPoints(); self.tex:SetPoint("CENTER", parent, "CENTER", cx or 0, cy or 0)
             self.tex:SetTexture(v.tex); self.tex:SetTexCoord(0, 1, 0, 1); self.tex:SetSize(w, hh); self.tex:Show()
+            if GuildOS.FrameAnim then GuildOS.FrameAnim.Reg(self.tex, v.frameId) end   -- a frame moves like in the Shop; anything else stops it
         elseif v.rgb then
             self.glow:ClearAllPoints(); self.glow:SetPoint("CENTER", parent, "CENTER", cx or 0, cy or 0)
             self.glow:SetSize(s * 1.1, s * 1.1); self.glow:SetVertexColor(v.rgb[1], v.rgb[2], v.rgb[3], 1); self.glow:Show()
@@ -235,6 +250,7 @@ local function buildMain()
         local rg = s:CreateTexture(nil, "OVERLAY", nil, 5); rg:SetTexture(MEDIA .. "mt_slot_glow.tga"); rg:SetBlendMode("ADD"); rg:SetSize(10, 10); rg:SetAlpha(0); rg:Hide()
         d.rings[i] = rg
     end
+    d.fx = s:CreateTexture(nil, "OVERLAY", nil, 4); d.fx:SetBlendMode("ADD"); d.fx:SetSize(640, 640); d.fx:SetPoint("CENTER", 0, 20); d.fx:Hide()
     d.big = text(s, 46, { 1, 0.9, 0.5 }); d.big:SetPoint("TOP", 0, 70); d.big:SetAlpha(0)
     -- sparks
     d.sparks = {}
@@ -377,6 +393,13 @@ function CO:Step(dt)
             end
         end
     end
+    if st.fxT and d.fx then
+        local k = floor((t - st.fxT) * 8)
+        if k > 7 then d.fx:Hide(); st.fxT = nil else
+            local col, row = k % 4, floor(k / 4)
+            d.fx:SetTexture(MEDIA .. "mk_ia_burst.tga"); d.fx:SetTexCoord(col * 0.25, col * 0.25 + 0.25, row * 0.5, row * 0.5 + 0.5)
+        end
+    end
     st.fl = max(0, (st.fl or 0) - dt * 2.2); d.flash:SetAlpha(st.fl)
     if st.flc then d.flash:SetColorTexture(st.flc[1], st.flc[2], st.flc[3], 1) end
     if st.bigT then
@@ -420,6 +443,7 @@ function CO:Step(dt)
         if not st.burst then
             st.burst = true; st.fl = 0.7 + 0.1 * min(dr, 3); st.flc = (dr >= 1) and r or { 1, 1, 1 }; d.flash:SetAlpha(st.fl)
             burst(d, r, floor(26 + 10 * dr)); tone("rare")
+            st.fxT = t; d.fx:SetVertexColor(0.6 + 0.4 * r[1], 0.6 + 0.4 * r[2], 0.6 + 0.4 * r[3], 1); d.fx:Show()
             st.ringT, st.ringN = t, (dr >= 2.5 and 3) or (dr >= 1.2 and 2) or (dr >= 0.5 and 1 or 0)
         end
     elseif t < T.BAND then
@@ -525,14 +549,11 @@ function CO:Watch(who, tier, prize, gold, force)
     if not (M and M.CRATES[tier] and prize) then return end
     if GuildOS.db and GuildOS.db.settings and GuildOS.db.settings.marksCratesOff then return end
     if CO.Busy() then return end
-    -- guildmates' openings only show for a Legendary or a gold voucher of 10g or more, and no more than one a minute: the rest would be spam
+    -- guildmates' openings only show for a Legendary or a gold voucher of 10g or more, at most one a minute: the rest was spam
     if not force then
-        if (GetTime and GetTime() or 0) - CO._loadT < 90 then return end   -- just logged in or reloaded: nothing from while I was away
-        local big = (gold or 0) >= 1000 or (M.RARITY_RANK[M:PrizeRarity(prize)] or 1) >= M.RARITY_RANK.legendary
-        if not big then return end
-        local t = GetTime and GetTime() or 0
-        if self._lastWatch and t - self._lastWatch < 60 then return end
-        self._lastWatch = t
+        if not self:CanWatch() then return end
+        if (gold or 0) < self.WATCH_GOLD and (M.RARITY_RANK[M:PrizeRarity(prize)] or 1) < M.RARITY_RANK.legendary then return end
+        self._lastWatch = GetTime and GetTime() or 0
     end
     self.q = self.q or {}
     if #self.q >= 4 then return end   -- a burst past four is skipped
