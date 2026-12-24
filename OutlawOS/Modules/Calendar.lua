@@ -1495,7 +1495,41 @@ function Calendar:MergeRsvps(id, rs)
     return changed
 end
 
-function Calendar:Backfill()
+-- What an officer's snapshot said, kept light: each event's revision and its sign-ups' times, and the deletes.
+function Calendar:NoteSnapshot(d)
+    local h = { at = GetTime and GetTime() or 0, ev = {}, rs = {}, gone = {} }
+    for _, item in ipairs(d.events) do
+        local id = type(item) == "table" and type(item.event) == "table" and item.event.id
+        if id then
+            h.ev[id] = tonumber(item.rev) or 0
+            local t = {}
+            for k, r in pairs(type(item.rs) == "table" and item.rs or {}) do t[k] = type(r) == "table" and tonumber(r.t) or 0 end
+            h.rs[id] = t
+        end
+    end
+    for id, rev in pairs(type(d.gone) == "table" and d.gone or {}) do h.gone[id] = tonumber(rev) or 0 end
+    self._snapHeard = h
+end
+
+-- Does the last snapshot heard since `since` already tell the guild everything ours would?
+function Calendar:SnapshotCovered(out, gone, since)
+    local h = self._snapHeard
+    if not (since and h and h.at >= since) then return false end
+    for _, o in ipairs(out) do
+        local id = o.event.id
+        if not h.ev[id] or h.ev[id] < (tonumber(o.rev) or 0) then return false end
+        for k, r in pairs(o.rs or {}) do
+            if not h.rs[id][k] or h.rs[id][k] < (tonumber(r.t) or 0) then return false end
+        end
+    end
+    for id, rev in pairs(gone or {}) do
+        if not h.gone[id] or h.gone[id] < rev then return false end
+    end
+    return true
+end
+
+-- `since`: not sent when another officer's snapshot since then says as much (2.12.05).
+function Calendar:Backfill(since)
     if not GuildOS:IsOfficer() or not GuildOS.SyncService then return end
     local cutoff = GetServerTime() - SNAPSHOT_BACK
     local picked = {}
@@ -1522,6 +1556,7 @@ function Calendar:Backfill()
         end
     end
     if #out == 0 and ng == 0 then return end
+    if self:SnapshotCovered(out, gone, since) then return end
     GuildOS.SyncService:Publish("event", "snapshot", { events = out, gone = ng > 0 and gone or nil })
 end
 
@@ -1602,6 +1637,7 @@ function Calendar:OnSync(env, sender)
     -- as an update under its own revision, through the same checks as a live one.
     if env.act == "snapshot" then
         if type(d) == "table" and type(d.events) == "table" then
+            self:NoteSnapshot(d)
             local merged = false
             for _, item in ipairs(d.events) do
                 if type(item) == "table" and type(item.event) == "table" then

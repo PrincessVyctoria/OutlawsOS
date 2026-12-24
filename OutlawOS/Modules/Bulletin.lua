@@ -135,14 +135,17 @@ end
 -- so a stale re-broadcast can never overwrite a newer board. A revision of 0
 -- means nothing authoritative has been posted yet, so there is nothing to
 -- backfill. Officers only. Called from CommSystem:HandleRequest.
-function Bulletin:Backfill()
+-- `since`: not sent when another officer has sent this board, or a newer one, since then (2.12.05).
+function Bulletin:Backfill(since)
     if not GuildOS:IsOfficer() or not GuildOS.SyncService then return end
     local rev = GuildOS.SyncService:GetRevision("bulletin", "board")
     if rev <= 0 then return end
+    if since and self._heardAt and self._heardAt >= since and (self._heardRev or 0) >= rev then return end
     GuildOS.SyncService:Publish("bulletin", "snapshot", { messages = self:GetMessages() }, { rev = rev })
 end
 
 function Bulletin:OnSync(env)
+    if env.act == "snapshot" then self._heardAt, self._heardRev = GetTime(), tonumber(env.rev) or 0 end
     if env.act == "snapshot" and env.data
         and GuildOS.SyncService:ShouldApply("bulletin", "board", env.rev) then
         GuildOS.db.bulletin.messages = env.data.messages or {}

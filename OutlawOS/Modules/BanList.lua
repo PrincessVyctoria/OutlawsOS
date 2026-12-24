@@ -189,11 +189,16 @@ end
 -- one that missed the change, so a stale re-emit can never roll back a newer
 -- edit. Officers only; members must never re-broadcast authoritative bans.
 ----------------------------------------------------------------------
-function BanList:Backfill()
+-- `since`: a ban another officer has sent at this revision or newer since then is left out (2.12.05).
+function BanList:Backfill(since)
     if not GuildOS:IsOfficer() or not GuildOS.SyncService then return end
+    local heard = since and self._heard
     for key, entry in pairs(GuildOS.db.banList or {}) do
         local rev = GuildOS.SyncService:GetRevision("ban", key)
-        GuildOS.SyncService:Publish("ban", "set", { key = key, entry = entry }, { rev = rev })
+        local h = heard and heard[key]
+        if not (h and h.at >= since and h.rev >= (tonumber(rev) or 0)) then
+            GuildOS.SyncService:Publish("ban", "set", { key = key, entry = entry }, { rev = rev })
+        end
     end
 end
 
@@ -206,6 +211,10 @@ end
 
 function BanList:OnSync(env)
     if env.act ~= "set" or not env.data or not env.data.key then return end
+    self._heard = self._heard or {}
+    local h = self._heard[env.data.key]
+    if not h then h = {}; self._heard[env.data.key] = h end
+    h.at, h.rev = GetTime(), tonumber(env.rev) or 0
     if self:_ApplyRemote(env.data.key, env.data.entry, env.rev) then
         self:Refresh()
     end

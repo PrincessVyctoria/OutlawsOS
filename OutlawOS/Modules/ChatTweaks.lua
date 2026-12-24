@@ -81,14 +81,22 @@ function ChatTweaks:Initialize()
     local f = CreateFrame("Frame")
     GuildOS.Compat.RegisterEvent(f, "GUILD_ROSTER_UPDATE")
     -- A pass over the whole roster: at most one every ROSTER_GAP seconds (issue #324).
+    -- 2.12.05: and only when somebody joined or left, else once in CACHE_EVERY seconds: a member's class, level, rank
+    -- and role rarely change, and the game says "roster changed" for every login and zone.
     f:SetScript("OnEvent", function()
-        GuildOS:Coalesce("chatTweaks", GuildOS.ROSTER_GAP, ChatTweaks.TimedRefresh)
+        local count = GetNumGuildMembers() or 0
+        if count ~= ChatTweaks._cacheCount then
+            GuildOS:Coalesce("chatTweaksCount", GuildOS.ROSTER_GAP, ChatTweaks.TimedRefresh)
+        else
+            GuildOS:Coalesce("chatTweaks", ChatTweaks.CACHE_EVERY, ChatTweaks.TimedRefresh)
+        end
     end)
 
     self:_RegisterFilters()
     self:_RegisterTests()
 end
 
+ChatTweaks.CACHE_EVERY = 90
 function ChatTweaks.TimedRefresh()
     local t = GuildOS.Perf:Start()
     ChatTweaks:_RefreshCache()
@@ -106,6 +114,7 @@ function ChatTweaks:_RefreshCache()
     for _, l in ipairs((GuildOS.EKO and GuildOS.EKO.LEADERS) or {}) do roles[l.name] = l.role end
     self._leaderRoles = roles
     local n = GetNumGuildMembers() or 0
+    self._cacheCount = n
     for i = 1, n do
         local name, rankName, _, level, _, _, _, _, _, _, classFile = GetGuildRosterInfo(i)
         if name then

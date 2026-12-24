@@ -267,7 +267,19 @@ function GuildMap:HandlePosition(sender, data, channel)
         self._prunedAt = now
         self:_Prune(GuildOS.db.mapPeers, now)
     end
-    if self.uiRefresh then GuildOS:SafeCall(self.uiRefresh) end
+    self:_RefreshSoon()
+end
+
+-- 2.12.05: positions come in bursts, and each redraw walks the whole roster to see who is online. One redraw,
+-- MAP_REDRAW seconds after the first position of a burst, shows them all.
+GuildMap.MAP_REDRAW = 2
+function GuildMap:_RefreshSoon()
+    if not self.uiRefresh or self._redrawPending then return end
+    self._redrawPending = true
+    C_Timer.After(self.MAP_REDRAW, function()
+        self._redrawPending = nil
+        if self.uiRefresh then GuildOS:SafeCall(self.uiRefresh) end
+    end)
 end
 
 ----------------------------------------------------------------------

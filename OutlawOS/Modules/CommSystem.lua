@@ -46,6 +46,7 @@ CommSystem.MSG_TYPES = {
 
 -- Throttle settings
 CommSystem.THROTTLE_INTERVAL = 5  -- seconds between broadcasts
+CommSystem.PULL_EVERY = 3600      -- seconds between two of this client's routine "send me what I missed" requests
 CommSystem.lastBroadcast = 0
 
 function CommSystem:Initialize()
@@ -113,10 +114,13 @@ function CommSystem:Initialize()
     -- guild-wide REQUEST fan-out across clients. Only a peer's own data was throttled
     -- (THROTTLE_INTERVAL), and an officer's backfills went out on every request until
     -- each peer answered once per ANSWER_GAP (issue #324).
-    C_Timer.NewTicker(600, function()
+    -- 2.12.05: once an hour, not every ten minutes. With forty members online that was a request every fifteen
+    -- seconds, so the whole guild re-sent everything it held every two minutes all evening. It says "TICK", so a
+    -- current client knows nobody has just logged in; an older one answers it like any other request.
+    C_Timer.NewTicker(CommSystem.PULL_EVERY, function()
         if IsInGuild() then
-            C_Timer.After(math.random() * 15, function()
-                if IsInGuild() then CommSystem:RequestAllData() end
+            C_Timer.After(math.random() * 300, function()
+                if IsInGuild() then CommSystem:RequestAllData(nil, true) end
             end)
         end
     end)
@@ -495,7 +499,7 @@ function CommSystem:OnMessageReceived(msg, channel, sender)
         if channel == "GUILD" and GuildOS:IsOfficerByName(sender) then
             local ok, snap = LibSerialize:Deserialize(data)
             if ok and type(snap) == "table" and type(snap.links) == "table" and type(snap.stamps) == "table" then
-                CommSystem.MergeAltSnapshot(snap.links, snap.stamps)
+                CommSystem._altHeard = { at = GetTime(), stamps = CommSystem.MergeAltSnapshot(snap.links, snap.stamps) }
             end
         end
     elseif msgType == CommSystem.MSG_TYPES.SELF_ALT then
@@ -664,9 +668,10 @@ end
 -- Request data from all online guildies
 ----------------------------------------------------------------------
 -- `now` (a /outlawos sync) asks to be answered within NOW_GAP rather than ANSWER_GAP.
-function CommSystem:RequestAllData(now)
+-- `tick`: the routine hourly one, not a login.
+function CommSystem:RequestAllData(now, tick)
     if not IsInGuild() then return end
-    self:SendMessage(self.MSG_TYPES.REQUEST, now and "NOW" or "ALL")
+    self:SendMessage(self.MSG_TYPES.REQUEST, now and "NOW" or tick and "TICK" or "ALL")
 end
 
 ----------------------------------------------------------------------
@@ -680,7 +685,38 @@ end
 -- everything, and answers NOW as it answers ALL.
 CommSystem.ANSWER_GAP = 120
 CommSystem.NOW_GAP = 15
+CommSystem.SHARE_SPREAD = 25       -- seconds over which officers' answers with the same shared records are spread
 CommSystem.TRIAL_FULL_GAP = 1800   -- seconds before the same officer's request brings every trial again
+
+-- 2.12.05: which requests need an answer at all. A client before 2.12.05 asks every ten minutes for as long as it is
+-- on; that routine request (told by its "TICK", or by coming ten minutes after the same member's last one) gets an
+-- answer only when this client has not answered anybody for ROUTINE_GAP: every answer goes to the whole guild, so
+-- the one given to the last login served them too. And a login asks three times in a minute in case one is lost:
+-- once it has had its answer, the repeats bring no second one. A request with NOW is always answered.
+CommSystem.ROUTINE_GAP = 3600
+CommSystem.BURST = 90
+function CommSystem:_NeedsAnswer(sender, data, now)
+    if data == "NOW" then return true end
+    local st = GuildOS.State.comm
+    local by = st.reqBy
+    if not by or (st.reqByN or 0) > 1500 then by = {}; st.reqBy, st.reqByN = by, 0 end
+    local rec = by[sender]
+    if not rec then rec = {}; by[sender] = rec; st.reqByN = (st.reqByN or 0) + 1 end
+    local since = rec.at and now - rec.at
+    rec.at = now
+    local routine = data == "TICK" or (since and since >= 530 and since <= 640)
+    if routine then
+        if st.answeredAt and now - st.answeredAt < self.ROUTINE_GAP then
+            GuildOS.Perf:Count("guild sync request routine, skipped")
+            return false
+        end
+    elseif rec.ok and now - rec.ok < self.BURST and st.answeredAt and st.answeredAt >= rec.ok then
+        GuildOS.Perf:Count("guild sync request repeat, skipped")
+        return false
+    end
+    rec.ok = now
+    return true
+end
 
 local function answer(self)
     local st = GuildOS.State.comm
@@ -697,6 +733,8 @@ function CommSystem:HandleRequest(_sender, data)
     -- Every member's login used to bring both from every officer, and the whole guild unpacked them
     -- only to drop them: the largest share of OutlawOS's garbage.
     local now = GetTime()
+    if _sender and not self:_NeedsAnswer(_sender, data, now) then return end
+    st.wantedAt = now   -- the newest request waiting: only what is sent after this reaches everybody who asked
     if _sender and GuildOS:IsOfficerByName(_sender) then
         st.officerAsked = true
         -- A full trial re-send goes out only for an officer not served in the last TRIAL_FULL_GAP;
@@ -722,6 +760,11 @@ function CommSystem:HandleRequest(_sender, data)
 end
 
 function CommSystem:_Answer(officerAsked, trialFull)
+    -- 2.12.05: what every officer holds alike (alt links, bans, the roster log, the bulletin, events, leave) and the
+    -- recruiting ad go out at a random moment over SHARE_SPREAD seconds. Whoever is first covers it: the others,
+    -- having heard the same or newer since the request came, stay quiet. Each module compares record by record.
+    local since = GuildOS.State.comm.wantedAt or GetTime()
+    local spread = math.random() * self.SHARE_SPREAD
     -- Respond with a broadcast to the GUILD channel instead of a direct
     -- WHISPER to the sender.  Using WHISPER caused "No player named X"
     -- spam whenever the requester logged off between their REQUEST and our
@@ -736,7 +779,7 @@ function CommSystem:_Answer(officerAsked, trialFull)
 
         -- Officers hand each other the leave reports they hold, so one who was offline still gets them.
         if GuildOS:IsOfficer() and GuildOS.Leave and GuildOS.Leave.Relay then
-            C_Timer.After(4 + math.random() * 4, function() pcall(GuildOS.Leave.Relay) end)
+            C_Timer.After(4 + math.random() * 4 + spread, function() pcall(GuildOS.Leave.Relay, since) end)
         end
 
         -- OutlawOS: the leaders' shared records and the check-in lists (UI/EKO.lua).
@@ -748,8 +791,8 @@ function CommSystem:_Answer(officerAsked, trialFull)
         -- logs in later actually converge on altLinks without an officer
         -- having to run a manual /outlawos sync.
         if GuildOS:IsOfficer() then
-            C_Timer.After(0.5, function()
-                self:BroadcastAltLinks()
+            C_Timer.After(0.5 + spread, function()
+                self:BroadcastAltLinks(since)
             end)
         end
 
@@ -785,8 +828,8 @@ function CommSystem:_Answer(officerAsked, trialFull)
         -- Share the guild recruitment config so alts/late-loggers reliably get
         -- it: officers push their own, members relay the cached copy.
         if GuildOS.Recruitment then
-            C_Timer.After(2.5, function()
-                GuildOS.Recruitment:RespondToSync()
+            C_Timer.After(2.5 + spread, function()
+                GuildOS.Recruitment:RespondToSync(since)
             end)
         end
 
@@ -839,27 +882,27 @@ function CommSystem:_Answer(officerAsked, trialFull)
         -- peer already current and applies it only for one that missed the
         -- change. Members must never re-broadcast these, hence the gate.
         if GuildOS:IsOfficer() and GuildOS.BanList then
-            C_Timer.After(5, function()
-                GuildOS.BanList:Backfill()
+            C_Timer.After(5 + spread, function()
+                GuildOS.BanList:Backfill(since)
             end)
         end
 
         if GuildOS:IsOfficer() and GuildOS.RosterLog then
-            C_Timer.After(5.5, function()
-                GuildOS.RosterLog:Backfill()
+            C_Timer.After(5.5 + spread, function()
+                GuildOS.RosterLog:Backfill(since)
             end)
         end
 
         if GuildOS:IsOfficer() and GuildOS.Bulletin then
-            C_Timer.After(6, function()
-                GuildOS.Bulletin:Backfill()
+            C_Timer.After(6 + spread, function()
+                GuildOS.Bulletin:Backfill(since)
             end)
         end
 
         -- And the upcoming calendar events, for a member who was offline when they were made.
         if GuildOS:IsOfficer() and GuildOS.Calendar then
-            C_Timer.After(6.5, function()
-                GuildOS.Calendar:Backfill()
+            C_Timer.After(6.5 + spread, function()
+                GuildOS.Calendar:Backfill(since)
             end)
         end
         -- 1.51.53: and a member who makes events (not an officer) sends their own, which no officer may hold.
@@ -973,15 +1016,25 @@ end
 ----------------------------------------------------------------------
 -- Broadcast alt link table to all officers in guild
 ----------------------------------------------------------------------
-function CommSystem:BroadcastAltLinks()
+-- `since` (an answer to a request): not sent when another officer's list, heard since then, already says at least
+-- as much as ours. 2.12.05: the plain table for clients before the times is no longer sent beside this one; every
+-- OutlawOS since 1.41.95 reads this one, and the plain one still counts when an old client sends it.
+function CommSystem:BroadcastAltLinks(since)
     if not GuildOS:IsOfficer() then return end
     if not IsInGuild() then return end
     local links = GuildOS.db.altLinks or {}
-    -- Older clients read the plain table; newer clients read the stamped one below.
-    self:SendMessage(self.MSG_TYPES.ALT_LINK, LibSerialize:Serialize(links))
     local stamps = {}
     for k, t in pairs(GuildOS.db.altStamps or {}) do stamps[k] = t end
     for k in pairs(links) do stamps[k] = stamps[k] or 0 end   -- a link from before stamps: time 0
+    local h = since and self._altHeard
+    if h and h.at >= since then
+        local covered = true
+        for k, t in pairs(stamps) do
+            local ht = h.stamps[k] or h.stamps[GuildOS:LocalMemberKey(k)]   -- kept under our way of writing names
+            if not ht or ht < t then covered = false; break end
+        end
+        if covered then GuildOS.Perf:Count("guild sync answer left to another officer"); return end
+    end
     self:SendMessage(self.MSG_TYPES.ALT_LINK2, LibSerialize:Serialize({ links = links, stamps = stamps }))
 end
 
@@ -998,6 +1051,7 @@ function CommSystem.MergeAltSnapshot(links, stamps)
     GuildOS.db.altLinks, GuildOS.db.altStamps =
         GuildOS:MergeAltLinks(GuildOS.db.altLinks or {}, GuildOS.db.altStamps or {}, inL, inS)
     if GuildOS.AltAutoDetect then GuildOS.AltAutoDetect:OnOfficerLinks() end
+    return inS
 end
 
 ----------------------------------------------------------------------

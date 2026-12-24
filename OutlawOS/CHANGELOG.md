@@ -1,3 +1,12 @@
+## 2.12.05 (23 Dec 2026) — [Fix] Far less guild sync traffic
+
+- **No more asking the whole guild for everything every ten minutes.** Every client did, so with forty members online the guild re-sent all it held about every two minutes, all evening. The routine request is now hourly. Logging in and the Sync button still ask right away, and every login still gets an answer. Requests from older versions are recognised and answered only when needed.
+- **One answer per login:** a login asks three times in a minute in case a message is lost. Once it has been answered, the repeats no longer bring a second full answer.
+- **Officers no longer all send the same records:** alt links, bans, the roster log, the bulletin, calendar events and leave requests go out at a random moment over 25 seconds, and an officer who has just heard the same or newer from another stays quiet. Anything only that officer holds is still sent. The recruiting ad works the same way for members.
+- **Alt links go out once, not twice.** The copy for versions before 1.41.95 is gone.
+- **Guild map:** positions arriving in a burst are drawn together two seconds later, not one redraw each.
+- **Chat names:** class, level, rank and role in chat are refreshed when somebody joins or leaves, else every 90 seconds, not every 15. A promotion can take up to a minute and a half to show in chat.
+
 ## 2.12.04 (23 Dec 2026) — [Fix] Far fewer guild crate pop-ups, less memory garbage from guild sync
 
 - **Guild crate pop-ups are rare now:** a guildmate's opening shows only for a Legendary or a gold voucher of 10g or more, and at most one a minute. Before, every Epic and every voucher showed, up to four in a row. Your own openings always show, and Settings > Guild crate openings still turns the rest off.

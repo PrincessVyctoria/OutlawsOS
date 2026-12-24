@@ -675,9 +675,16 @@ end
 -- Re-share the guild's recruitment config in response to a sync REQUEST.
 -- Officers send their own authoritative copy; members relay the cached one so
 -- the ad reaches newcomers even when no officer is online.
-function Recruitment:RespondToSync()
+-- `since`: nothing is sent when somebody has sent this ad, or a newer one, since then (2.12.05): every member
+-- used to relay the same ad on every request.
+function Recruitment:RespondToSync(since)
     if not GuildOS.CommSystem or not IsInGuild() then return end
     if not GuildOS:IsOnGuildDB() then return end   -- another guild's db: nothing of it is shared (#150)
+    local h = since and self._adHeard
+    if h and h.at >= since then
+        local held = GuildOS:CanRecruit() and GuildOS.db.recruitment or GuildOS.db.guildRecruitment
+        if not (held and (tonumber(held.updatedAt) or 0) > h.stamp) then return end
+    end
     if GuildOS:CanRecruit() then
         local r = GuildOS.db.recruitment
         -- Re-assert the current ad REGARDLESS of enabled, so a stale-enabled
@@ -744,6 +751,9 @@ function Recruitment:ApplyIncoming(info, sender, channel)
     local incomingAt = math.min(tonumber(info.updatedAt) or 0, time() + FUTURE_SLACK)
     local cur = GuildOS.db.guildRecruitment
     local curAt = cur and cur.updatedAt or nil
+    if channel == "GUILD" and claimedAuthorIsOfficer and senderIsGuildmate then
+        self._adHeard = { at = GetTime(), stamp = incomingAt }
+    end
     if not self:_AcceptConfig(channel, claimedAuthorIsOfficer, senderIsGuildmate, incomingAt, curAt) then
         return
     end

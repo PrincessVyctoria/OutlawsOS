@@ -218,7 +218,9 @@ end
 ----------------------------------------------------------------------
 local RELAY_MAX = 80
 
-function Leave.Relay()
+-- `since`: not sent when what other officers sent since then covers every leave held here (2.12.05).
+local heard = {}   -- [key] = { at = when heard (GetTime), v = the leave's own time }
+function Leave.Relay(since)
     if not (GuildOS.SyncService and GuildOS:IsOfficer()) then return false end
     local list = {}
     for key, m in pairs((GuildOS.db and GuildOS.db.members) or {}) do
@@ -233,6 +235,14 @@ function Leave.Relay()
         if v and #list < RELAY_MAX then list[#list + 1] = { k = key, u = v.u, n = v.n, o = v.o, at = v.at } end
     end
     if #list == 0 then return false end
+    if since then
+        local covered = true
+        for _, e in ipairs(list) do
+            local h = heard[e.k]
+            if not (h and h.at >= since and h.v >= (tonumber(e.at) or 0)) then covered = false; break end
+        end
+        if covered then return false end
+    end
     GuildOS.SyncService:Publish("leaverelay", "sync", { l = list })
     return true
 end
@@ -248,6 +258,7 @@ function Leave.OnRelay(env, sender)
         local e = d.l[i]
         if type(e) == "table" and type(e.k) == "string" and e.k ~= "" and #e.k <= 64 then
             local v = clean({ u = e.u, n = e.n, o = e.o, at = e.at })
+            if v then heard[e.k] = { at = GetTime(), v = tonumber(v.at) or 0 } end
             local short = (e.k:match("^([^%-]+)") or e.k)
             if v and short ~= me then
                 local m = GuildOS.db.members and GuildOS.db.members[e.k]

@@ -205,6 +205,12 @@ end
 
 function RosterLog:OnSync(env)
     if env.act == "add" and env.data and env.data.evt then
+        local id = env.data.evt.id
+        if id then   -- heard from another officer: Backfill leaves it to them
+            if not self._heard or (self._heardN or 0) > 500 then self._heard, self._heardN = {}, 0 end
+            if not self._heard[id] then self._heardN = self._heardN + 1 end
+            self._heard[id] = GetTime()
+        end
         if self:_Insert(env.data.evt) then self:Refresh() end
     end
 end
@@ -602,7 +608,7 @@ end
 -- idempotent: _Insert drops an event a peer already holds and inserts one it
 -- missed. No revision is involved and none is bumped. Bounded by _Recent to
 -- avoid dumping unbounded history. Officers only. Called from HandleRequest.
-function RosterLog:Backfill()
+function RosterLog:Backfill(since)
     if not GuildOS.SyncService or not GuildOS:IsOfficer() then return end
     -- Every officer re-sent the whole tail on every answered request; once per ten minutes still reaches a new login.
     local t = GetTime and GetTime() or 0
@@ -610,7 +616,8 @@ function RosterLog:Backfill()
     self._backfillAt = t
     local recent = self:_Recent()
     for i = 1, #recent do
-        self:_Publish(recent[i])
+        local at = since and self._heard and recent[i].id and self._heard[recent[i].id]
+        if not (at and at >= since) then self:_Publish(recent[i]) end
     end
 end
 
