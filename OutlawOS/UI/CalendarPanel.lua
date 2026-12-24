@@ -1227,6 +1227,12 @@ local function openEditor(dk, event, asCopy)
     editor:Open(dk, event, asCopy)
 end
 
+-- Raids > Raid Night: the editor for an event, or for a new one today with no event.
+function GuildOS.OpenEventEditor(event)
+    local t = date("*t", GetServerTime())
+    openEditor(not event and (t.year * 10000 + t.month * 100 + t.day) or nil, event)
+end
+
 -- The alliance Events tab's Create: this same calendar editor for a new event today, with the share box
 -- already ticked, so the event goes to the alliance.
 function GuildOS.OpenAllianceEventEditor()

@@ -25,7 +25,7 @@ UI:RegisterFeature({
 
 UI:RegisterFeature({
     id = "raids", label = L["Raids"], order = 45,
-    subs = { "sessions", "raiders", "cores", "audit", "raidtools", "spoils", "rule", "accounts", "lists", "history" },
+    subs = { "raidnight", "sessions", "raiders", "cores", "audit", "raidtools", "spoils", "rule", "accounts", "lists", "history" },
     build = function(c, win) GuildOS:CreateRaidHubPanel(c, win) end,
 })
 

@@ -1,3 +1,13 @@
+## 2.13.00 (24 Dec 2026) — [Feature] Raid Night: one page to sign up for and run a raid
+
+- **Raids > Raid Night,** the first tab under Raids. The next raid, when it starts and who leads it; arrows step to the raids after it. It uses the raids on the guild calendar, so nothing has to be entered twice. The page that was there is the second tab, Raiders & Cores.
+- **Your Spot:** I'm In, Late, Maybe or Can't, and your role. It says exactly where you stand ("You're in! Healer 3 of 8", "Standby, next in line for Tank").
+- **Sign me up every week:** a repeating raid is answered for you when you log in, in the role you picked. Can't for one week only counts for that week.
+- **Standby moves up by itself.** The list goes by who signed up first. When a spot opens, the next in line gets it and is told. Changing role goes to the end of that role's line.
+- **Roster:** each role with its spots, the order of sign-up, an hourglass for who comes late, standby, and how many raiders have not answered (hover for the names). Remind posts one line in guild chat.
+- **Raid Leader Tools:** Add by Name (for members who cannot use OutlawOS; right-click a name to take it off), Invite All (online raiders, turns the party into a raid), Copy for Discord and Edit Raid.
+- **Older versions** still see every sign-up. They do not show who comes late, and get somebody added by name with an officer's next update of the calendar.
+
 ## 2.12.07 (24 Dec 2026) — [Fix] Longer Marks history, smaller download
 
 - **Marks history holds 4,000 entries, not 500.** A family that reached 500 could not claim, gift, spin or open crates any more ("Your ledger is full"). Everyone needs this version to see the right figures for a member past 500: an older one keeps only the first 500 entries.

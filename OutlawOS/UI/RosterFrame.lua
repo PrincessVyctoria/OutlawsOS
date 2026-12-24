@@ -522,7 +522,10 @@ function GuildOS:CreateRaidHubArt(container, mainFrame)
     local S = { filter = "all", query = "", off = 0, sortKey = nil, sortDesc = false }
     local W, H = { rows = {}, cores = {}, raids = {} }, {}
     local popups = {}
-    local p = CreateFrame("Frame", nil, container); p:SetAllPoints()
+    -- 2.13.00: two tabs over the page. Raid Night (UI/RaidNightPanel.lua) comes first; the page below is the second.
+    local TAB_H = 46
+    local p = CreateFrame("Frame", nil, container); p:SetPoint("TOPLEFT", 0, -TAB_H); p:SetPoint("BOTTOMRIGHT"); p:Hide()
+    local night = CreateFrame("Frame", nil, container); night:SetPoint("TOPLEFT", 0, -TAB_H); night:SetPoint("BOTTOMRIGHT")
     local function RS() return GuildOS.RaidSignup end
     local function leader() return GuildOS:IsOfficer() or (GuildOS.CoreManager and GuildOS.CoreManager:IsRaidLeader()) end
 
@@ -564,6 +567,19 @@ function GuildOS:CreateRaidHubArt(container, mainFrame)
         return (type(hex) == "string" and #hex == 6) and hex or "eee6d4"
     end
 
+    ------------------------------------------------------------------ the two tabs
+    local tabs = {}
+    local function pick(key)
+        S.tab = key
+        for k, b in pairs(tabs) do b:SetFace(k == key and "ld_btn_gold" or "ld_btn_dark") end
+        night:SetShown(key == "raidnight"); p:SetShown(key ~= "raidnight")
+    end
+    for i, t in ipairs({ { "raidnight", "Raid Night" }, { "sessions", "Raiders & Cores" } }) do
+        local b = H.btn(container, 190, 36, "ld_btn_dark", t[2], 17)
+        b:SetPoint("TOPLEFT", 12 + (i - 1) * 196, -6)
+        b:SetScript("OnClick", function() pick(t[1]) end)
+        tabs[t[1]] = b
+    end
     ------------------------------------------------------------------ the windows over the page
     local BUILD = {
         sessions = { L["Raid Sessions"], function(b) GuildOS:CreateRaidsPanel(b, mainFrame) end },
@@ -1160,13 +1176,16 @@ function GuildOS:CreateRaidHubArt(container, mainFrame)
             local pop = H.popup("spoils")
             local body = pop and pop.body
             if body and body.SelectSub then pcall(body.SelectSub, key, filter) end
-        elseif key and key ~= "sessions" and BUILD[key] then
+        elseif key == "raidnight" then pick("raidnight")
+        elseif key == "sessions" then pick("sessions")
+        elseif key and BUILD[key] then
             local pop = H.popup(key)
             if key == "spoils" and filter ~= nil and pop and pop.body and pop.body.SelectSub then pcall(pop.body.SelectSub, "rule", filter) end
         end
     end
     container.signupButton = W.signB
-    C_Timer.After(0.05, H.Draw)
+    GuildOS:CreateRaidNightPage(night)
+    pick("raidnight")
 end
 
 function GuildOS:CreateRaidHubPanel(container, mainFrame)
@@ -1196,6 +1215,7 @@ function GuildOS:CreateRaidHubPanel(container, mainFrame)
         return p
     end
 
+    local nightPanel   = MakeSubPanel()
     local sessPanel    = MakeSubPanel()
     local raidersPanel = MakeSubPanel()
     local coresPanel   = MakeSubPanel()
@@ -1205,6 +1225,7 @@ function GuildOS:CreateRaidHubPanel(container, mainFrame)
     local spoilsPanel  = MakeSubPanel()
 
     -- Populate each sub-panel using the existing builders
+    GuildOS:CreateRaidNightPage(nightPanel)
     GuildOS:CreateRaidsPanel(sessPanel, mainFrame)
     if GuildOS.CreateRaiderPanel then GuildOS:CreateRaiderPanel(raidersPanel, mainFrame) end
     GuildOS:CreateCoresPanel(coresPanel)           -- new signature (no contentTop)
@@ -1217,6 +1238,7 @@ function GuildOS:CreateRaidHubPanel(container, mainFrame)
     -- Sub-tab definitions (Cores is officer-only)
     ----------------------------------------------------------------
     local SUBTABS = {
+        { key = "raidnight", label = "Raid Night",    panel = nightPanel,   officerOnly = false },
         { key = "sessions",  label = L["Sessions"],   panel = sessPanel,    officerOnly = false },
         { key = "raiders",   label = L["Raiders"],    panel = raidersPanel, officerOnly = false },
         { key = "cores",     label = L["Cores"],      panel = coresPanel,   officerOnly = true  },
@@ -1292,11 +1314,11 @@ function GuildOS:CreateRaidHubPanel(container, mainFrame)
     -- Default to Sessions sub-tab
     container:SetScript("OnShow", function()
         if not activeSubTab then
-            SetSubTab("sessions")
+            SetSubTab("raidnight")
         end
     end)
 
-    SetSubTab("sessions")
+    SetSubTab("raidnight")
 
     -- Exposed so the hub and /outlawos can deep-link a sub-tab (same contract as
     -- CommunityPanel / AlliancePanel). Spoils' own sub-tabs (rule, accounts, lists, history) open inside it.

@@ -92,7 +92,7 @@ SyncService.MEMBER_ACTIONS = {
 -- Actions inside an officer domain that whoever the guild lets do them may send over GUILD (issue #283).
 -- The domain's handler holds the rest of the rule: a creator who is not an officer writes only their own events.
 SyncService.RANKED_ACTIONS = {
-    event = { create = true, update = true, cancel = true, delete = true },
+    event = { create = true, update = true, cancel = true, delete = true, seat = true },   -- seat (2.13.00): somebody put on the list
 }
 
 SyncService.handlers    = {}   -- [domain] = function(env, sender)
@@ -332,7 +332,7 @@ function SyncService:Validate(env, sender, channel)
         if not (member and member[env.act]) and not GuildOS:IsOfficerByName(sender)
             and not (ranked and ranked[env.act] and GuildOS:MayCreateEventsByName(sender))
             and not (env.dom == "event" and SyncService.AllianceEventFrom(env, sender)) then
-            if env.dom == "event" and ranked and ranked[env.act] then sayRankDrop(sender) end
+            if env.dom == "event" and ranked and ranked[env.act] and env.act ~= "seat" then sayRankDrop(sender) end
             return false
         end
     end
