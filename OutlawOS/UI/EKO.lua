@@ -679,17 +679,21 @@ end
 -- { [short] = { name, rank, rankIndex, level, class, online, hoursOff, index } }
 -- Built once and kept for a few seconds (and until the game says the guild roster changed): over forty
 -- callers ask for it, some of them for every name in a list, and each build walks the whole guild.
-local rosterKeep, rosterKeepAt = nil, 0
+local rosterKeep, rosterKeepAt, rosterStale, rosterCount = nil, 0, false, nil
 do
     local f = CreateFrame("Frame")
     f:RegisterEvent("GUILD_ROSTER_UPDATE")
-    f:SetScript("OnEvent", function() rosterKeep = nil end)
+    f:SetScript("OnEvent", function() rosterStale = true end)
 end
+-- 2.12.06: a roster event marks the kept copy old instead of dropping it: it is read again at most every 5 seconds
+-- (at once when somebody joined or left), and once a minute when nothing happened. It was built again after every
+-- event and every 5 seconds besides, about 0.7 MB of garbage each time.
 function EKO:Roster()
     local nowT = GetTime and GetTime() or 0
-    if rosterKeep and nowT - rosterKeepAt < 5 then return rosterKeep end
-    local out = {}
     local n = GetNumGuildMembers and GetNumGuildMembers() or 0
+    if rosterKeep and n == rosterCount and nowT - rosterKeepAt < (rosterStale and 5 or 60) then return rosterKeep end
+    local out = {}
+    rosterStale, rosterCount = false, n
     for i = 1, n do
         local name, rank, rankIndex, level, _, _, _, _, online, _, classFile = GetGuildRosterInfo(i)
         local s = short(name)
@@ -5597,7 +5601,11 @@ function EKO:NotorietyCheck()
         end
     end
     pcall(self.SyncRaffleWeeks, self)
-    for name, m in pairs(roster) do
+    -- 2.12.06: forty members a frame, not the whole guild in one: 900 of them took up to 50 ms every ten minutes.
+    if self._notRun then return end   -- the last pass is still going
+    local names, at = {}, 0
+    for name in pairs(roster) do names[#names + 1] = name end
+    local function one(name, m)
         local score = self:Notoriety(name, m.level)
         local lvl = self:NotorietyLevel(score)
         local old = db.notLevels[name]
@@ -5610,7 +5618,18 @@ function EKO:NotorietyCheck()
         end
         if not old or lvl > old then db.notLevels[name] = lvl end
     end
-    while #db.notEvents > 60 do table.remove(db.notEvents, 1) end
+    local function slice()
+        local ok, err = pcall(function()
+            for i = at + 1, math.min(#names, at + 40) do one(names[i], roster[names[i]]) end
+        end)
+        at = at + 40
+        if ok and at < #names then C_Timer.After(0, slice) return end
+        self._notRun = nil
+        while #db.notEvents > 60 do table.remove(db.notEvents, 1) end
+        if not ok then error(err, 0) end
+    end
+    self._notRun = true
+    GuildOS:SafeCall(slice)
 end
 
 -- Level-ups from the last `within` seconds, newest first.

@@ -1,3 +1,13 @@
+## 2.12.06 (24 Dec 2026) — [Fix] Fewer freezes, lighter Marks
+
+- **Memory cleanup no longer stops the game.** The whole cleanup ran in one frame, with a slow memory count before and after it, and that count was also taken as often as every 20 seconds while memory grew. The cleanup is now spread over many frames, about 2 ms each, and the count is read only for `/outlawos gc`, which also shows the longest cleanup step of the session.
+- **Marks figures take about half the time to work out.** The list of everything a crate could give is no longer built and searched several times for every crate ever opened. Every rule is unchanged: old and new were compared on 1,400 random ledgers (420,000 crates) and gave the same result each time.
+- **Marks at login:** a client now says what it already holds, so guildmates send only what is missing instead of their whole Marks history. A quiet check once an hour catches an entry lost on the way. Versions before this one still get, and send, the full history.
+- **Notoriety check:** forty members a frame, not the whole guild at once.
+- **Alt lookups:** worked out once for a whole list, not once per member.
+- **Keepsake check:** every three minutes instead of every minute, so a pop-up for a new keepsake can come up to three minutes later. The dungeon check for Marks does nothing outside a dungeon.
+- **Guild roster:** the Market and the Outlaw pages reuse what they read instead of making it again on every roster update. A new or departed member shows at once, a rank or online change within five seconds.
+
 ## 2.12.05 (23 Dec 2026) — [Fix] Far less guild sync traffic
 
 - **No more asking the whole guild for everything every ten minutes.** Every client did, so with forty members online the guild re-sent all it held about every two minutes, all evening. The routine request is now hourly. Logging in and the Sync button still ask right away, and every login still gets an answer. Requests from older versions are recognised and answered only when needed.

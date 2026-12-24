@@ -144,8 +144,10 @@ end
 ---------------------------------------------------------------- the guild roster (who is a member, online, what class)
 local roster = {} -- short name -> { class, online, rank }
 
+local rosterPass = 0
 function Market.ReadRoster()
-  wipe(roster)
+  -- each member's record is updated in place (2.12.06), not made again on every roster event
+  rosterPass = rosterPass + 1
   local n = GetNumGuildMembers and GetNumGuildMembers() or 0
   for i = 1, n do
     local name, _, rankIdx, level, _, zone, _, _, online, _, classFile = GetGuildRosterInfo(i)
@@ -156,9 +158,12 @@ function Market.ReadRoster()
         local y, m, d = GetGuildRosterLastOnline(i)
         if y then away = (y or 0) * 365 + (m or 0) * 30 + (d or 0) end
       end
-      roster[short] = { class = classFile, online = online and true or false, rank = rankIdx, zone = zone, away = away, level = level }
+      local r = roster[short]
+      if not r then r = {}; roster[short] = r end
+      r.class, r.online, r.rank, r.zone, r.away, r.level, r.pass = classFile, online and true or false, rankIdx, zone, away, level, rosterPass
     end
   end
+  for s, r in pairs(roster) do if r.pass ~= rosterPass then roster[s] = nil end end
 end
 
 function Market.InGuild(name)

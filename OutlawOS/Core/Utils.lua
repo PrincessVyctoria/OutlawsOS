@@ -151,6 +151,7 @@ function GuildOS:LinkAlt(altKey, mainKey)
         return false
     end
     self.db.altLinks[altKey] = mainKey
+    self.altRev = (self.altRev or 0) + 1
     self:StampAltLink(altKey)
     -- A character that had alts of its own brings them along: they were pointing at it, and it is now
     -- an alt itself, so they point at the main instead (Dewey was an alt of Joanna, Joanna of Leviticus).
@@ -160,6 +161,7 @@ function GuildOS:LinkAlt(altKey, mainKey)
             self:StampAltLink(k)
         end
     end
+    self.altRev = self.altRev + 1
     if self.CommSystem then
         self.CommSystem:BroadcastAltLinks()
     end
@@ -170,6 +172,7 @@ function GuildOS:UnlinkAlt(altKey)
     if not self:IsOfficer() then return false end
     self.db.altLinks = self.db.altLinks or {}
     self.db.altLinks[altKey] = nil
+    self.altRev = (self.altRev or 0) + 1
     self:StampAltLink(altKey)
     if self.CommSystem then
         self.CommSystem:BroadcastAltLinks()
@@ -178,17 +181,30 @@ function GuildOS:UnlinkAlt(altKey)
 end
 
 -- Returns all keys in the same account group as playerKey (includes playerKey itself)
+local linkIndex = {}
 function GuildOS:GetLinkedChars(playerKey)
     local altLinks = (self.db and self.db.altLinks) or {}
-    -- Resolve canonical main, at the end of the chain if a main was linked under another one
-    local mainKey = GuildOS.AltRootOf(altLinks, playerKey)
-    local result = { mainKey }
-    local seen = { [mainKey] = true }
-    for altK in pairs(altLinks) do
-        if GuildOS.AltRootOf(altLinks, altK) == mainKey and not seen[altK] then
-            seen[altK] = true
-            table.insert(result, altK)
+    -- 2.12.06: every alt's main is worked out once for all the lookups of one frame, not once per lookup: a list that asks
+    -- for each of 900 members walked every link 900 times. Every spot that
+    -- changes a link in place raises GuildOS.altRev, and the index is built again.
+    local t = GetTime and GetTime() or 0
+    local ix = linkIndex
+    if ix.of ~= altLinks or ix.at ~= t or ix.rev ~= (self.altRev or 0) then
+        ix = { of = altLinks, at = t, rev = self.altRev or 0, root = {}, alts = {} }
+        for altK in pairs(altLinks) do
+            local main = GuildOS.AltRootOf(altLinks, altK)
+            ix.root[altK] = main
+            local list = ix.alts[main]
+            if not list then list = {}; ix.alts[main] = list end
+            list[#list + 1] = altK
         end
+        linkIndex = ix
+    end
+    -- Resolve canonical main, at the end of the chain if a main was linked under another one
+    local mainKey = ix.root[playerKey] or playerKey
+    local result = { mainKey }
+    for _, altK in ipairs(ix.alts[mainKey] or {}) do
+        if altK ~= mainKey then result[#result + 1] = altK end
     end
     return result
 end

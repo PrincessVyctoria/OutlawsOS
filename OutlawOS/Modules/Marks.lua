@@ -826,6 +826,13 @@ function M:Calc()
     -- a Style item or frame bought (or taken with Shards) can be undone for a minute: the undo entry names the purchase,
     -- and the purchase is then read as if it had never been made
     A.undone = {}
+    -- each family's entries in time order, sorted once for the four passes below (2.12.06)
+    local sortedOf = {}
+    local function sorted(f, map)
+        local l = sortedOf[f]
+        if not l then l = sortedEntries(map); sortedOf[f] = l end
+        return l
+    end
     for f, map in pairs(d and d.led or {}) do
         for _, e in pairs(map) do
             if e.k == "undo" and not voids[f .. ":" .. e.id] then
@@ -840,7 +847,7 @@ function M:Calc()
 
     -- gifted crates land first, so the person they are for can open them whatever order the families are read in
     for f, map in pairs(d and d.led or {}) do
-        for _, e in ipairs(sortedEntries(map)) do
+        for _, e in ipairs(sorted(f, map)) do
             if e.k == "cgift" and not voids[f .. ":" .. e.id] then
                 local tier = tonumber(e.arg)
                 local cr, rf = tier and M.CRATES[tier], famOf(e.to)
@@ -855,7 +862,7 @@ function M:Calc()
     -- Guildmaster crate drops: free crates for everyone ("*") or one member. Only the Guildmaster's entries count (by the
     -- guild roster), so nobody else can write one. Each crate in the entry is its own key.
     for f, map in pairs(d and d.led or {}) do
-        for _, e in ipairs(sortedEntries(map)) do
+        for _, e in ipairs(sorted(f, map)) do
             if e.k == "cdrop" and not voids[f .. ":" .. e.id] then
                 local S, G = staffSets()
                 local rf = G[f] and ((e.to == "*") and "*" or famOf(e.to))
@@ -891,7 +898,7 @@ function M:Calc()
     -- wrapped Style gifts land first, so every client agrees whatever order the families are read in
     local LOOSE = { reroll = setmetatable({}, { __index = function() return M.ROLL_BASE + M.ROLL_UP_MAX end }) }
     for f, map in pairs(d and d.led or {}) do
-        for _, e in ipairs(sortedEntries(map)) do
+        for _, e in ipairs(sorted(f, map)) do
             if e.k == "kgift" and not voids[f .. ":" .. e.id] and (e.arg or ""):find(":", 1, true) then
                 local rf = famOf(e.to)
                 if rf and rf ~= f and M.OPT_BY[e.arg] and e.amt > M.WRAP_FEE and inRotation(e.arg, e.amt - M.WRAP_FEE, e.at, LOOSE) then
@@ -903,7 +910,7 @@ function M:Calc()
     end
     for f, map in pairs(d and d.led or {}) do
         local a = get(f)
-        for _, e in ipairs(sortedEntries(map)) do
+        for _, e in ipairs(sorted(f, map)) do
             if not voids[f .. ":" .. e.id] and not A.undone[f .. ":" .. e.id] then
                 local w, day = wk(e.at), dy(e.at)
                 local ok, kind = true, e.k
@@ -954,20 +961,26 @@ function M:Calc()
                         -- the Festival crate is bought only while a festival is on sale (a gift can be opened in its grace time)
                         local on6 = tier ~= 6 or gifted or (not e.c and M:FestAt(e.at) ~= nil)
                         if cr and on6 and (M.CratePriceOk(tier, cr, e.amt, e.at) or free or gifted or disc) then
-                            local list = M:CratePool(tier, a, e.at)
                             local v2 = e.at >= M.ODDS2_FROM
-                            if #list > 0 or v2 then
-                                -- a good result is rare or better, or the best this crate can give
-                                local top = 0
-                                for _, pz in ipairs(list) do local rk = M:PrizeRank(pz); if rk > top then top = rk end end
-                                local need = math.min(2, top)
+                            -- 2.12.06: under the current rules only the number of items left and those of the rolled rarity matter,
+                            -- so the whole list (several hundred items, gone through four times) is not made for every crate
+                            local pool = v2 and M:PoolView(a) or nil
+                            local list = not v2 and M:CratePool(tier, a, e.at) or nil
+                            if v2 or #list > 0 then
+                                -- a good result is rare or better, or the best this crate can give (old rules only)
+                                local need
+                                if not v2 then
+                                    local top = 0
+                                    for _, pz in ipairs(list) do local rk = M:PrizeRank(pz); if rk > top then top = rk end end
+                                    need = math.min(2, top)
+                                end
                                 local prize, h, rar2, pityOn
                                 if v2 then
                                     a.pityT = a.pityT or {}
-                                    h = (e.id * 48271 + (e.at % 2147483647) * 16807 + #list * 7919) % 2147483647
+                                    h = (e.id * 48271 + (e.at % 2147483647) * 16807 + pool.n * 7919) % 2147483647
                                     for _ = 1, 3 do h = (h * 48271 + 12345) % 2147483647; h = (h * 16807 + 7) % 2147483647 end   -- mix well: the rarity roll uses the low digits
                                     pityOn = (a.pityT[tier] or 0) >= M:PityNeed(tier)
-                                    prize, rar2 = M:RollCrate(tier, list, h, pityOn, e.at)
+                                    prize, rar2 = M:RollCrate(tier, list, h, pityOn, e.at, pool)
                                 else
                                     if (a.pity or 0) >= M.PITY then
                                         local hi = {}
@@ -1002,7 +1015,7 @@ function M:Calc()
                                     A.vraw[#A.vraw + 1] = { fam = f, at = e.at, id = e.id, tier = tier, amt = gs, rec = rec }
                                 end
                                 a.crates[#a.crates + 1] = rec
-                                local pc1, pc2, pc3 = M:PrizeChance(tier, list, prize, pityOn, e.at)
+                                local pc1, pc2, pc3 = M:PrizeChance(tier, list, prize, pityOn, e.at, pool)
                                 A.feed[#A.feed + 1] = { at = e.at, fam = f, text = "opened a " .. cr.name .. " and found " .. M.RarityColored(M:PrizeRarity(prize), M:PrizeNameRaw(prize)) .. M.PctText(pc1, pc2, M:PrizeRarity(prize), pc3), rare = tier >= 2 }
                             end
                         end
@@ -1660,11 +1673,63 @@ function M:Publish(act, data, prio, immediate)
     if S and S.Publish then pcall(S.Publish, S, SYNC, act, data, { priority = prio or "NORMAL", now = immediate or nil }) end
 end
 
-function M:PublishLedger()
+-- 2.12.06: what this client holds of every family's ledger, in one line: "family=entries:highest id:sum of ids;". It goes with
+-- the login's "send me your ledgers" (and alone once an hour, act "have"), so a guildmate whose ledger is all here stays quiet
+-- and the others send only what is missing. Everyone used to send everything at every login.
+local function digestOf(map)
+    local n, top, sum = 0, 0, 0
+    for id in pairs(map) do n = n + 1; sum = sum + id; if id > top then top = id end end
+    return n, top, sum
+end
+function M:LedgerDigest()
+    local d, out = self:DB(), {}
+    for f, map in pairs(d and d.led or {}) do
+        local n, top, sum = digestOf(map)
+        if n > 0 then out[#out + 1] = f .. "=" .. n .. ":" .. top .. ":" .. sum end
+    end
+    return ";" .. table.concat(out, ";") .. ";"
+end
+-- What somebody with this digest still needs of my family's ledger: nil nothing, else every entry with a higher id (0: all).
+function M:LedgerNeed(h)
+    local d, f = self:DB(), self:MyFam()
+    local map = d and f and d.led[f]
+    if not map or next(map) == nil then return nil end
+    if type(h) ~= "string" then return 0 end                        -- a client before 2.12.06 does not say
+    local _, at = h:find(";" .. f .. "=", 1, true)
+    if not at then return 0 end
+    local n, top, sum = h:match("^(%d+):(%d+):(%d+);", at + 1)
+    n, top, sum = tonumber(n), tonumber(top), tonumber(sum)
+    if not (n and top and sum) then return 0 end
+    local n2, sum2, more = 0, 0, false
+    for id in pairs(map) do if id <= top then n2 = n2 + 1; sum2 = sum2 + id else more = true end end
+    if n2 ~= n or sum2 ~= sum then return 0 end                      -- a gap somewhere: all of it
+    return more and top or nil
+end
+-- Answers a request, 5 to 45 seconds later and at most once every two minutes. Requests that come while one waits share its
+-- answer: it carries what the one missing most needs.
+function M:AnswerLedger(h)
+    local need = self:LedgerNeed(h)
+    if not need then return end
+    if self._ansNeed then self._ansNeed = math.min(self._ansNeed, need) return end
+    self._ansNeed = need
+    local t = GetTime and GetTime() or 0
+    local wait = math.max(5 + math.random() * 40, self._ansAt and (self._ansAt + 120 - t) or 0)
+    if C_Timer and C_Timer.After then
+        C_Timer.After(wait, function()
+            local from = self._ansNeed
+            self._ansNeed, self._ansAt = nil, GetTime and GetTime() or 0
+            pcall(self.PublishLedger, self, from)
+        end)
+    end
+end
+
+-- My family's ledger, twelve entries a message. `from`: only the entries with a higher id.
+function M:PublishLedger(from)
     local d, f = self:DB(), self:MyFam()
     local map = d and f and d.led[f]
     if not map then return end
-    local list = sortedEntries(map)
+    local list = {}
+    for _, e in ipairs(sortedEntries(map)) do if e.id > (from or 0) then list[#list + 1] = e end end
     if #list == 0 then return end
     local i, step = 1, 12
     local function sendNext()
@@ -2485,12 +2550,9 @@ end
 function M:OnSync(env, sender)
     local who = low(sender)
     if not who or type(env) ~= "table" then return end
-    if env.act == "pull" then
+    if env.act == "pull" or env.act == "have" then
         if who == low(me()) then return end
-        local t = GetTime and GetTime() or 0
-        if self._pulledAt and t - self._pulledAt < 120 then return end
-        self._pulledAt = t
-        if C_Timer and C_Timer.After then C_Timer.After(5 + math.random() * 40, function() pcall(self.PublishLedger, self) end) end
+        self:AnswerLedger(type(env.data) == "table" and env.data.h)
         return
     end
     if who == low(me()) then return end
@@ -2565,6 +2627,45 @@ function M:CratePool(tier, a, at)
         if not (a and a[b[2]] and a[b[2]][b[3]]) then out[#out + 1] = b[1] end
     end
     return out
+end
+
+-- What family `a` could still get from the whole pool, without making the list: `n`, how many items, and Of(rarity), those of one
+-- rarity in the pool's order. The same items in the same order as CratePool(5, a), taken when the view is made: Of() keeps
+-- its answer, so a prize handed to the family afterwards still counts as one it could get.
+local PoolView = {}
+PoolView.__index = PoolView
+local POOL_KINDS = { "opts", "frames", "keep" }
+function PoolView:Of(rar)
+    local got = self.lists[rar]
+    if got then return got end
+    got = {}
+    local a = self.a
+    for _, b in ipairs(self.ix.by[rar] or {}) do
+        if not (a[b[2]] and a[b[2]][b[3]]) then got[#got + 1] = b[1] end
+    end
+    self.lists[rar] = got
+    return got
+end
+function M:PoolView(a)
+    if not (self._poolBase and self._poolBase[5]) then self:CratePool(5, nil) end
+    local base = self._poolBase[5]
+    local ix = self._poolBase.ix
+    if not ix then
+        ix = { by = {}, has = { opts = {}, frames = {}, keep = {} } }
+        for _, b in ipairs(base) do
+            local r = self:PrizeRarity(b[1])
+            ix.by[r] = ix.by[r] or {}
+            ix.by[r][#ix.by[r] + 1] = b
+            ix.has[b[2]][b[3]] = (ix.has[b[2]][b[3]] or 0) + 1
+        end
+        self._poolBase.ix = ix
+    end
+    local n = #base
+    for _, kind in ipairs(POOL_KINDS) do
+        local has = ix.has[kind]
+        for k, v in pairs(a[kind] or {}) do if v and has[k] then n = n - has[k] end end
+    end
+    return setmetatable({ a = a, ix = ix, n = n, lists = {} }, PoolView)
 end
 
 local RARITY_LETTER = { common = "C", uncommon = "U", rare = "R", epic = "E", legendary = "L" }
@@ -2773,7 +2874,7 @@ function M:RollRarity(tier, h, pityOn, at)
 end
 -- The chance (in percent) that this crate gave this prize: its rarity's share, split over the items of that rarity you did not own
 -- (the week's Featured item counts extra). Nil for crates opened before the current rules.
-function M:PrizeChance(tier, list, prize, pityOn, at)
+function M:PrizeChance(tier, list, prize, pityOn, at, pool)
     if not (at and at >= M.ODDS2_FROM) then return nil end
     local odds, tot = M.OddsFor(tier, at), 0
     for _, r in ipairs(M.RARITIES) do
@@ -2785,7 +2886,7 @@ function M:PrizeChance(tier, list, prize, pityOn, at)
     local rar = self:PrizeRarity(prize)
     local share = 100 * ((pityOn and M.RARITY_RANK[rar] < 3) and 0 or (odds[rar] or 0)) / tot
     local n, feat, hasFeat = 0, self:FeaturedPrize(at), false
-    for _, pz in ipairs(list) do
+    for _, pz in ipairs(pool and pool:Of(rar) or list) do
         if self:PrizeRarity(pz) == rar then n = n + 1; if pz == feat then hasFeat = true end end
     end
     if n == 0 then return share, share, 0 end          -- shards: the whole rarity share
@@ -2804,10 +2905,13 @@ function M.PctText(p, share, rar, n)
     return " (" .. rn .. " " .. pctNum(share) .. ", this item " .. pctNum(p) .. ")"
 end
 -- The prize for a crate: an item you do not own of the rolled rarity, or Shards when you own them all. Returns prize, rarity.
-function M:RollCrate(tier, list, h, pityOn, at)
+-- `pool` (M:PoolView) stands for `list` when given.
+function M:RollCrate(tier, list, h, pityOn, at, pool)
     local rar = self:RollRarity(tier, h, pityOn, at)
-    local bucket = {}
-    for _, pz in ipairs(list) do if self:PrizeRarity(pz) == rar then bucket[#bucket + 1] = pz end end
+    local bucket = pool and pool:Of(rar) or {}
+    if not pool then
+        for _, pz in ipairs(list) do if self:PrizeRarity(pz) == rar then bucket[#bucket + 1] = pz end end
+    end
     if #bucket == 0 then return "shards:" .. rar, rar end
     local h2 = (h * 16807 + 7) % 2147483647
     -- the week's featured item (if you do not own it and it is of the rolled rarity) counts M.FEATURED_MULT times in the pick
@@ -3822,11 +3926,11 @@ function M:GuildiesInGroup()
     return n
 end
 function M:DungeonCheck()
-    local f = self:MyFam()
-    if not f then return end
     local inI, typ = false, nil
     if IsInInstance then inI, typ = IsInInstance() end
     if not inI or typ ~= "party" then self._dgMin = 0; return end
+    local f = self:MyFam()
+    if not f then return end
     if self:GuildiesInGroup() >= M.DUNGEON_GUILDIES then self._dgMin = (self._dgMin or 0) + 1 else return end
     if self._dgMin < M.DUNGEON_MIN then return end
     local day = tostring(dy(now()))
@@ -4168,7 +4272,13 @@ function M:Init()
             pcall(M.AutoClaims, M)
             pcall(M.EarnAuto, M)
             pcall(M.PublishLedger, M)
-            M:Publish("pull", {}, "BULK")
+            M:Publish("pull", { h = M:LedgerDigest() }, "BULK")
+            -- once an hour, for an entry that was lost on the way; clients before 2.12.06 do not answer it
+            if C_Timer.NewTicker then
+                C_Timer.NewTicker(3600, function()
+                    C_Timer.After(math.random() * 600, function() pcall(function() M:Publish("have", { h = M:LedgerDigest() }, "BULK") end) end)
+                end)
+            end
             pcall(M.WagerTick, M)
             pcall(M.SnapshotStats, M)
             pcall(M.CrateRemind, M)

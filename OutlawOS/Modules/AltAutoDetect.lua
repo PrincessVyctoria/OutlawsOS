@@ -309,6 +309,7 @@ function AltAutoDetect:UnlinkOwnAlt(altKey)
         GuildOS.db.altLinks = GuildOS.db.altLinks or {}
         self:_UnclaimPending(altKey)
         GuildOS.db.altLinks[altKey] = nil
+        GuildOS.altRev = (GuildOS.altRev or 0) + 1
         if GuildOS.CommSystem then
             local payload = LibSerialize:Serialize({ unlink = { altKey } })
             GuildOS.CommSystem:SendMessage(GuildOS.CommSystem.MSG_TYPES.SELF_ALT, payload)
@@ -366,6 +367,7 @@ function AltAutoDetect:HandleSelfClaim(sender, data)
             for _, k in ipairs(senderGroup) do
                 if k == claim.main then
                     GuildOS.db.altLinks[claim.main] = nil
+                    GuildOS.altRev = (GuildOS.altRev or 0) + 1
                     GuildOS:StampAltLink(claim.main)
                     break
                 end

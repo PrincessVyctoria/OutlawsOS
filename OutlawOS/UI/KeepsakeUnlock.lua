@@ -199,6 +199,6 @@ boot:SetScript("OnEvent", function()
     if not C_Timer then return end
     C_Timer.After(45, function()
         pcall(KU.Check, KU)
-        if C_Timer.NewTicker then GuildOS.Compat.NewIdleTicker(60, function() pcall(KU.Check, KU) end) end
+        if C_Timer.NewTicker then GuildOS.Compat.NewIdleTicker(180, function() pcall(KU.Check, KU) end) end
     end)
 end)

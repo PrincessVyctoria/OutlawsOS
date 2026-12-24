@@ -843,7 +843,7 @@ PAGES.profile = function(F)
         F:Check("Warn me when a banned player is in my group", "If someone on the guild ban list joins your party or raid, OutlawOS tells you once in chat (officers see the reason). Turn this off to stop the warnings.",
             function() return not (GuildOS.db.settings and GuildOS.db.settings.banGroupOff) end,
             function(checked) GuildOS.db.settings.banGroupOff = not checked or nil end)
-        F:Check("Automatic memory cleanup", "Out of combat, OutlawOS tidies up the game's addon memory a little every second, and does a full cleanup when memory has climbed well past normal and you're idle (never in combat, a dungeon, a raid or while moving). /outlawos gc shows what it has done.",
+        F:Check("Automatic memory cleanup", "Out of combat, OutlawOS tidies up the game's addon memory a little every second, and does a whole cleanup, a sliver each frame so you don't feel it, when memory has climbed well past normal (never in combat). /outlawos gc shows what it has done.",
             function() return not (GuildOS.db.settings and GuildOS.db.settings.autoGCOff) end,
             function(checked) GuildOS.db.settings.autoGCOff = not checked or nil end)
         F:Check("Saved data size warning", "About three minutes after login, OutlawOS checks how much saved data it holds and tells you once a day, in chat, if it has grown large and which stores are the biggest. /outlawos perf mem lists them all.",

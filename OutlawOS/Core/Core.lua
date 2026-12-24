@@ -1335,31 +1335,26 @@ end
 ----------------------------------------------------------------------
 -- Automatic memory cleanup (1.53.00). Lua leaves garbage behind and the game only cleans up once memory has
 -- about doubled, so OutlawOS (and every addon with it: the game has one cleanup for all of them) climbs and
--- drops in a saw-tooth. Two helpers, out of combat only, switched off with Settings > Automatic memory cleanup:
+-- drops in a saw-tooth. Two helpers, never in combat, switched off with Settings > Automatic memory cleanup:
 --   * a small cleanup step every second, sized so it never takes more than a couple of milliseconds;
---   * a full cleanup when memory has climbed well past its usual floor (half again, and 100 MB over) and the
---     player is idle: not in combat, not in a dungeon, raid or battleground, not moving, not typing, and not
---     within five minutes of the last one. That one can take a moment, so it waits for a quiet one.
+--   * a whole cleanup when memory has climbed well past its usual floor (a quarter again, and 60 MB over), spread
+--     over many frames, SLICE_MS of each.
+-- 2.12.06: the whole cleanup used to run in one frame, with the game's per-addon memory count (125 to 145 ms) before
+-- and after it, and that count was also taken as often as every 20 seconds: a freeze of up to a second with a
+-- few hundred MB loaded. Nothing here stops the game any more, and the count is read only for /outlawos gc.
 ----------------------------------------------------------------------
-local GC = { stepKB = 256, floor = nil, lastFull = 0, fulls = 0, steps = 0 }
+local GC = { stepKB = 256, sliceKB = 256, floor = nil, last = -1e9, fulls = 0, steps = 0, maxMs = 0 }
 GuildOS.GarbageCare = GC
+GC.SLICE_MS = 2            -- the most one frame gives to a whole cleanup
+GC.GROW, GC.GROW_KB = 1.25, 60 * 1024
+GC.GAP = 60                -- seconds between two whole cleanups
 local function gcOn()
     local s = GuildOS.db and GuildOS.db.settings
     return not (s and s.autoGCOff)
 end
 GC.On = gcOn
-local function idle()
-    if InCombatLockdown and InCombatLockdown() then return false end
-    local inInst, kind = IsInInstance()
-    if inInst and (kind == "party" or kind == "raid" or kind == "pvp" or kind == "arena" or kind == "scenario") then return false end
-    if GetUnitSpeed and (GetUnitSpeed("player") or 0) > 0 then return false end
-    local eb = ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow()
-    if eb and eb:IsShown() then return false end
-    return true
-end
 -- OutlawOS's own share as the game counts it (garbage included). The game's figure costs a pass over every addon,
--- so it is read at most every 20 seconds and only in a quiet moment.
-GC.LIMIT_MB = 150
+-- 125 to 145 ms, so it is read only when a player asks for it.
 local function addonMB()
     local upd = (C_AddOns and C_AddOns.UpdateAddOnMemoryUsage) or UpdateAddOnMemoryUsage
     local get = (C_AddOns and C_AddOns.GetAddOnMemoryUsage) or GetAddOnMemoryUsage
@@ -1368,71 +1363,68 @@ local function addonMB()
     local ok, kb = pcall(get, "OutlawOS")
     return ok and type(kb) == "number" and kb / 1024 or nil
 end
-local function fullCollect(kb)
+-- One cleanup step of about `kb` KB of work; the next one is halved or doubled to stay under `maxMs`. True when the
+-- step finished a round.
+local function stepOf(field, maxMs)
     local t0 = debugprofilestop and debugprofilestop()
-    pcall(collectgarbage, "collect")
-    GC.fulls = GC.fulls + 1
-    GC.lastFullMs = t0 and (debugprofilestop() - t0) or nil
-    GC.lastFullFreed = (kb - collectgarbage("count")) / 1024
-    GC.floor = collectgarbage("count")
+    local ok, done = pcall(collectgarbage, "step", GC[field])
+    if t0 then
+        local ms = debugprofilestop() - t0
+        if ms > GC.maxMs then GC.maxMs = ms end
+        if ms > maxMs then GC[field] = math.max(16, math.floor(GC[field] / 2))
+        elseif ms < maxMs / 4 then GC[field] = math.min(8192, GC[field] * 2) end
+    end
+    return ok and done == true
+end
+-- Starts a whole cleanup: two rounds, since what turned to garbage during the first is only freed by the second.
+function GC:Begin()
+    if self.run then return false end
+    self.run = { rounds = 0, from = collectgarbage("count"), frames = 0 }
+    return true
 end
 do
     local f, acc = CreateFrame("Frame"), 0
     f:SetScript("OnUpdate", function(_, e)
+        local r = GC.run
+        if r then
+            if not gcOn() then GC.run = nil; return end
+            if InCombatLockdown and InCombatLockdown() then return end   -- it goes on after the fight
+            r.frames = r.frames + 1
+            if stepOf("sliceKB", GC.SLICE_MS) then r.rounds = r.rounds + 1 end
+            if r.rounds >= 2 or r.frames > 20000 then
+                local kb = collectgarbage("count")
+                GC.run, GC.last, GC.floor = nil, GetTime(), kb
+                GC.fulls = GC.fulls + 1
+                GC.lastFreed, GC.lastFrames = (r.from - kb) / 1024, r.frames
+            end
+            return
+        end
         acc = acc + e
         if acc < 1 then return end
         acc = 0
         if not gcOn() or (InCombatLockdown and InCombatLockdown()) then return end
         local kb = collectgarbage("count")
         if not GC.floor or kb < GC.floor then GC.floor = kb end
-        local t = GetTime()
-        -- a full cleanup when OutlawOS itself is over its limit (150 MB). If that does not bring it under (it is
-        -- real data, not garbage), try again only every half hour rather than stall the game for nothing.
-        -- The per-addon figure costs 125 to 145 ms, so it is read every 20 seconds only while all Lua memory is
-        -- growing (25 MB or more since the last read) and otherwise every 5 minutes.
-        local grown = (not GC.scanKB) or (kb - GC.scanKB) >= 25600
-        if t - (GC.lastMeasure or 0) >= (grown and 20 or 300) and t - GC.lastFull > (GC.backoff or 120) and idle() then
-            GC.lastMeasure = t
-            GC.scanKB = kb
-            local mb = addonMB()
-            GC.addonMB = mb
-            local limit = tonumber(GuildOS.db and GuildOS.db.settings and GuildOS.db.settings.autoGCAddonMB) or GC.LIMIT_MB
-            if mb and mb > limit then
-                GC.lastFull = t
-                fullCollect(kb)
-                GC.afterMB = addonMB()
-                GC.limitFulls = (GC.limitFulls or 0) + 1
-                GC.backoff = (GC.afterMB and GC.afterMB > limit) and 1800 or 120
-                return
-            end
-        end
-        -- a full cleanup, in a quiet moment, once memory is well past its floor
-        if kb > GC.floor * 1.5 and kb - GC.floor > 100 * 1024 and t - GC.lastFull > 300 and idle() then
-            GC.lastFull = t
-            fullCollect(kb)
+        if kb > GC.floor * GC.GROW and kb - GC.floor > GC.GROW_KB and GetTime() - GC.last > GC.GAP then
+            GC:Begin()
             return
         end
-        -- otherwise a small step, grown or shrunk to stay under about 2 ms
-        local t0 = debugprofilestop and debugprofilestop()
-        pcall(collectgarbage, "step", GC.stepKB)
+        stepOf("stepKB", 2)
         GC.steps = GC.steps + 1
-        if t0 then
-            local ms = debugprofilestop() - t0
-            if ms > 2 then GC.stepKB = math.max(32, math.floor(GC.stepKB / 2))
-            elseif ms < 0.5 then GC.stepKB = math.min(8192, GC.stepKB * 2) end
-        end
-        -- the floor creeps back up slowly, so a guild that grows doesn't set off full cleanups for nothing
+        -- the floor creeps back up slowly, so a guild that grows doesn't set off cleanups for nothing
         GC.floor = GC.floor + (kb - GC.floor) * 0.002
     end)
 end
 function GC:Lines()
+    local mb = addonMB()
     return {
         string.format("Automatic memory cleanup: %s.", gcOn() and "on" or "off (Settings > Automatic memory cleanup)"),
         string.format("All addons' Lua memory now: %.0f MB, usual floor about %.0f MB.", collectgarbage("count") / 1024, (self.floor or 0) / 1024),
-        self.addonMB and string.format("OutlawOS now: %.0f MB (a full cleanup runs over %d MB%s).", self.addonMB, self.LIMIT_MB,
-            self.afterMB and string.format("; the last one left it at %.0f MB", self.afterMB) or "") or "OutlawOS's own memory: not read yet.",
-        string.format("Small steps this session: %d (size %d). Full cleanups: %d%s.", self.steps, self.stepKB, self.fulls,
-            self.lastFullMs and string.format(", the last freed %.0f MB in %.0f ms", self.lastFullFreed or 0, self.lastFullMs) or ""),
+        mb and string.format("OutlawOS now: %.0f MB, garbage included.", mb) or "OutlawOS's own memory: this client does not say.",
+        string.format("Small steps this session: %d. Whole cleanups: %d%s%s.", self.steps, self.fulls,
+            self.lastFreed and string.format(", the last freed %.0f MB over %d frames", self.lastFreed, self.lastFrames or 0) or "",
+            self.run and ", one running now" or ""),
+        string.format("Longest cleanup step this session: %.1f ms.", self.maxMs),
     }
 end
 
