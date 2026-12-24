@@ -82,7 +82,7 @@ SyncService.GUILD_ONLY_DOMAINS = {
 -- an action word that opened every domain let a member send the guild's officer threshold
 -- dressed as an RSVP, and so become an officer everywhere (issue #108).
 SyncService.MEMBER_ACTIONS = {
-    event = { rsvp = true, pull = true },    -- event signup; pull (1.51.53): any member may ask for the calendar
+    event = { rsvp = true, pull = true, rate = true },    -- event signup; pull (1.51.53): any member may ask for the calendar
     allylink = { ask = true, have = true },   -- asking for the alliance code, and relaying an officer's
     poll  = { vote = true },    -- poll vote
     joindates = { ask = true },   -- a member asking for their own join date
@@ -92,7 +92,7 @@ SyncService.MEMBER_ACTIONS = {
 -- Actions inside an officer domain that whoever the guild lets do them may send over GUILD (issue #283).
 -- The domain's handler holds the rest of the rule: a creator who is not an officer writes only their own events.
 SyncService.RANKED_ACTIONS = {
-    event = { create = true, update = true, cancel = true, delete = true, seat = true },   -- seat (2.13.00): somebody put on the list
+    event = { create = true, update = true, cancel = true, delete = true, seat = true, lock = true, recap = true },   -- seat (2.13.00): somebody put on the list
 }
 
 SyncService.handlers    = {}   -- [domain] = function(env, sender)
@@ -331,8 +331,9 @@ function SyncService:Validate(env, sender, channel)
         local ranked = self.RANKED_ACTIONS[env.dom]
         if not (member and member[env.act]) and not GuildOS:IsOfficerByName(sender)
             and not (ranked and ranked[env.act] and GuildOS:MayCreateEventsByName(sender))
-            and not (env.dom == "event" and SyncService.AllianceEventFrom(env, sender)) then
-            if env.dom == "event" and ranked and ranked[env.act] and env.act ~= "seat" then sayRankDrop(sender) end
+            and not (env.dom == "event" and SyncService.AllianceEventFrom(env, sender))
+            and not (env.dom == "event" and GuildOS.Calendar and GuildOS.Calendar.RunnerWrite and GuildOS.Calendar.RunnerWrite(env.act, env.data, sender)) then
+            if env.dom == "event" and ranked and ranked[env.act] and not (env.act == "seat" or env.act == "lock" or env.act == "recap") then sayRankDrop(sender) end
             return false
         end
     end

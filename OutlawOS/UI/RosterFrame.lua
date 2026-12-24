@@ -1176,7 +1176,7 @@ function GuildOS:CreateRaidHubArt(container, mainFrame)
             local pop = H.popup("spoils")
             local body = pop and pop.body
             if body and body.SelectSub then pcall(body.SelectSub, key, filter) end
-        elseif key == "raidnight" then pick("raidnight")
+        elseif key == "raidnight" then GuildOS.RaidNight.want = filter; pick("raidnight"); if GuildOS.RaidNight.uiRefresh then GuildOS.RaidNight.uiRefresh() end
         elseif key == "sessions" then pick("sessions")
         elseif key and BUILD[key] then
             local pop = H.popup(key)

@@ -59,8 +59,28 @@ function Calendar.AllianceWrite(existing, incoming, sender)
     return shared and true or false
 end
 
+-- Whether `name` runs an event: its lead or a co-host (2.30.00: the Co-host field takes several names, with commas).
+function Calendar.Runs(e, name)
+    if type(e) ~= "table" or type(name) ~= "string" then return false end
+    if type(e.id) == "string" and e.id:sub(1, 4) == "web:" then return false end
+    if sameName(e.lead, name) then return true end
+    if type(e.coHost) == "string" then
+        for one in e.coHost:gmatch("[^,]+") do if sameName(strtrim(one), name) then return true end end
+    end
+    return false
+end
+-- What a lead or co-host may send about their own event, whatever their rank (SyncService asks before it drops it).
+local RUNNER_ACTS = { seat = true, lock = true, recap = true, update = true }
+function Calendar.RunnerWrite(act, d, sender)
+    if not RUNNER_ACTS[act] or type(d) ~= "table" then return false end
+    local e = Calendar:GetEvents()[d.id or (type(d.event) == "table" and d.event.id) or ""]
+    if not Calendar.Runs(e, sender) then return false end
+    return act ~= "update" or (type(d.event) == "table" and sameName(d.event.author, e.author) and not d.event.shareAlliance == not e.shareAlliance)
+end
+
 function Calendar.MayWriteRemote(existing, incoming, sender, officer)
     if officer then return true end
+    if type(existing) == "table" and type(incoming) == "table" and Calendar.RunnerWrite("update", { event = incoming }, sender) then return true end
     -- Each one on its own: ipairs over { existing, incoming } stops at a nil existing, and a new event
     -- under somebody else's name went through unread.
     local function theirs(e)
@@ -90,6 +110,11 @@ function Calendar:MayManage(e)
     if type(e) == "table" and e.shareAlliance and self:IsAllianceAmbassador() then return true end
     return type(e) == "table" and not self:IsWebEvent(e) and GuildOS:MayCreateEvents()
         and sameName(e.author, GuildOS.Compat.PlayerName())
+end
+
+-- Who may edit it: those, and whoever leads or co-leads it (2.30.00). Cancelling and deleting stay with the others.
+function Calendar:MayEdit(e)
+    return self:MayManage(e) or Calendar.Runs(e, GuildOS.Compat.PlayerName())
 end
 
 -- An event posted only to the alliance stays off the guild's own calendar, its Now tab and its digest, for
@@ -524,7 +549,7 @@ function Calendar.CleanExtra(x)
     for _, k in ipairs({ "lead", "coHost", "location" }) do
         if type(x[k]) == "string" then
             local s = strtrim(x[k])
-            if s ~= "" then out[k] = GuildOS:SanitizeUserText(s, k == "location" and 48 or 32) end
+            if s ~= "" then out[k] = GuildOS:SanitizeUserText(s, k == "location" and 48 or k == "coHost" and 80 or 32) end
         end
     end
     if type(x.slots) == "table" then
@@ -1127,7 +1152,7 @@ end
 -- Officer edit of an existing event (title / date+time / size / description).
 -- RSVPs are preserved; a fresh revision makes the change win on every client.
 function Calendar:Update(id, title, when, size, note, kind, shareAlliance, extra)
-    if not self:MayManage(self:GetEvents()[id]) then
+    if not self:MayEdit(self:GetEvents()[id]) then
         GuildOS:Print(L["|cffFF4444Officers only.|r"])
         return
     end
@@ -1192,6 +1217,26 @@ local function queueTime(had, status, role, at)
     return at
 end
 
+-- The rest of an answer (2.30.00): also = other roles they can play ("TH"), key = holds the raid's key or attunement
+-- (nil: not asked), first = first time in this raid, job = what the leader gave them to do. Cleaned as they are stored.
+Calendar.JOBS = { MT = "Main tank", OT = "Off tank", TH = "Tank healer", RH = "Raid healer", CC = "Crowd control", IN = "Interrupts", PU = "Puller", SU = "Summons" }
+local function rest(r, also, key, first, job)
+    r.also = type(also) == "string" and also:match("^[THD][THD]?$") or nil
+    if key == true or key == false then r.key = key else r.key = nil end
+    r.first = first == true or nil
+    r.job = Calendar.JOBS[job or ""] and job or nil
+    return r
+end
+-- A new answer of a member's own over the one held: the leader's job stays while the role does, and so does a place on
+-- standby the leader gave them.
+local function carry(had, r)
+    if had and had.role == r.role and (r.status == "yes" or r.status == "wait") and (had.status == "yes" or had.status == "wait") then
+        r.job = had.job
+        if had.by and had.status == "wait" then r.status, r.by = "wait", had.by end
+    end
+    return r
+end
+
 -- Set the local player's RSVP. status = "yes"/"tentative"/"no"; role optional.
 -- opts (2.13.00): late = coming late; promoted = moving up from standby, so a full role does not send them back.
 function Calendar:Rsvp(id, status, role, opts)
@@ -1206,18 +1251,27 @@ function Calendar:Rsvp(id, status, role, opts)
             status = "wait"
             GuildOS:Print(L["The spots for this role are full: you are on standby."])
         end
+        -- 2.30.00: a locked roster takes no more; a new sign-up waits.
+        local mine = self:MyRsvp(e)
+        if status == "yes" and Calendar.IsLocked(e) and not (mine and (mine.status == "yes" or mine.status == "wait") and mine.role == role) then
+            status = "wait"
+            GuildOS:Print("The roster is locked: you are on standby.")
+        end
     end
     e.rsvps = e.rsvps or {}
     local _, class = UnitClass("player")
     local k, at = keyOf(GuildOS.Compat.PlayerName()), GetServerTime()
     local q = queueTime(e.rsvps[k], status, role, at)
     local late = status == "yes" and opts and opts.late and true or nil
-    e.rsvps[k] = {
-        status = status, role = role, class = class,
-        name = GuildOS.Compat.PlayerName(), ts = at, q = q, late = late,
-    }
+    local had = e.rsvps[k]
+    local also, key, first = had and had.also, had and had.key, had and had.first
+    if opts and opts.full then also, key, first = opts.also, opts.key, opts.first end
+    local r = carry(had, rest({ status = status, role = role, class = class,
+        name = GuildOS.Compat.PlayerName(), ts = at, q = q, late = late }, also, key, first))
+    e.rsvps[k] = r
     if GuildOS.SyncService then
-        GuildOS.SyncService:Publish("event", "rsvp", { id = id, status = status, role = role, class = class, at = at, q = q, late = late })
+        GuildOS.SyncService:Publish("event", "rsvp", { id = id, status = status, role = role, class = class, at = at, q = q, late = late,
+            a = r.also, k = r.key, f = r.first })
     end
     self:Refresh()
 end
@@ -1230,27 +1284,69 @@ function Calendar:MaySeat(e, name)
         if GuildOS:IsOfficerByName(name) then return true end
     else
         if GuildOS:IsOfficer() then return true end
-        if not GuildOS:MayCreateEvents() then return false end   -- the others' clients ask the same of a sender
         name = GuildOS.Compat.PlayerName()
+        if sameName(e.author, name) then return GuildOS:MayCreateEvents() and true or false end   -- the others' clients ask the same of a sender
     end
-    return sameName(e.author, name) or sameName(e.lead, name) or sameName(e.coHost, name)
+    return sameName(e.author, name) or Calendar.Runs(e, name)
+end
+
+-- The leader's lock (2.30.00): who signs up after it waits on standby. The newest stamp wins everywhere.
+function Calendar.IsLocked(e) return type(e) == "table" and type(e.lock) == "table" and e.lock.on == true end
+function Calendar:_TakeLock(e, on, at)
+    at = tonumber(at)
+    if not at or at > GetServerTime() + 60 or (type(e.lock) == "table" and (tonumber(e.lock.at) or 0) >= at) then return false end
+    e.lock = { on = on == true, at = at }
+    return true
+end
+function Calendar:Lock(id, on)
+    local e = self:GetEvents()[id]
+    if not e or not self:MaySeat(e) then return false end
+    local at = math.max(GetServerTime(), type(e.lock) == "table" and (tonumber(e.lock.at) or 0) + 1 or 0)
+    self:_TakeLock(e, on and true or false, at)
+    if GuildOS.SyncService then GuildOS.SyncService:Publish("event", "lock", { id = id, on = on and true or false, at = at }) end
+    self:Refresh()
+    return true
+end
+
+-- How a raid went (2.30.00): a, z = first pull and last kill, b = bosses, p = who was there, l = loot; names joined with
+-- ";", one text each, so a night is a few hundred bytes. The fuller of two reports is kept.
+local function count(s) local n = 0; for _ in s:gmatch("[^;]+") do n = n + 1 end return n end
+function Calendar:_TakeRecap(e, d)
+    if type(d) ~= "table" or type(d.b) ~= "string" or type(d.p) ~= "string" or #d.b > 600 or #d.p > 1600 then return false end
+    local a, z = tonumber(d.a), tonumber(d.z)
+    if not a or not z or z < a or z > GetServerTime() + 60 then return false end
+    local had = e.recap
+    if had then
+        local x, y = count(d.b), count(had.b)
+        if x < y or (x == y and count(d.p) <= count(had.p)) then return false end
+    end
+    e.recap = { a = a, z = z, b = GuildOS:SanitizeUserText(d.b, 600), p = GuildOS:SanitizeUserText(d.p, 1600),
+        l = type(d.l) == "string" and #d.l <= 700 and GuildOS:SanitizeUserText(d.l, 700) or nil }
+    return true
 end
 
 -- Answers for `who` ("yes", or "no" to take them off). A later answer of their own replaces it.
-function Calendar:Seat(id, who, role, status, class)
+-- status "wait" holds them on standby until a leader moves them. opts (2.30.00): q = the place in line, job = a job, or false
+-- to take it away.
+function Calendar:Seat(id, who, role, status, class, opts)
     local e = self:GetEvents()[id]
     who = type(who) == "string" and strtrim(who) or ""
     if who == "" or not self:MaySeat(e) then return false end
-    status = status == "no" and "no" or "yes"
+    status = (status == "no" or status == "wait") and status or "yes"
     e.rsvps = e.rsvps or {}
     local k, at = keyOf(who), GetServerTime()
     local had = e.rsvps[k]
     if had and (tonumber(had.ts) or 0) >= at then at = had.ts + 1 end
-    local q = queueTime(had, status, role, at)
+    local q = opts and opts.q or queueTime(had, status, role, at)
     local me = GuildOS.Compat.PlayerName()
-    e.rsvps[k] = { status = status, role = role, class = class, name = who:match("^([^-]+)") or who, ts = at, q = q, by = me }
+    local job = had and had.role == role and had.job or nil
+    if opts and opts.job ~= nil then job = opts.job or nil end
+    if status == "no" then job = nil end
+    local r = rest({ status = status, role = role, class = class or (had and had.class), name = who:match("^([^-]+)") or who, ts = at, q = q, by = me,
+        late = had and had.late or nil }, had and had.also, had and had.key, had and had.first, job)
+    e.rsvps[k] = r
     if GuildOS.SyncService then
-        GuildOS.SyncService:Publish("event", "seat", { id = id, name = who, role = role, class = class, status = status, at = at, q = q })
+        GuildOS.SyncService:Publish("event", "seat", { id = id, name = who, role = role, class = r.class, status = status, at = at, q = q, j = r.job })
     end
     self:Refresh()
     return true
@@ -1271,29 +1367,43 @@ end
 -- Who is in and who waits, worked out from the answers and the order they came in, so everybody sees the same list and a
 -- free spot goes to the first in line by itself. { TANK, HEALER, DPS = lists of answers, wait = list, maybe, no = lists,
 -- cap = { TANK = n or nil, ... }, total, size }. Each answer in a list also has `key`.
+-- 2.30.00: the lists and their entries are the same tables every time, filled again, so a redraw leaves nothing for the
+-- memory cleanup. Read it at once: the next call, for any event, writes over it. (Keep a name or a key, never an entry.)
+local LINE = { TANK = {}, HEALER = {}, DPS = {}, wait = {}, maybe = {}, no = {}, cap = {}, total = 0, size = 0 }
+local pool, sorted = {}, {}
+local LISTS = { LINE.TANK, LINE.HEALER, LINE.DPS, LINE.wait, LINE.maybe, LINE.no, LINE.cap, sorted }
+local function addTo(n, k, r)
+    local x = pool[n]
+    if not x then x = {}; pool[n] = x end
+    x.key, x.status, x.role, x.class = k, r.status, Calendar.ROLE_SET[r.role or ""] and r.role or "DPS", r.class
+    x.name, x.q = r.name or k:match("^([^-]+)") or k, tonumber(r.q) or tonumber(r.ts) or 0
+    x.late, x.by, x.also, x.holds, x.first, x.job = r.late, r.by, r.also, r.key, r.first, r.job
+    sorted[n] = x
+end
+local function earlier(a, b) if a.q ~= b.q then return a.q < b.q end return a.key < b.key end
 function Calendar:Lineup(e)
-    local out = { TANK = {}, HEALER = {}, DPS = {}, wait = {}, maybe = {}, no = {}, cap = {}, total = 0, size = tonumber(e and e.size) or 0 }
+    local out = LINE
+    for i = 1, #LISTS do wipe(LISTS[i]) end
+    out.total, out.size = 0, tonumber(e and e.size) or 0
     if type(e) ~= "table" then return out end
     local slots = type(e.slots) == "table" and e.slots or {}
     for _, r in ipairs(Calendar.ROLES) do out.cap[r] = tonumber(slots[r]) end
     -- 2.13.02: spots set for all three roles say how many can come, also where the size was left at another number.
     local c = out.cap
     if c.TANK and c.HEALER and c.DPS then out.size = c.TANK + c.HEALER + c.DPS end
-    local list, web = {}, self:IsWebEvent(e)
-    local function add(k, r)
-        list[#list + 1] = { key = k, status = r.status, role = out[r.role or ""] and Calendar.ROLE_SET[r.role] and r.role or "DPS",
-            class = r.class, name = r.name or k:match("^([^-]+)") or k, q = tonumber(r.q) or tonumber(r.ts) or 0, late = r.late, by = r.by }
-    end
-    if web then for i, r in ipairs(self:WebSignups(e)) do add(tostring(r.name) .. "-" .. i, r) end
-    else for k, r in pairs(e.rsvps or {}) do if type(r) == "table" and type(k) == "string" then add(k, r) end end end
-    table.sort(list, function(a, b) if a.q ~= b.q then return a.q < b.q end return a.key < b.key end)
+    local list, web, n = sorted, self:IsWebEvent(e), 0
+    local lockAt = Calendar.IsLocked(e) and tonumber(e.lock.at) or nil
+    if web then for i, r in ipairs(self:WebSignups(e)) do n = i; addTo(n, tostring(r.name) .. "-" .. i, r) end
+    elseif e.rsvps then for k, r in pairs(e.rsvps) do if type(r) == "table" and type(k) == "string" then n = n + 1; addTo(n, k, r) end end end
+    table.sort(list, earlier)
     for _, r in ipairs(list) do
         if r.status == "tentative" then out.maybe[#out.maybe + 1] = r
         elseif r.status == "no" then out.no[#out.no + 1] = r
         elseif r.status == "yes" or r.status == "wait" then
             local cap = out.cap[r.role]
             local full = (cap and #out[r.role] >= cap) or (out.size > 0 and out.total >= out.size)
-            if web then full = r.status == "wait" end
+            if web then full = r.status == "wait"
+            elseif (r.status == "wait" and r.by) or (lockAt and r.q > lockAt) then full = true end   -- held by the leader, or after the lock
             if full then out.wait[#out.wait + 1] = r
             else out[r.role][#out[r.role] + 1] = r; out.total = out.total + 1 end
         end
@@ -1353,6 +1463,9 @@ function Calendar:CheckReminders()
             self._reminded[id] = true
             local mins = math.max(1, math.ceil((e.when - now) / 60))
             GuildOS:Print(string.format(L["Reminder: %s starts in %d min."], e.title or "?", mins))
+        end
+        if mine and mine.status == "yes" and e.when and now < e.when and now >= e.when - 1800 and not e.canceled and GuildOS.RaidNight and Calendar.IsRaid(e) then
+            GuildOS:SafeCall(GuildOS.RaidNight.Soon, GuildOS.RaidNight, e)
         end
     end
 end
@@ -1418,6 +1531,11 @@ function Calendar.ReminderLine(e, now)
         when = string.format("is %s at %s server time", date("%a %b ", e.when) .. tonumber(date("%d", e.when)), clock)
     end
     local line = string.format("Reminder: %s %s. Sign up in OutlawOS > %s!", title, when, Calendar.IsRaid(e) and "Raids" or "Calendar")
+    -- 2.30.00: a raid's line ends in its name in brackets, which OutlawOS turns into a link to it (Modules/RaidNight.lua).
+    if Calendar.IsRaid(e) and not title:find("]", 1, true) then
+        local linked = string.format("Reminder: %s %s. Sign up in OutlawOS: [Raid: %s]", title, when, title)
+        if #linked <= 255 then line = linked end
+    end
     if #line > 255 then line = line:sub(1, 255) end
     return line
 end
@@ -1559,7 +1677,8 @@ function Calendar.RsvpsOut(e)
     local out, n = {}, 0
     for k, r in pairs(e.rsvps) do
         if type(r) == "table" and not r.ally and RSVP_STATUS[r.status] and n < 80 then
-            out[k] = { s = r.status, r = r.role, c = r.class, n = r.name, t = r.ts, q = r.q, l = r.late, b = r.by }
+            out[k] = { s = r.status, r = r.role, c = r.class, n = r.name, t = r.ts, q = r.q, l = r.late, b = r.by,
+                a = r.also, k = r.key, f = r.first, j = r.job }
             n = n + 1
         end
     end
@@ -1578,9 +1697,9 @@ function Calendar:MergeRsvps(id, rs)
             local t = math.min(tonumber(r.t) or 0, now)
             local had = e.rsvps[k]
             if t > 0 and not (had and (tonumber(had.ts) or 0) >= t) then
-                e.rsvps[k] = { status = r.s, role = type(r.r) == "string" and r.r or nil, class = type(r.c) == "string" and r.c or nil,
+                e.rsvps[k] = rest({ status = r.s, role = type(r.r) == "string" and r.r or nil, class = type(r.c) == "string" and r.c or nil,
                     name = type(r.n) == "string" and r.n:sub(1, 48) or nil, ts = t,
-                    q = tonumber(r.q) and math.min(tonumber(r.q), t) or nil, late = r.l == true or nil, by = type(r.b) == "string" and r.b:sub(1, 48) or nil }
+                    q = tonumber(r.q) and math.min(tonumber(r.q), t) or nil, late = r.l == true or nil, by = type(r.b) == "string" and r.b:sub(1, 48) or nil }, r.a, r.k, r.f, r.j)
                 changed = true
             end
         end
@@ -1630,8 +1749,8 @@ function Calendar:_OfferNow()
                     local tag = id .. k .. r.ts
                     if not self._offered[tag] or t - self._offered[tag] > 600 then
                         self._offered[tag] = t; n = n + 1
-                        if seat then SS:Publish("event", "seat", { id = id, name = r.name or k, role = r.role, class = r.class, status = r.status, at = r.ts, q = r.q })
-                        else SS:Publish("event", "rsvp", { id = id, status = r.status, role = r.role, class = r.class, at = r.ts, q = r.q, late = r.late }) end
+                        if seat then SS:Publish("event", "seat", { id = id, name = r.name or k, role = r.role, class = r.class, status = r.status, at = r.ts, q = r.q, j = r.job })
+                        else SS:Publish("event", "rsvp", { id = id, status = r.status, role = r.role, class = r.class, at = r.ts, q = r.q, late = r.late, a = r.also, k = r.key, f = r.first }) end
                     end
                 end
             end
@@ -1673,7 +1792,7 @@ function Calendar:Backfill(since)
     for i = 1, math.min(#picked, SNAPSHOT_MAX) do
         local e = picked[i]
         out[#out + 1] = { event = wireOf(e), rev = math.max(GuildOS.SyncService:GetRevision("event", e.id), 1),
-            rs = Calendar.RsvpsOut(e) }
+            rs = Calendar.RsvpsOut(e), lk = e.lock, rc = e.recap }
     end
     -- Events deleted in the last two weeks, at the revision of the delete: a member who was offline for it
     -- still holds the event, and would keep it until its day passed.
@@ -1774,6 +1893,9 @@ function Calendar:OnSync(env, sender)
                     local id = item.event.id
                     self:OnSync({ act = "update", rev = item.rev, data = { event = item.event } }, sender)
                     if item.rs and id and self:MergeRsvps(id, item.rs) then merged = true end
+                    local ev = id and self:GetEvents()[id]
+                    if ev and type(item.lk) == "table" and self:_TakeLock(ev, item.lk.on, item.lk.at) then merged = true end
+                    if ev and item.rc and self:_TakeRecap(ev, item.rc) then merged = true end
                 end
             end
             -- deletes this client missed, each under the revision it was made at
@@ -1788,6 +1910,24 @@ function Calendar:OnSync(env, sender)
         end
         return
     end
+    -- 2.30.00: the lock and the report of a raid, from who runs it; and a raider's stars, kept only where a leader reads them.
+    if env.act == "lock" or env.act == "recap" then
+        local e = type(d) == "table" and type(d.id) == "string" and self:GetEvents()[d.id]
+        if not e or not self:MaySeat(e, sender) then return end
+        if env.act == "lock" then if self:_TakeLock(e, d.on, d.at) then self:Refresh() end
+        elseif self:_TakeRecap(e, d) then self:Refresh() end
+        return
+    end
+    if env.act == "rate" then
+        local e = type(d) == "table" and type(d.id) == "string" and self:GetEvents()[d.id]
+        local n = type(d) == "table" and tonumber(d.n)
+        if e and n and n >= 1 and n <= 5 and self:MaySeat(e) then
+            e.rate = type(e.rate) == "table" and e.rate or {}
+            e.rate[keyOf(sender)] = math.floor(n)
+            self:Refresh()
+        end
+        return
+    end
     -- Somebody put on the list, or taken off it, by who runs the event (2.13.00).
     if env.act == "seat" then
         local e = type(d) == "table" and type(d.id) == "string" and self:GetEvents()[d.id]
@@ -1799,13 +1939,17 @@ function Calendar:OnSync(env, sender)
         local k = keyOf(who)
         local had = e.rsvps[k]
         if at > 0 and not (had and (tonumber(had.ts) or 0) >= at) then
-            local status = d.status == "no" and "no" or "yes"
-            e.rsvps[k] = { status = status, role = Calendar.ROLE_SET[d.role or ""] and d.role or nil, class = type(d.class) == "string" and d.class or nil,
-                name = who:match("^([^-]+)") or who, ts = at, q = status == "yes" and math.min(tonumber(d.q) or at, at) or nil,
-                by = (sender or ""):match("^([^-]+)") or sender }
+            local status = (d.status == "no" or d.status == "wait") and d.status or "yes"
+            e.rsvps[k] = rest({ status = status, role = Calendar.ROLE_SET[d.role or ""] and d.role or nil, class = type(d.class) == "string" and d.class or nil,
+                name = who:match("^([^-]+)") or who, ts = at, q = status ~= "no" and math.min(tonumber(d.q) or at, at) or nil,
+                late = had and had.late or nil, by = (sender or ""):match("^([^-]+)") or sender }, had and had.also, had and had.key, had and had.first, d.j)
             if k == keyOf(GuildOS.Compat.PlayerName()) then
-                GuildOS:Print(string.format(status == "yes" and "%s put you on the list for %s." or "%s took you off the list for %s.",
-                    e.rsvps[k].by or "?", tostring(e.title or "a raid")))
+                local by, title, job = e.rsvps[k].by or "?", tostring(e.title or "a raid"), e.rsvps[k].job
+                if job and job ~= (had and had.job) then GuildOS:Print(string.format("%s gave you a job for %s: %s.", by, title, Calendar.JOBS[job]))
+                elseif not had or had.status ~= status or had.role ~= e.rsvps[k].role then
+                    GuildOS:Print(string.format(status == "yes" and "%s put you on the list for %s." or status == "wait" and "%s put you on standby for %s."
+                        or "%s took you off the list for %s.", by, title))
+                end
             end
             self:Refresh()
         end
@@ -1837,6 +1981,7 @@ function Calendar:OnSync(env, sender)
         local ended = series and not existing and self:IsSeriesEnded(series.id)
         if not ended and not self:IsDeleted(e.id) and GuildOS.SyncService:ShouldApply("event", e.id, env.rev) then
             e.rsvps    = (existing and existing.rsvps) or {}
+            e.lock, e.recap, e.rate = existing and existing.lock or nil, existing and existing.recap or nil, existing and existing.rate or nil
             -- A current client's copy says whether it is canceled (cx); an older one's says nothing.
             if e.cx ~= nil then e.canceled = e.cx == true else e.canceled = (existing and existing.canceled) or false end
             e.cx = nil
@@ -1922,11 +2067,11 @@ function Calendar:OnSync(env, sender)
             local k = keyOf(sender)
             local had = e.rsvps[k]
             if not (had and (tonumber(had.ts) or 0) > at) then
-                e.rsvps[k] = {
+                e.rsvps[k] = carry(had, rest({
                     status = d.status, role = d.role, class = d.class,
                     name = (sender or ""):match("^([^-]+)") or sender, ts = at,
                     q = tonumber(d.q) and math.min(tonumber(d.q), at) or nil, late = d.late == true or nil,
-                }
+                }, d.a, d.k, d.f))
             end
             self:Refresh()
         end

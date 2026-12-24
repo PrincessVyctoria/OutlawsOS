@@ -31,6 +31,7 @@ M.MENTOR_BONUS = 250          -- the mentor's Marks for each mentee who graduate
 M.WELCOME = { c = "welcome1", amt = 500 }
 M.STREAK_CLAIMS = { streak4 = { weeks = 4, amt = 30 }, streak8 = { weeks = 8, amt = 60 }, streak12 = { weeks = 12, amt = 100 } }
 M.EVENT_MARKS, M.EVENT_WEEK_MAX = 5, 15
+M.RAID_MARKS, M.RAID_WEEK, M.RAID_FROM = 25, 3, 1798088400   -- 2.30.00: signed up a day ahead and was there; at most 3 raids a week, from 24 Dec 2026
 
 -- More ways to earn Marks. Each one is a "claim" entry the client makes by itself when the thing really happened; the ledger
 -- only counts it when the amount, the once-only key and the cap all match, so a forged one pays nothing.
@@ -63,7 +64,7 @@ M.EARN = { rec = 50, recWait = 7, recWeek = 3, gradMentee = 40, craft = 20, craf
 M.EARN2 = { rec = 100, recWeek = 3, gradMentee = 125, craft = 50, craftWeek = 5, bankMax = 1000, bankPer = 100, bankGoldPer = 10, ladder = { 500, 250, 100 }, cheer = 10, cheerDay = 3 }
 M.SK_MS2 = { sk3 = { 3, 50 }, sk7 = { 7, 125 }, sk14 = { 14, 250 }, sk30 = { 30, 500 } }
 M.BACK_MARKS2, M.DAILY_MARKS = 500, 25
-M.EARN_PRE = { chd = true, chw = true, chm = true, chg = true, rfc = true, bday = true, bbc = true, day = true, spin = true, spinx = true, dgn = true, sk = true, back = true, rec = true, grad = true, craft = true, bank = true, lad = true }
+M.EARN_PRE = { raid = true, chd = true, chw = true, chm = true, chg = true, rfc = true, bday = true, bbc = true, day = true, spin = true, spinx = true, dgn = true, sk = true, back = true, rec = true, grad = true, craft = true, bank = true, lad = true }
 M.BOUNTY_PAY, M.BOUNTY_SLOTS = 10, 10      -- the first ten members to clear it get M.BOUNTY_PAY Marks each (the older amount; see M.BountyPay)
 M.BOUNTY_PAY2 = 100                        -- ... and 100 each from M.ODDS2_FROM on
 M.BOUNTY_PAY3, M.BOUNTY_PAY3_FROM = 25, 1797563100      -- ... and 25 each from 17 Dec 22:05 ET (the price of posting stays 100); earlier claims keep what they paid
@@ -1307,6 +1308,9 @@ function M:_Build(sliced)
                         elseif pre == "dgn" then
                             okc = (e.c == "dgn" and e.amt == 0 and e.arg == tostring(day)) and true or false
                             if okc then a.xTok = a.xTok + 1 end
+                        elseif pre == "raid" then
+                            local n = a.earnWk[w .. ":raid"] or 0
+                            if e.c == "raid" and e.amt == M.RAID_MARKS and e.arg and e.at >= M.RAID_FROM and n < M.RAID_WEEK then okc = true; a.earnWk[w .. ":raid"] = n + 1 end
                         elseif pre == "sk" then
                             local ms = ((e.at >= M.ODDS2_FROM) and M.SK_MS2 or M.SK_MS)[e.c]
                             okc = (ms and e.amt == ms[2] and e.arg ~= nil) and true or false
@@ -2397,6 +2401,7 @@ local function describe(e)
         local pre = tostring(e.c or ""):match("^(%a+)")
         if pre == "spin" then return "Lucky Draw: won " .. e.amt .. " (+" .. e.amt .. ")" end
         if pre == "spinx" then return "Lucky Draw extra spin: won " .. e.amt .. " (+" .. e.amt .. ")" end
+        if pre == "raid" then return "Raid: signed up early and was there" .. (e.note and (" - " .. e.note) or "") .. " (+" .. e.amt .. ")" end
         if pre == "dgn" then return "Free extra spin: a dungeon with guildmates" end
         if pre == "bbc" then return "Bounty Board clear: a free crate" end
         if pre == "rfc" then return "Raffle entry: a free Plain crate" end
@@ -4211,6 +4216,16 @@ function M:OccasionCrates()
             end
         end
     end
+end
+
+-- A raid this member signed up for at least a day ahead and was in (Modules/RaidNight.lua reads both). Once a raid.
+function M:ClaimRaid(id, title)
+    local f = self:MyFam()
+    if not f or not GuildOSDB or now() < M.RAID_FROM then return false end
+    local a = self:Calc().fam[f] or blank()
+    local arg = tostring(id):sub(1, 40)
+    if a.earned["raid|" .. arg .. "|"] or (a.earnWk[wk(now()) .. ":raid"] or 0) >= M.RAID_WEEK then return false end
+    return self:Append({ k = "claim", c = "raid", amt = M.RAID_MARKS, arg = arg, note = clip(title or "", 40) }) and true or false
 end
 
 -- Everything a member earns without pressing anything. Runs at login and every half hour.

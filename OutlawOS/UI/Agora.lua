@@ -1251,9 +1251,10 @@ function GuildOS:CreateNowPanel(panel, win)
             local st = GuildOS.Calendar.MyRsvp and GuildOS.Calendar:MyRsvp(e)
             st = type(st) == "table" and st.status or nil
             local mark = (st == "yes" and "  |cff66dd66going|r") or (st == "tentative" and "  |cffffbb44maybe|r") or (st == "no" and "  |cff8f8a80no|r") or "  |cffd0b070answer?|r"
+            local raid = GuildOS.Calendar.IsRaid(e) and not GuildOS.Calendar:IsWebEvent(e)   -- 2.30.00: a raid opens Raid Night
             rows[#rows + 1] = { "feed", {
                 text = (GuildOS.SanitizeUserText and GuildOS:SanitizeUserText(e.title or "?") or (e.title or "?")) .. mark,
-                label = when, id = "guild", sub = "calendar", filter = e.when, arrow = art or nil,
+                label = when, id = raid and "raids" or "guild", sub = raid and "raidnight" or "calendar", filter = raid and e.id or e.when, arrow = art or nil,
             } }
         end
         if #rows == 0 then rows[1] = { "empty", L["No upcoming events scheduled."] } end

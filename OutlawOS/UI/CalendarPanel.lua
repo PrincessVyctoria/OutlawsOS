@@ -658,7 +658,7 @@ local function buildEditor()
     local locBox  = fieldBox(14, -172, 332, L["Location"], false, 48)
     local descBox = fieldBox(14, -216, 332, L["Description (optional)"], true, 500, 56)
     local leadBox = fieldBox(14,  -296, 162, L["Lead"],    false, 32)
-    local coBox   = fieldBox(184, -296, 162, L["Co-host"], false, 32)
+    local coBox   = fieldBox(184, -296, 162, L["Co-host"], false, 80)
     -- Names as you type, from the guild roster (the same list the festival name boxes use); you can pick yourself.
     if GuildOS.Festivals and GuildOS.Festivals.AttachNameSuggest then
         for _, b in ipairs({ leadBox, coBox }) do

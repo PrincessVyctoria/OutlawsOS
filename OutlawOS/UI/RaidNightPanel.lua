@@ -190,13 +190,119 @@ local function buildPicker(P, redraw)
     eb:SetScript("OnTextChanged", function() paint() end)
     eb:SetScript("OnEscapePressed", function() f:Hide() end)
     eb:SetScript("OnEnterPressed", function() if rows[1].g then pick = rows[1].g; paint() end eb:ClearFocus() end)
+    f:SetScript("OnHide", function() P.roster = nil; for _, r in ipairs(rows) do r.g = nil end pick = nil end)
     f:SetScript("OnShow", function() P.roster = GuildOS.RaidNight:Roster(); pick = nil; eb:SetText(""); paint(); eb:SetFocus() end)
+    return f
+end
+
+local TOP = 60   -- above the page
+local function over(P, name, w, h, title)
+    local f = CreateFrame("Frame", name, P.sheet)
+    f:SetSize(w, h); f:SetPoint("CENTER"); f:SetFrameLevel(P.sheet:GetFrameLevel() + TOP); f:EnableMouse(true); f:Hide()
+    if UISpecialFrames then table.insert(UISpecialFrames, name) end
+    nine(f, "panel", 0.09, 0.15, 0.09, 54, 74, 44):At(f, 0)
+    f.title = T(f, 36, GOLD, "serifBold"); f.title:SetPoint("LEFT", f, "TOPLEFT", 56, -40); f.title:SetText(title or "")
+    return f
+end
+local function none() return nil end
+
+-- A click on a name: whisper, invite, and for who leads, the role, standby, a job, and off the list. Built on the first
+-- click; one window for every name.
+local JOB_ORDER = { "MT", "OT", "TH", "RH", "CC", "IN", "PU", "SU" }
+local function buildMenu(P)
+    local f = over(P, "OutlawOSRaidNightName", 560, 560)
+    local all = {}
+    local function b(w, x, y, label, fn, lead, on)
+        local k = wideButton(f, w, label); k:SetHeight(50); k:SetPoint("TOPLEFT", x, y); k.lead, k.isOn = lead, on
+        if w < 200 then GuildOS.Art.SetSerif(k.label, 24, "", "serifBold") end
+        k:SetScript("OnClick", function() if not k.off then fn(); f:Hide() end end)
+        tip(k, none); all[#all + 1] = k
+        return k
+    end
+    local function target() return GuildOS.WhisperTarget and GuildOS:WhisperTarget(f.name) or f.name end
+    b(236, 34, -92, "Whisper", function()
+        if ChatFrame_SendTell then ChatFrame_SendTell(target()) elseif ChatFrameUtil and ChatFrameUtil.SendTell then ChatFrameUtil.SendTell(target()) end
+    end)
+    b(236, 290, -92, "Invite", function() GuildOS.Compat.InviteUnit(target()) end)
+    f.l1 = T(f, 26, SOFT); f.l1:SetPoint("TOPLEFT", 36, -158); f.l1:SetText("Move to")
+    for i, x in ipairs({ { "TANK", "Tank" }, { "HEALER", "Healer" }, { "DPS", "Damage" }, { "wait", "Standby" } }) do
+        b(118, 34 + (i - 1) * 125, -190, x[2], function() P.Place(f.key, f.name, x[1]) end, true, function() return f.at == x[1] end)
+    end
+    f.l2 = T(f, 26, SOFT); f.l2:SetPoint("TOPLEFT", 36, -256); f.l2:SetText("Job (click again to clear)")
+    for i, code in ipairs(JOB_ORDER) do
+        local col, line = (i - 1) % 2, math.floor((i - 1) / 2)
+        b(236, 34 + col * 256, -288 - line * 53, GuildOS.Calendar.JOBS[code], function()
+            local e = P.event; local a = e and e.rsvps and e.rsvps[f.key]
+            if a then GuildOS.Calendar:Seat(e.id, a.name or f.name, a.role, a.status == "wait" and "wait" or "yes", a.class, { q = a.q, job = a.job ~= code and code or false }) end
+        end, true, function() return f.job == code end)
+    end
+    f.off = b(236, 34, -503, "Take off list", function() local a = P.event and P.event.rsvps[f.key]; if a then GuildOS.Calendar:Seat(P.event.id, a.name or f.name, a.role, "no", a.class) end end, true)
+    b(236, 290, -503, "Close", function() end)
+    function f:Open(row)
+        self.key, self.name, self.at = row.key, row.name, row.at
+        local a = P.event and P.event.rsvps and P.event.rsvps[row.key]
+        self.job = a and a.job
+        self.title:SetText(row.name)
+        local lead = P.event and not P.past and GuildOS.Calendar:MaySeat(P.event) and a ~= nil
+        for _, k in ipairs(all) do
+            k:SetShown(lead or not k.lead)
+            k:Off(false)
+            local c = k.isOn and k.isOn() and GOLD or CREAM; k.label:SetTextColor(c[1], c[2], c[3])
+        end
+        self.l1:SetShown(lead); self.l2:SetShown(lead); self:SetHeight(lead and 572 or 240)
+        local close = all[#all]; close:ClearAllPoints(); close:SetPoint("BOTTOMRIGHT", -34, 22)
+        self:Show()
+    end
+    return f
+end
+
+-- The boss notes: one text, put together when it opens and let go of when it closes.
+local function buildNotes(P)
+    local f = over(P, "OutlawOSRaidNightBosses", 1120, 720)
+    f.text = T(f, 25, CREAM); f.text:SetPoint("TOPLEFT", 40, -92); f.text:SetWidth(1040); f.text:SetWordWrap(true); f.text:SetSpacing(5)
+    local c = wideButton(f, 170, "Close"); c:SetPoint("BOTTOMRIGHT", -34, 22); tip(c, none); c:SetScript("OnClick", function() f:Hide() end)
+    f:SetScript("OnShow", function()
+        local i = P.event and GuildOS.RaidNight.Info(P.event.title)
+        f.title:SetText(P.event and tostring(P.event.title) or "")
+        f.text:SetText(i and ((i.more and ("|cff9fd8ff" .. i.more .. "|r\n") or "") .. i.notes):gsub("([^|\n]+)|([^\n]+)", "|cffffd14d%1:|r %2") or "")
+        f:SetHeight(math.max(320, math.min(P.H - 20, (f.text:GetStringHeight() or 500) + 190)))
+    end)
+    f:SetScript("OnHide", function() f.text:SetText("") end)
+    return f
+end
+
+-- After the raid, in the place of Your Spot: bosses, time, who came, loot, stars, and the next raid with its sign-up.
+local function buildRecap(P, L1)
+    local RN, Cal = GuildOS.RaidNight, GuildOS.Calendar
+    local f = CreateFrame("Frame", nil, L1); f:SetAllPoints()
+    f.head = T(f, 40, GOLD, "serifBold", "CENTER"); f.head:SetPoint("CENTER", f, "TOP", 0, -112)
+    f.text = T(f, 23, CREAM); f.text:SetPoint("TOPLEFT", 34, -142); f.text:SetWordWrap(true); f.text:SetSpacing(2)
+    f.ask = T(f, 28, CREAM); f.ask:SetPoint("BOTTOMLEFT", 34, 206)
+    f.star = {}
+    for i = 1, 5 do
+        local b = squareButton(f, 56, 50, tostring(i), 28); b:SetPoint("BOTTOMRIGHT", -34 - (5 - i) * 66, 194); b.label:SetPoint("CENTER")
+        b:SetScript("OnClick", function() if P.event then RN:Rate(P.event, i) end end)
+        tip(b, function() return i .. " out of 5", "Only whoever leads this raid sees the answers." end)
+        f.star[i] = b
+    end
+    f.box = CreateFrame("Frame", nil, f); f.box:SetPoint("BOTTOMLEFT", 10, 10); f.box:SetPoint("BOTTOMRIGHT", -10, 10); f.box:SetHeight(168)
+    nine(f.box, "box", 0.07, 0.17, 0.17, 42, 38, 38):At(f.box, 0)
+    f.n1 = T(f.box, 32, GOLD, "serifBold"); f.n1:SetPoint("TOPLEFT", 46, -14)
+    f.n2 = T(f.box, 27, CREAM); f.n2:SetPoint("TOPLEFT", 46, -52)
+    f.go = wideButton(f.box, 260, "Sign Up"); f.go:SetPoint("BOTTOM", 0, 14); tip(f.go, none)
+    f.go:SetScript("OnClick", function()
+        local e = f.nextRaid
+        if not e then return end
+        local role = RN:LastRole()
+        if not Cal:MyRsvp(e) and role and not Cal:IsWebEvent(e) then RN:Answer(e, "yes", role) end
+        P.id = e.id; P.role = nil; P.Draw()
+    end)
     return f
 end
 
 function GuildOS:CreateRaidNightPage(host)
     local RN, Cal = GuildOS.RaidNight, GuildOS.Calendar
-    local P = { off = 0, id = nil, role = nil, names = {}, bring = {}, wait = {} }
+    local P = { off = 0, id = nil, role = nil, bring = {}, wait = {} }
     local S = CreateFrame("Frame", nil, host); S:SetPoint("TOPLEFT"); P.sheet = S
     local draw
 
@@ -207,6 +313,14 @@ function GuildOS:CreateRaidNightPage(host)
     P.lead = T(ban, 36, CREAM, nil, "CENTER"); P.start = T(ban, 36, CREAM, nil, "CENTER"); P.whenT = T(ban, 36, CREAM, nil, "CENTER")
     P.b1 = pic(ban, "rule_v", 8, 44); P.b2 = pic(ban, "rule_v", 8, 44)
     P.start:SetPoint("CENTER", ban, "TOP", 0, -121)
+    local tb = CreateFrame("Button", nil, ban); tb:SetSize(560, 74); tb:SetPoint("CENTER", ban, "TOP", 0, -46); P.titleB = tb
+    tip(tb, function() if P.event and not P.past then return tostring(P.event.title), "Shift-click to link this raid in chat. Anyone with OutlawOS can click it to sign up." end end)
+    tb:SetScript("OnClick", function()
+        if not (P.event and IsShiftKeyDown and IsShiftKeyDown()) then return end
+        local t = "[Raid: " .. tostring(P.event.title):gsub("[|%c%]]", "") .. "]"
+        local eb = ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow()
+        if eb then eb:Insert(t) elseif ChatFrame_OpenChat then ChatFrame_OpenChat("/g " .. t) end
+    end)
     P.b1:SetPoint("RIGHT", P.start, "LEFT", -42, 0); P.b2:SetPoint("LEFT", P.start, "RIGHT", 42, 0)
     P.whenT:SetPoint("RIGHT", P.b1, "LEFT", -42, 0); P.lead:SetPoint("LEFT", P.b2, "RIGHT", 42, 0)
     local function arrow(txt, side, step)
@@ -216,7 +330,8 @@ function GuildOS:CreateRaidNightPage(host)
         tip(b, function() return step > 0 and "Next raid" or "Earlier raid" end)
         b:SetScript("OnClick", function()
             local list = RN:Raids()
-            for i, e in ipairs(list) do if e.id == P.id and list[i + step] then P.id = list[i + step].id; P.off = 0; P.role = nil; break end end
+            for i, e in ipairs(list) do if e.id == P.id and list[i + step] then P.id = list[i + step].id; P.off = 0; P.role = nil; P.also = nil; P.first = nil; break end end
+            if P.menu then P.menu:Hide() end
             draw()
         end)
         return b
@@ -228,14 +343,20 @@ function GuildOS:CreateRaidNightPage(host)
     P.bar = bar
     nine(bar, "bar", 0.06, 0, 0, 56, 0, 0):At(bar, 0)
     pic(bar, "ic_crown", 66, 66):SetPoint("LEFT", 50, 1)
-    local rl = T(bar, 38, GOLD, "serifBold"); rl:SetPoint("LEFT", 128, 0); rl:SetText("Raid Leader Tools")
-    pic(bar, "rule_v", 8, 58):SetPoint("LEFT", 446, 0)
-    P.addB = wideButton(bar, 270, "Add by Name"); P.addB:SetPoint("LEFT", 482, 0)
-    P.invB = wideButton(bar, 234, "Invite All"); P.invB:SetPoint("LEFT", P.addB, "RIGHT", 28, 0)
-    P.copyB = wideButton(bar, 292, "Copy for Discord"); P.copyB:SetPoint("LEFT", P.invB, "RIGHT", 28, 0)
-    P.editB = wideButton(bar, 212, "Edit Raid"); P.editB:SetPoint("RIGHT", -52, 0)
-    pic(bar, "rule_v", 8, 58):SetPoint("RIGHT", P.editB, "LEFT", -34, 0)
-    tip(P.addB, function() return "Add by Name", "Put a guild member on the list yourself, for people who can't use OutlawOS. Right-click a name on the roster to take it off." end)
+    local rl = T(bar, 35, GOLD, "serifBold"); rl:SetPoint("LEFT", 124, 0); rl:SetText("Raid Leader Tools")
+    pic(bar, "rule_v", 8, 58):SetPoint("LEFT", 406, 0)
+    P.addB = wideButton(bar, 226, "Add by Name"); P.addB:SetPoint("LEFT", 430, 0)
+    P.invB = wideButton(bar, 176, "Invite All"); P.invB:SetPoint("LEFT", P.addB, "RIGHT", 14, 0)
+    P.copyB = wideButton(bar, 262, "Copy for Discord"); P.copyB:SetPoint("LEFT", P.invB, "RIGHT", 14, 0)
+    P.lockB = wideButton(bar, 186, "Lock Roster"); GuildOS.Art.SetSerif(P.lockB.label, 25, "", "serifBold"); P.lockB:SetPoint("LEFT", P.copyB, "RIGHT", 14, 0)
+    tip(P.lockB, function()
+        if Cal.IsLocked(P.event) then return "Unlock Roster", "Sign-ups count again, in the order they came." end
+        return "Lock Roster", "New sign-ups go to standby from now on. You can still move people yourself."
+    end)
+    P.lockB:SetScript("OnClick", function() if P.event and not P.lockB.off then Cal:Lock(P.event.id, not Cal.IsLocked(P.event)) end end)
+    P.editB = wideButton(bar, 170, "Edit Raid"); P.editB:SetPoint("RIGHT", -46, 0)
+    pic(bar, "rule_v", 8, 58):SetPoint("RIGHT", P.editB, "LEFT", -14, 0)
+    tip(P.addB, function() return "Add by Name", "Put a guild member on the list yourself, for people who can't use OutlawOS. Click a name on the roster for everything else." end)
     tip(P.invB, function() return "Invite All", "Invites everyone on the roster who is online, and turns the party into a raid. Standby is not invited." end)
     tip(P.copyB, function() return "Copy for Discord", "The raid, its time and who is in, ready to paste." end)
     tip(P.editB, function() return "Edit Raid", "Opens the calendar's editor: time, spots, notes and repeats." end)
@@ -255,20 +376,22 @@ function GuildOS:CreateRaidNightPage(host)
     ------------------------------------------------------------------ your spot
     local L1 = CreateFrame("Frame", nil, S); P.left = L1
     nine(L1, "panel", 0.09, 0.15, 0.09, 54, 74, 44):At(L1, 0)
-    local yt = T(L1, 42, GOLD, "serifBold"); yt:SetPoint("LEFT", L1, "TOPLEFT", 58, -40); yt:SetText("Your Spot")
-    P.status = T(L1, 48, GOLD, "serifBold", "CENTER"); P.status:SetPoint("CENTER", L1, "TOP", 0, -118)
+    local yt = T(L1, 42, GOLD, "serifBold"); yt:SetPoint("LEFT", L1, "TOPLEFT", 58, -40); P.spotT = yt
+    local B = CreateFrame("Frame", nil, L1); B:SetAllPoints(); P.body = B
+    P.status = T(B, 48, GOLD, "serifBold", "CENTER"); P.status:SetPoint("CENTER", B, "TOP", 0, -108)
+    P.alert = T(B, 25, { 1, 0.70, 0.35 }, nil, "CENTER"); P.alert:SetPoint("CENTER", B, "TOP", 0, -148)
     local function role() return P.role end
     local function answer(status, late)
         local e = P.event
         if not e then return end
         if Cal:IsWebEvent(e) then GuildOS:Print("Sign-ups for this raid are on the website.") return end
         if status == "yes" and not role() and not e.noRole then P.needRole = true; draw() return end
-        RN:Answer(e, status, role(), late)
+        RN:Answer(e, status, role(), late, P.also and P.also ~= "" and P.also or nil, P.first)
         draw()
     end
     P.ans = {}
     for i, a in ipairs({ { "in", "I'm In", "yes" }, { "late", "Late", "yes", true }, { "maybe", "Maybe", "tentative" }, { "no", "Can't", "no" } }) do
-        local b = squareButton(L1, 140, 96, a[2], 33); b.label:SetPoint("CENTER", 0, 1)
+        local b = squareButton(B, 140, 96, a[2], 33); b.label:SetPoint("CENTER", 0, 1)
         b:SetScript("OnClick", function() if not b.off then answer(a[3], a[4]) end end)
         P.ans[i] = b; b.key = a[1]
     end
@@ -277,25 +400,39 @@ function GuildOS:CreateRaidNightPage(host)
     for _, b in ipairs(P.ans) do tip(b, function() return b.label:GetText(), ATIP[b.key] end) end
     P.roles = {}
     for i, R in ipairs(ROLE) do
-        local b = squareButton(L1, 166, 130, R.one, 32); b.dark = true
+        local b = squareButton(B, 166, 130, R.one, 32); b.dark = true
         pic(b, R.icon, 70, 70):SetPoint("TOP", 0, -14); b.label:SetPoint("BOTTOM", 0, 12)
-        b:SetScript("OnClick", function()
+        b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        b:SetScript("OnClick", function(_, btn)
             if b.off or not P.event then return end
+            local letter = R.key:sub(1, 1)
+            if btn == "RightButton" then   -- a role they could play too
+                if P.role == R.key then return end
+                local mine = Cal:MyRsvp(P.event)
+                local have = mine and mine.also or P.also or ""
+                have = have:find(letter, 1, true) and have:gsub(letter, "") or (have .. letter):sub(-2)
+                P.also = have
+                if mine and mine.status ~= "no" then RN:Answer(P.event, mine.status == "tentative" and "tentative" or "yes", mine.role, mine.late, have ~= "" and have or false) end
+                draw() return
+            end
+            if P.also then P.also = P.also:gsub(letter, "") end
             P.role = R.key; P.needRole = nil
             local mine = Cal:MyRsvp(P.event)
-            if mine and mine.status ~= "no" and mine.role ~= R.key then RN:Answer(P.event, mine.status == "wait" and "yes" or mine.status, R.key, mine.late) end
+            if mine and mine.status ~= "no" and mine.role ~= R.key then
+                RN:Answer(P.event, mine.status == "wait" and "yes" or mine.status, R.key, mine.late, mine.also and mine.also:gsub(letter, "") or nil)
+            end
             if mine and RN:IsWeekly(P.event) then RN:SetWeekly(P.event, R.key) end
             draw()
         end)
         tip(b, function()
             local mine = P.event and Cal:MyRsvp(P.event)
-            return R.one, mine and mine.status ~= "no" and "Changing your role puts you at the end of that role's line." or "The role you'll play in this raid."
+            return R.one, mine and mine.status ~= "no" and "Changing your role puts you at the end of that role's line.\n\nRight-click if you could play this one too." or "The role you'll play in this raid.\n\nRight-click if you could play this one too."
         end)
         P.roles[i] = b; b.key = R.key
     end
-    local wk = CreateFrame("Button", nil, L1); wk:SetSize(420, 52); P.week = wk
+    local wk = CreateFrame("Button", nil, B); wk:SetSize(290, 52); P.week = wk
     wk.box = pic(wk, "check0", 50, 50); wk.box:SetPoint("LEFT", 0, 0)
-    wk.fs = T(wk, 32, CREAM); wk.fs:SetPoint("LEFT", 76, 0); wk.fs:SetText("Sign me up every week")
+    wk.fs = T(wk, 28, CREAM); wk.fs:SetPoint("LEFT", 60, 0); wk.fs:SetText("Sign me up weekly")
     tip(wk, function() return "Sign me up every week", "Each week you're signed up for this raid by yourself when you log in, in the role you picked. Can't make it once? Press Can't for that week." end)
     wk:SetScript("OnClick", function()
         local e = P.event
@@ -308,7 +445,18 @@ function GuildOS:CreateRaidNightPage(host)
         end
         draw()
     end)
-    local box = CreateFrame("Frame", nil, L1); P.box = box
+    local fi = CreateFrame("Button", nil, B); fi:SetSize(250, 52); P.firstB = fi
+    fi.box = pic(fi, "check0", 50, 50); fi.box:SetPoint("LEFT", 0, 0)
+    fi.fs = T(fi, 28, CREAM); fi.fs:SetPoint("LEFT", 60, 0); fi.fs:SetText("My first time")
+    tip(fi, function() return "My first time here", "The raid leader sees you're new to this raid, so people can help you out." end)
+    fi:SetScript("OnClick", function()
+        if not P.event or fi.off then return end
+        local mine = Cal:MyRsvp(P.event)
+        P.first = not (mine and mine.first or (not mine and P.first)) and true or false
+        if mine and mine.status ~= "no" then RN:Answer(P.event, mine.status == "tentative" and "tentative" or "yes", mine.role, mine.late, nil, P.first) end
+        draw()
+    end)
+    local box = CreateFrame("Frame", nil, B); P.box = box
     nine(box, "box", 0.07, 0.17, 0.17, 42, 38, 38):At(box, 0)
     local wt = T(box, 32, GOLD, "serifBold"); wt:SetPoint("TOPLEFT", 46, -10); P.bringT = wt
     box:EnableMouse(true)
@@ -316,7 +464,10 @@ function GuildOS:CreateRaidNightPage(host)
         local note = P.event and strtrim(tostring(P.event.note or "")) or ""
         if note ~= "" then return P.bringT:GetText(), plain(note) end
     end)
-    for i = 1, 8 do
+    P.bossB = wideButton(box, 160, "Boss Notes"); P.bossB:SetHeight(42); P.bossB:SetPoint("TOPRIGHT", -34, -10); GuildOS.Art.SetSerif(P.bossB.label, 24, "", "serifBold")
+    tip(P.bossB, function() return "Boss Notes", "A quick line for each boss." end)
+    P.bossB:SetScript("OnClick", function() P.notes = P.notes or buildNotes(P); P.notes:SetShown(not P.notes:IsShown()) end)
+    for i = 1, 6 do
         local dot, fs = pic(box, "ic_dot", 16, 16), T(box, 26, CREAM)
         fs:SetPoint("TOPLEFT", 76, -47 - (i - 1) * 28); fs:SetPoint("RIGHT", box, "RIGHT", -24, 0); dot:SetPoint("RIGHT", fs, "LEFT", -14, 0)
         P.bring[i] = { dot = dot, fs = fs }
@@ -326,7 +477,14 @@ function GuildOS:CreateRaidNightPage(host)
     local R1 = CreateFrame("Frame", nil, S); P.right = R1
     nine(R1, "panel", 0.09, 0.15, 0.09, 54, 74, 44):At(R1, 0)
     P.rosterT = T(R1, 42, GOLD, "serifBold"); P.rosterT:SetPoint("LEFT", R1, "TOPLEFT", 58, -40)
-    P.maybeT = T(R1, 28, SOFT, nil, "RIGHT"); P.maybeT:SetPoint("RIGHT", R1, "TOPRIGHT", -64, -40)
+    P.maybeT = T(R1, 26, SOFT, nil, "RIGHT"); P.maybeT:SetPoint("RIGHT", R1, "TOPRIGHT", -64, -40)
+    local mt = CreateFrame("Frame", nil, R1); mt:SetSize(560, 50); mt:SetPoint("RIGHT", R1, "TOPRIGHT", -60, -40); mt:EnableMouse(true)
+    tip(mt, function()
+        if not P.event or P.past then return nil end
+        local line, who = Cal:Lineup(P.event), nil
+        for _, m in ipairs(line.maybe) do who = (who and who .. ", " or "Maybe: ") .. short(m.name) end
+        return "Who's coming", (who and who .. "\n\n" or "") .. RN.BUFF_TIP
+    end)
     P.cols = {}
     for i, R in ipairs(ROLE) do
         local c = { def = R }
@@ -356,8 +514,8 @@ function GuildOS:CreateRaidNightPage(host)
         Cal:PostReminder(P.event); draw()
     end)
     tip(P.none, function()
-        local n = P.missing or {}
-        if #n == 0 then return nil end
+        local n = P.missing
+        if P.past or not n or #n == 0 then return nil end
         local show = {}
         for i = 1, math.min(#n, 40) do show[i] = n[i] end
         return "No answer yet", table.concat(show, ", ") .. (#n > 40 and (" and " .. (#n - 40) .. " more") or "")
@@ -375,33 +533,96 @@ function GuildOS:CreateRaidNightPage(host)
     tip(P.plan, function() return nil end)
     P.plan:SetScript("OnClick", function() GuildOS.OpenEventEditor(nil) end)
 
-    -- One line of a list: the name, its number, and an hourglass for who comes late.
+    -- A name moves to a role or to standby: by the menu, or dropped there. A full role makes room: its last one waits.
+    function P.Place(key, name, where)
+        local e = P.event
+        local a = e and e.rsvps and e.rsvps[key]
+        if not a or P.past or not Cal:MaySeat(e) then return end
+        if where == "wait" then Cal:Seat(e.id, a.name or name, a.role, "wait", a.class, { q = a.q }) return end
+        local line = Cal:Lineup(e)
+        local list, cap, q = line[where], line.cap[where], tonumber(a.q) or tonumber(a.ts)
+        for _, x in ipairs(list) do if x.key == key then return end end   -- already in it
+        if #list > 0 and ((cap and #list >= cap) or (line.size > 0 and line.total >= line.size)) then q = math.min(q, list[1].q - 1) end
+        if Cal.IsLocked(e) then q = math.min(q, e.lock.at) end
+        Cal:Seat(e.id, a.name or name, where, "yes", a.class, { q = q })
+    end
+    -- What is being dragged, beside the cursor. Its OnUpdate runs only while something is.
+    local ghost
+    local function dragStop()
+        if not ghost or not ghost.key then return end
+        local key, name = ghost.key, ghost.name
+        ghost.key = nil; ghost:SetScript("OnUpdate", nil); ghost:Hide()
+        for _, c in ipairs(P.cols) do if c.body:IsMouseOver() or c.top:IsMouseOver() then P.Place(key, name, c.def.key) return end end
+        if P.stand:IsMouseOver() then P.Place(key, name, "wait") end
+    end
+    local function follow(self)
+        local x, y = GetCursorPosition()
+        local sc = S:GetEffectiveScale()
+        self:ClearAllPoints(); self:SetPoint("LEFT", UIParent, "BOTTOMLEFT", x / sc + 14, y / sc)
+    end
+    local function dragStart(r)
+        if P.past or not (r.key and P.event and Cal:MaySeat(P.event)) then return end
+        if not ghost then
+            ghost = CreateFrame("Frame", nil, S); ghost:SetSize(10, 30); ghost:SetFrameLevel(S:GetFrameLevel() + TOP + 20)
+            ghost.fs = T(ghost, 30, GOLD, "serifBold"); ghost.fs:SetPoint("LEFT")
+        end
+        ghost.key, ghost.name = r.key, r.name
+        ghost.fs:SetText(r.name); ghost:Show(); ghost:SetScript("OnUpdate", follow)
+        GameTooltip:Hide()
+    end
+    local function rowTip(r)
+        local e = P.event
+        local a = r.key and e and e.rsvps and e.rsvps[r.key]
+        if not a then return nil end
+        local t = {}
+        if a.class then t[1] = a.class:sub(1, 1) .. a.class:sub(2):lower() end
+        if a.job then t[#t + 1] = "Job: " .. Cal.JOBS[a.job] end
+        if a.also then t[#t + 1] = "Can also play: " .. a.also:gsub("T", "Tank "):gsub("H", "Healer "):gsub("D", "Damage ") end
+        if a.first then t[#t + 1] = "First time in this raid." end
+        if a.late then t[#t + 1] = "Coming late." end
+        local info = RN.Info(e.title)
+        if info and info.item and not (info.one and not a.key) then t[#t + 1] = a.key and ("Has the " .. info.has .. ".") or a.key == false and ("Doesn't have the " .. info.has .. " yet.") or nil end
+        if a.by then t[#t + 1] = "Placed by " .. short(a.by) .. "." end
+        if not P.past then t[#t + 1] = Cal:MaySeat(e) and "Click for more. Drag to another role or to standby." or "Click to whisper or invite." end
+        return r.name, table.concat(t, "\n")
+    end
+    local function rowClick(r)
+        if not r.key then return end
+        P.menu = P.menu or buildMenu(P)
+        P.menu:Open(r)
+    end
+    -- One line of a list: a dot for who is online, the name, tags, and its number, with an hourglass for who comes late.
     local function row(par, list, i)
         local r = list[i]
         if r then return r end
-        r = CreateFrame("Button", nil, par); r:RegisterForClicks("RightButtonUp")
-        r.fs = T(r, 30, CREAM); r.fs:SetPoint("LEFT", 0, 0)
+        r = CreateFrame("Button", nil, par); r:RegisterForClicks("LeftButtonUp", "RightButtonUp"); r:RegisterForDrag("LeftButton")
+        r.mine = r:CreateTexture(nil, "BACKGROUND"); r.mine:SetColorTexture(1, 0.75, 0.25, 0.20); r.mine:SetAllPoints(); r.mine:Hide()
+        r.dot = pic(r, "ic_dot", 15, 15); r.dot:SetDesaturated(true); r.dot:SetVertexColor(0.45, 1, 0.45); r.dot:SetPoint("LEFT", -4, 0)
+        r.fs = T(r, 30, CREAM); r.fs:SetPoint("LEFT", 14, 0)
         r.num = T(r, 30, CREAM, nil, "RIGHT"); r.num:SetPoint("RIGHT", 0, 0)
-        r.late = pic(r, "ic_wait", 24, 24); r.late:SetPoint("RIGHT", -38, 0)
+        r.late = pic(r, "ic_wait", 22, 22)
         r.hl = r:CreateTexture(nil, "HIGHLIGHT"); r.hl:SetColorTexture(1, 0.9, 0.6, 0.08); r.hl:SetAllPoints()
-        tip(r, function()
-            local a = r.a
-            if not a then return nil end
-            local t = {}
-            if a.late then t[#t + 1] = "Coming late." end
-            if a.by then t[#t + 1] = "Added by " .. short(a.by) .. "." end
-            if P.event and Cal:MaySeat(P.event) then t[#t + 1] = "Right-click to take them off the list." end
-            return short(a.name), #t > 0 and table.concat(t, "\n") or nil
-        end)
-        r:SetScript("OnClick", function()
-            if not (r.a and P.event and Cal:MaySeat(P.event)) then return end
-            local a = r.a
-            GuildOS.Dialogs["OUTLAWOS_RAIDNIGHT_OFF"] = GuildOS.Dialogs["OUTLAWOS_RAIDNIGHT_OFF"] or { text = "Take %s off the list for this raid?", button1 = YES, button2 = NO,
-                OnAccept = function(_, d) GuildOS.Calendar:Seat(d.id, d.who, d.role, "no", d.class) end, timeout = 0, whileDead = true, hideOnEscape = true }
-            GuildOS:ShowDialog("OUTLAWOS_RAIDNIGHT_OFF", short(a.name), nil, { id = P.event.id, who = a.name, role = a.role, class = a.class })
-        end)
+        tip(r, rowTip)
+        r:SetScript("OnClick", rowClick); r:SetScript("OnDragStart", dragStart); r:SetScript("OnDragStop", dragStop)
         list[i] = r
         return r
+    end
+    -- The entry's own words are kept, never the entry: Lineup fills those again.
+    local function setRow(r, a, where)
+        r.key, r.name, r.at = a.key, short(a.name), where
+        r.mine:SetShown(P.me == r.name); r.dot:SetShown(RN.online[r.name] == true and not P.past)
+    end
+    local function tags(a, info, tight)
+        local t = short(a.name)
+        if tight then t = t:match("^%S+") or t end   -- two columns: the first name; pointing at it shows the rest
+        if a.job then t = t .. " |cffffd14d" .. a.job .. "|r" end
+        if a.first then t = t .. " |cff7fe08fnew|r" end
+        if a.also and not tight and #t < 16 then t = t .. " |cff9a9184+" .. a.also:lower() .. "|r" end
+        if info and info.item and not P.past then
+            if info.one then if a.holds then t = t .. " |cffffd14dkey|r" end
+            elseif a.holds == false then t = t .. " |cffff6a55no key|r" end
+        end
+        return t
     end
 
     ------------------------------------------------------------------ layout and drawing
@@ -431,6 +652,19 @@ function GuildOS:CreateRaidNightPage(host)
         elseif block then txt = "Sign-ups are closed"
         else txt = "Are you coming?" end
         P.status:SetText(txt)
+        -- One line under it, the most pressing thing: a clash, a key that is missing, the job, a lock.
+        local key, info = RN:Key(e)
+        local clash = where ~= "no" and RN:Overlap(e)
+        local warn, good = nil, nil
+        if clash then warn = "Clashes with " .. tostring(clash.title or "another event") .. " at " .. (date("%I:%M %p", clash.when):gsub("^0", ""))
+        elseif key == "bank" then warn = "Your " .. info.has .. " is in the bank"
+        elseif key == false and not info.one and where ~= "no" then warn = "You still need the " .. info.has
+        elseif info and (UnitLevel("player") or 0) < info.level and where ~= "no" then warn = "You need to be level " .. info.level
+        elseif mine and mine.job then good = "Your job: " .. Cal.JOBS[mine.job]
+        elseif Cal.IsLocked(e) and where ~= "in" then warn = "The roster is locked: new sign-ups go to standby"
+        elseif info and info.one and key == true then good = "You have the " .. info.has .. ". Bring it!" end
+        P.alert:SetText(warn or good or "")
+        if warn then P.alert:SetTextColor(1, 0.66, 0.36) else P.alert:SetTextColor(0.55, 0.90, 0.45) end
         local W = P.leftW
         -- Long lines step down in size so they never leave the panel.
         local size = 48
@@ -447,13 +681,29 @@ function GuildOS:CreateRaidNightPage(host)
         for i, b in ipairs(P.roles) do
             b:SetWidth(rw); b:ClearAllPoints(); b:SetPoint("TOPLEFT", 50 + (i - 1) * (rw + rg), -294)
             b.on = P.role == b.key and not e.noRole; b.off = web or e.noRole or false; b:Paint()
+            local also = mine and mine.also or (not mine and P.also) or nil
+            local too = not b.on and also ~= nil and also:find(b.key:sub(1, 1), 1, true) ~= nil
+            b.label:SetText(too and ("or " .. ROLE[i].one) or ROLE[i].one)
+            if too then b.label:SetTextColor(0.55, 0.90, 0.45) else b.label:SetTextColor(CREAM[1], CREAM[2], CREAM[3]) end
         end
-        P.week:ClearAllPoints(); P.week:SetPoint("TOP", 10, -444)
+        P.week:ClearAllPoints(); P.week:SetPoint("TOPLEFT", 40, -444)
+        P.firstB:ClearAllPoints(); P.firstB:SetPoint("TOPRIGHT", -24, -444)
+        P.firstB.off = web; P.firstB:SetAlpha(web and 0.45 or 1)
+        P.firstB.box:SetTexture(DIR .. ((mine and mine.first or not mine and P.first) and "check1" or "check0"))
         P.week.off = web or not mine and block and true or false; P.week:SetAlpha(P.week.off and 0.45 or 1)
         P.week.box:SetTexture(DIR .. (RN:IsWeekly(e) and "check1" or "check0"))
         P.box:ClearAllPoints(); P.box:SetPoint("TOPLEFT", 10, -500); P.box:SetPoint("BOTTOMRIGHT", -10, 10)
         -- The raid's note, a line each; lines the box has no room for end in the last one it has.
-        local lines = {}
+        local lines = P.lines or {}; P.lines = lines; wipe(lines)
+        local gate = info and ("Level " .. info.level .. (info.item and ((info.one and ". One person needs the " or ". Needs the ") .. info.has .. (key == true and " (you have it)" or "")) or ", no attunement")) or nil
+        local min = info and info.level == 60 and GuildOS.Readiness and GuildOS.Readiness.GetMinIlvl and GuildOS.Readiness:GetMinIlvl()
+        if min then
+            local mineLvl = GetAverageItemLevel and select(2, GetAverageItemLevel())
+            lines[1] = "Item level " .. min .. "+" .. (type(mineLvl) == "number" and mineLvl > 0 and (" (yours: " .. math.floor(mineLvl) .. ")") or "")
+        end
+        if gate then table.insert(lines, 1, gate) end
+        local base = #lines
+        P.bossB:SetShown(info ~= nil)
         local note = plain(e.note)
         P.bringT:SetText((note == "" or note:lower():find("bring", 1, true)) and "What to bring" or "Raid notes")
         for l in (note .. "\n"):gmatch("(.-)\n") do
@@ -462,9 +712,9 @@ function GuildOS:CreateRaidNightPage(host)
                 if part ~= "" then lines[#lines + 1] = part end
             end
         end
-        if #lines == 0 then lines = { Cal:MayManage(e) and "Nothing listed. Add it as the note in Edit Raid." or "The raid leader hasn't listed anything." } end
+        if #lines == base and base == 0 then lines[1] = Cal:MayEdit(e) and "Nothing listed. Add it as the note in Edit Raid." or "The raid leader hasn't listed anything." end
         local fit = math.max(1, math.min(#P.bring, math.floor((P.panelH - 510 - 60) / 28)))
-        if #lines > fit then lines[fit] = table.concat(lines, "; ", fit) end
+        if #lines > fit then lines[fit] = table.concat(lines, "; ", fit); for i = #lines, fit + 1, -1 do lines[i] = nil end end
         for i, b in ipairs(P.bring) do
             local t = i <= fit and lines[i] or nil
             b.fs:SetText(t or ""); b.dot:SetShown(t ~= nil)
@@ -480,20 +730,35 @@ function GuildOS:CreateRaidNightPage(host)
     local function drawRight(e, line)
         local W, Ht = P.rightW, P.panelH
         P.rosterT:SetText("Roster " .. line.total .. (line.size > 0 and (" / " .. line.size) or ""))
-        P.maybeT:SetText(#line.maybe > 0 and (plural(#line.maybe, "maybe")) or "")
-        local cw = (W - 60) / 3
+        local info = RN.Info(e.title)
+        local top = Cal.IsLocked(e) and "|cffffd14dLocked|r" or nil
+        if #line.maybe > 0 then top = (top and top .. "  " or "") .. plural(#line.maybe, "maybe") end
+        local buffs = not P.past and RN:MissingBuffs(line)
+        if buffs then top = (top and top .. "  " or "") .. "|cffffa85c" .. buffs .. "|r" end
+        if info and info.one and not P.past and line.total > 0 then
+            local has = false
+            for _, R in ipairs(ROLE) do for _, a in ipairs(line[R.key]) do has = has or a.holds == true end end
+            if not has then top = (top and top .. "  " or "") .. "|cffff6a55No " .. info.has .. "|r" end
+        end
+        P.maybeT:SetText(top or "")
+        P.me = short(GuildOS.Compat.PlayerName())
+        if not P.past then RN:Scan(e) end
         local boot, sh = 84, 92               -- the last strip and the standby strip
         local bodyTop = 188
         local bodyH = Ht - bodyTop - boot - sh - 18
-        local most = 0
-        for _, R in ipairs(ROLE) do most = math.max(most, #line[R.key]) end
+        local most, dps = math.max(#line.TANK, #line.HEALER), #line.DPS
         local rh, fsz = 38, 30
-        if most * rh > bodyH - 44 then rh, fsz = 30, 25 end
+        if math.max(most, dps) * rh > bodyH - 44 then rh, fsz = 30, 25 end
         local fit = math.max(1, math.floor((bodyH - 44) / rh))
-        P.maxOff = math.max(0, most - fit)
+        -- Damage that does not fit in one column takes two, and the others give it the room.
+        local two = dps > fit
+        if two then rh, fsz = 28, 23; fit = math.max(1, math.floor((bodyH - 44) / rh)) end
+        P.maxOff = math.max(0, most - fit, dps - fit * (two and 2 or 1))
         P.off = math.min(P.off, P.maxOff)
+        local x = 30
         for i, c in ipairs(P.cols) do
-            local list, cap, x = line[c.def.key], line.cap[c.def.key], 30 + (i - 1) * cw
+            local list, cap = line[c.def.key], line.cap[c.def.key]
+            local cw = (W - 60) * (two and (i == 3 and 0.46 or 0.27) or 1 / 3)
             c.top:ClearAllPoints(); c.top:SetPoint("TOPLEFT", x + (i > 1 and 22 or 4), -84); c.top:SetWidth(cw - (i > 1 and 44 or 26))
             c.num:SetText(#list .. (cap and (" / " .. cap) or ""))
             local room = c.top:GetWidth() - 14
@@ -505,19 +770,27 @@ function GuildOS:CreateRaidNightPage(host)
                 c.r1:ClearAllPoints(); c.r1:SetPoint("TOP", R1, "TOPLEFT", x, -84)
                 c.r2:ClearAllPoints(); c.r2:SetPoint("TOP", R1, "TOPLEFT", x, -bodyTop); c.r2:SetHeight(bodyH - 6)
             end
-            for k = 1, math.max(fit, #c.rows) do
-                local a = k <= fit and list[k + P.off] or nil
+            local wide = two and i == 3
+            local slots = wide and fit * 2 or fit
+            local bw = c.body:GetWidth()
+            local rw = wide and (bw - 14) / 2 or bw
+            for k = 1, math.max(slots, #c.rows) do
+                local a = k <= slots and list[k + P.off] or nil
                 if a or c.rows[k] then
                     local r = row(c.body, c.rows, k)
-                    r:SetShown(a ~= nil); r.a = a
+                    r:SetShown(a ~= nil)
                     if a then
-                        r:SetSize(c.body:GetWidth(), rh); r:ClearAllPoints(); r:SetPoint("TOPLEFT", 4, -42 - (k - 1) * rh)
+                        local second = k > fit
+                        setRow(r, a, c.def.key)
+                        r:SetSize(rw, rh); r:ClearAllPoints(); r:SetPoint("TOPLEFT", 4 + (second and rw + 14 or 0), -42 - ((second and k - fit or k) - 1) * rh)
                         if r.sz ~= fsz then GuildOS.Art.SetSerif(r.fs, fsz, "", "serif"); GuildOS.Art.SetSerif(r.num, fsz, "", "serif"); r.sz = fsz end
-                        r.fs:SetWidth(r:GetWidth() - (a.late and 70 or 44)); r.fs:SetText(short(a.name)); r.fs:SetTextColor(c.def.col[1], c.def.col[2], c.def.col[3])
-                        r.num:SetText(k + P.off); r.late:SetShown(a.late and true or false)
-                    end
+                        r.fs:SetWidth(rw - (a.late and 72 or 46)); r.fs:SetText(tags(a, info, two))
+                        if P.past and not RN.WasThere(e, a.name) then r.fs:SetTextColor(0.5, 0.47, 0.42) else r.fs:SetTextColor(c.def.col[1], c.def.col[2], c.def.col[3]) end
+                        r.num:SetText(k + P.off); r.late:SetShown(a.late and true or false); r.late:SetPoint("RIGHT", -fsz - 6, 0)
+                    else r.key = nil end
                 end
             end
+            x = x + cw
         end
         for i, y in ipairs({ bodyTop - 10, bodyTop + bodyH, bodyTop + bodyH + sh }) do
             local x = P["h" .. i]; x:ClearAllPoints(); x:SetPoint("TOPLEFT", 20, -y); x:SetWidth(W - 40)
@@ -531,19 +804,26 @@ function GuildOS:CreateRaidNightPage(host)
         for k = 1, math.max(per, #P.wait) do
             local a = k <= per and line.wait[k] or nil
             if a or P.wait[k] then
-                local r = row(P.stand, P.wait, k); r:SetShown(a ~= nil); r.a = a
+                local r = row(P.stand, P.wait, k); r:SetShown(a ~= nil)
+                if not a then r.key = nil end
                 if a then
                     r:SetSize(sw - 16, 38); r:ClearAllPoints(); r:SetPoint("TOPLEFT", 6 + (k - 1) * sw, -42)
+                    setRow(r, a, "wait")
                     local extra = (k == per and #line.wait > per) and ("  +" .. (#line.wait - per)) or ""
                     r.fs:SetWidth(sw - 20); r.fs:SetTextColor(PURPLE[1], PURPLE[2], PURPLE[3])
-                    r.fs:SetText("|cfffaedd1" .. k .. ".|r  " .. short(a.name) .. "|cffb3a894" .. extra .. "|r")
+                    r.fs:SetText("|cfffaedd1" .. k .. ".|r  " .. tags(a, info) .. " |cff9a9184(" .. RN.ROLE_NAME[a.role]:lower() .. ")|r|cffb3a894" .. extra .. "|r")
                     r.num:SetText(""); r.late:Hide()
                 end
             end
         end
-        P.missing = RN:NoAnswer(e)
+        P.missing = RN.missing
         local nm = #P.missing
         P.none:ClearAllPoints(); P.none:SetPoint("BOTTOMLEFT", 34, 14); P.none:SetSize(W - 290, boot - 18)
+        if P.past then
+            local n = 0; for _ in e.recap and e.recap.p:gmatch("[^;]+") or none do n = n + 1 end
+            P.noneT:SetText(e.recap and ("There that night: " .. n .. ". Names in grey didn't come.") or "No report for this raid.")
+            P.remB:Hide() return
+        end
         P.noneT:SetText(nm == 0 and "Every raider has answered." or ("No answer yet: " .. plural(nm, "raider")))
         P.remB:ClearAllPoints(); P.remB:SetPoint("BOTTOMRIGHT", -26, 16)
         P.remB:SetShown(Cal:MayPostReminder(e) and true or false)
@@ -551,14 +831,49 @@ function GuildOS:CreateRaidNightPage(host)
         P.remB:Off(last and GetServerTime() - last < 600)
     end
 
+    local function drawPast(e, nextRaid)
+        P.recap = P.recap or buildRecap(P, L1)
+        local f, c = P.recap, e.recap
+        local bosses, there, info = 0, 0, RN.Info(e.title)
+        local text = ""
+        if c then
+            for _ in c.b:gmatch("[^;]+") do bosses = bosses + 1 end
+            local mins = math.max(1, math.floor((c.z - c.a) / 60))
+            text = "|cffffd14dDown:|r " .. c.b:gsub(";", ", ") .. "\n|cffffd14dTime:|r " .. (mins >= 60 and (math.floor(mins / 60) .. "h ") or "") .. (mins % 60) .. "m from first pull to last kill"
+            local gone, line = nil, Cal:Lineup(e)
+            for _, R in ipairs(ROLE) do for _, a in ipairs(line[R.key]) do if not RN.WasThere(e, a.name) then gone = (gone and gone .. ", " or "") .. short(a.name) else there = there + 1 end end end
+            text = text .. "\n|cffffd14dSigned up and came:|r " .. there .. " of " .. line.total .. (gone and ("\n|cffffd14dDidn't make it:|r " .. gone) or "")
+            if c.l then text = text .. "\n|cffffd14dLoot:|r " .. c.l:gsub(";", ", ") end
+        end
+        f.head:SetText(c and (bosses .. (info and info.bosses and info.bosses >= bosses and ("/" .. info.bosses) or "") .. " bosses down") or "No report")
+        f.text:SetWidth(P.leftW - 68); f.text:SetHeight(math.max(60, P.panelH - 142 - 262)); f.text:SetJustifyV("TOP"); f.text:SetText(text)
+        local mine, lead = RN:MyStars(e), Cal:MaySeat(e)
+        local avg, n = RN.Stars(e)
+        local can = c ~= nil and RN.WasThere(e, GuildOS.Compat.PlayerName())
+        f.ask:SetText((lead and avg) and string.format("Raiders gave it %.1f / 5 (%d)", avg, n) or can and (mine and "Thanks!" or "How did it go?") or "")
+        for i, b in ipairs(f.star) do b:SetShown(can and true or false); b.on = mine ~= nil and i <= mine; b:Paint() end
+        f.nextRaid = nextRaid
+        f.n1:SetText(nextRaid and ("Next: " .. tostring(nextRaid.title)) or "No other raid planned yet")
+        local m2 = nextRaid and Cal:MyRsvp(nextRaid)
+        f.n2:SetText(nextRaid and (whenText(nextRaid.when) .. " (" .. untilText(nextRaid.when):lower() .. ")") or "")
+        f.go:SetShown(nextRaid ~= nil); f.go.label:SetText(m2 and m2.status ~= "no" and "You're Signed Up" or "Sign Up")
+        f:Show()
+    end
+
     function draw()
         if not host:IsVisible() or not layout() then return end
-        local list, e, at = RN:Raids(), nil, 1
+        if RN.want then P.id = RN.want; RN.want = nil; P.off = 0; P.role = nil; P.also = nil; P.first = nil end
+        local list, ahead = RN:Raids()
+        local e, at = nil, 1
         for i, x in ipairs(list) do if x.id == P.id then e, at = x, i end end
-        if not e then e, at = list[1], 1; P.off = 0; P.role = nil end
+        if not e then
+            e = ahead or list[#list]; P.off = 0; P.role = nil; P.also = nil; P.first = nil
+            for i, x in ipairs(list) do if x == e then at = i end end
+        end
+        P.past = e ~= nil and RN.IsPast(e)
         P.event, P.id = e, e and e.id or nil
         P.empty:SetShown(not e); P.left:SetShown(e ~= nil); P.right:SetShown(e ~= nil)
-        P.prev:SetShown(e ~= nil and at > 1); P.next:SetShown(e ~= nil and list[at + 1] ~= nil)
+        P.prev:SetShown(e ~= nil and at > 1); P.next:SetShown(e ~= nil and list[at + 1] ~= nil); P.titleB:SetShown(e ~= nil)
         P.b1:SetShown(e ~= nil); P.b2:SetShown(e ~= nil)
         if not e then
             P.title:SetText("Raid Night"); P.whenT:SetText(""); P.lead:SetText(""); P.start:SetText("Nothing on the calendar")
@@ -571,21 +886,29 @@ function GuildOS:CreateRaidNightPage(host)
         local size = 58
         GuildOS.Art.SetSerif(P.title, size, "", "serifBold")
         while size > 30 and (P.title.GetUnboundedStringWidth and P.title:GetUnboundedStringWidth() or 0) > 556 do size = size - 4; GuildOS.Art.SetSerif(P.title, size, "", "serifBold") end
-        P.whenT:SetText(whenText(e.when or 0)); P.start:SetText(untilText(e.when or 0))
+        P.whenT:SetText(whenText(e.when or 0)); P.start:SetText(P.past and "Finished" or untilText(e.when or 0))
         P.lead:SetText("Raid leader: " .. short(e.lead or e.author or "?"))
-        local seat, manage = Cal:MaySeat(e), Cal:MayManage(e)
+        local seat, manage = Cal:MaySeat(e) and not P.past, Cal:MayEdit(e) and not P.past
         local tools = seat or manage or (GuildOS.CoreManager and GuildOS.CoreManager:IsRaidLeader()) or false
-        P.bar:SetShown(tools); P.addB:Off(not seat); P.editB:Off(not manage)
+        P.bar:SetShown(tools); P.addB:Off(not seat); P.editB:Off(not manage); P.lockB:Off(not seat); P.invB:Off(P.past)
+        P.lockB.label:SetText(Cal.IsLocked(e) and "Unlock Roster" or "Lock Roster")
         if P.picker and not tools then P.picker:Hide() end
         local top, bot = 172, tools and 108 or 12
         P.panelH = P.H - top - bot
         P.leftW = math.floor((P.W - 28 - 14) * 0.38); P.rightW = P.W - 28 - 14 - P.leftW
         P.left:ClearAllPoints(); P.left:SetPoint("TOPLEFT", 14, -top); P.left:SetSize(P.leftW, P.panelH)
         P.right:ClearAllPoints(); P.right:SetPoint("TOPRIGHT", -14, -top); P.right:SetSize(P.rightW, P.panelH)
-        local line = Cal:Lineup(e)
-        drawLeft(e, line); drawRight(e, line)
+        P.spotT:SetText(P.past and "How It Went" or "Your Spot")
+        P.body:SetShown(not P.past)
+        if P.past then drawPast(e, ahead)
+        else
+            if P.recap then P.recap:Hide() end
+            drawLeft(e, Cal:Lineup(e))
+        end
+        drawRight(e, Cal:Lineup(e))
     end
     host:SetScript("OnShow", function() P.needRole = nil; draw() end)
+    host:SetScript("OnHide", function() for _, k in ipairs({ "menu", "notes", "picker" }) do if P[k] then P[k]:Hide() end end end)
     host:SetScript("OnSizeChanged", function() draw() end)
     -- Answers that arrive together are drawn once; a closed page is not drawn at all.
     local queued
@@ -598,7 +921,7 @@ function GuildOS:CreateRaidNightPage(host)
     local t = 0
     host:SetScript("OnUpdate", function(_, dt)
         t = t + dt
-        if t >= 30 then t = 0; if P.event then P.start:SetText(untilText(P.event.when or 0)) end end
+        if t >= 30 then t = 0; if P.event and not P.past then P.start:SetText(untilText(P.event.when or 0)) end end
     end)
     GuildOS.Art.OnFontsRedrawn(host, function() draw() end)
     P.Draw = draw

@@ -1982,7 +1982,8 @@ function GuildOS:CreateDashboardPanel(panel)
     end
 
 
-    local function fillEvents(card)
+    local fillEvents
+    function fillEvents(card)
         if not (GuildOS.Art and GuildOS.Art.Active()) then
             fillEventsLegacy(card)
             return
@@ -2154,7 +2155,40 @@ function GuildOS:CreateDashboardPanel(panel)
         end
         local weekTxt = string.format("%d points  \194\183  %d entr%s", mine.pts or 0, tickets, tickets == 1 and "y" or "ies")
         if EKO.NextDrawAt and EKO.Until then weekTxt = weekTxt .. "  \194\183  draw " .. (EKO.Until(EKO:NextDrawAt()):gsub(" %d+h$", "")) end
-        if meet then
+        -- 2.30.00: a raid of the next seven days this member has not answered takes the tile, with its three buttons. Once it is
+        -- answered the tile is the week again.
+        local raid
+        local RN = GuildOS.RaidNight
+        if RN and not meet then
+            for _, e in ipairs((RN:Raids())) do
+                if not RN.IsPast(e) and e.when > GetServerTime() and e.when - GetServerTime() < 7 * 86400 and not CAL():MyRsvp(e)
+                    and not CAL():IsWebEvent(e) and not CAL():SignupBlock(e) then raid = e break end
+            end
+        end
+        local r4 = ui.rows[4]
+        r4.sub:SetShown(raid == nil)
+        if r4.raid then r4.raid:SetShown(raid ~= nil) end
+        if raid then
+            setRow(4, truncate(GuildOS:SanitizeUserText(raid.title or "Raid"), 24), "", "Raid: " .. (whenText(raid.when) or "") .. "\nAre you coming? Click the name for the whole page.\n\nYour week: " .. weekTxt, { "raids", "raidnight" })
+            if not r4.raid then
+                r4.raid = CreateFrame("Frame", nil, r4.frame); r4.raid:SetSize(196, 20); r4.raid:SetPoint("TOPLEFT", r4.title, "BOTTOMLEFT", 0, -3)
+                for i, b in ipairs({ { "yes", "I'm In" }, { "tentative", "Maybe" }, { "no", "Can't" } }) do
+                    local k = CreateFrame("Button", nil, r4.raid); k:SetSize(62, 20); k:SetPoint("LEFT", (i - 1) * 66, 0)
+                    local t = k:CreateTexture(nil, "BACKGROUND"); t:SetTexture(Art.Tex(i == 1 and "ld_btn_gold" or "ld_btn_dark")); t:SetAllPoints()
+                    local h = k:CreateTexture(nil, "HIGHLIGHT"); h:SetColorTexture(1, 0.95, 0.8, 0.12); h:SetAllPoints()
+                    local fs = k:CreateFontString(nil, "OVERLAY"); Art.RefFont(fs, 12); fs:SetTextColor(0.98, 0.94, 0.85); fs:SetPoint("CENTER"); fs:SetText(b[2])
+                    k:SetScript("OnClick", function()
+                        local e = r4.raid.event
+                        local role = RN:LastRole()
+                        if not e then return end
+                        if b[1] == "yes" and not role and not e.noRole then RN:Open(e.id) return end   -- the role is picked there
+                        RN:Answer(e, b[1], role)
+                        fillEvents(card)
+                    end)
+                end
+            end
+            r4.raid.event = raid; r4.raid:Show()
+        elseif meet then
             setRow(4, "Guild Meeting", whenText(meet), weekTxt, { "guild", "calendar" })
         else
             setRow(4, "Your Week", weekTxt, nil, { "mychar" })

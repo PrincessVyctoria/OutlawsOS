@@ -1,3 +1,32 @@
+## 2.30.00 (24 Dec 2026) — [Feature] Raid Night grows up: quicker sign-ups, boss notes, jobs, and a report after the raid
+
+**Signing up**
+- **Now tab:** a raid in the next week you haven't answered shows with I'm In, Maybe and Can't. Once answered, the tile is Your Week again.
+- **Raid links in chat:** a reminder ends in [Raid: name], which opens that raid. Shift-click a raid's name on Raid Night to link it yourself. Only plain text is sent.
+- **Right-click a role** you could play too; the leader sees it. **My first time** marks you as new.
+- **Warnings under your spot:** two events that clash, a missing Drakefire Amulet or one left in the bank, too low a level, a locked roster.
+- **A pop-up half an hour before** a raid you're in, with your role and job.
+
+**Raid info**
+- What the raid asks for (level, attunement or key, the guild's minimum item level) and **Boss Notes** for Onyxia's Lair, Barrow Deeps, Hyjal Summit and Upper Blackrock Spire.
+
+**Roster**
+- A green dot for who is online, your own name highlighted, Damage in two columns when it's long, missing class buffs, and who has no key.
+- Click a name to whisper or invite.
+
+**Raid leaders**
+- **Drag a name** to another role or to standby, or click it. A full role makes room: its last one waits.
+- **Jobs:** main tank, off tank, tank or raid healer, crowd control, interrupts, puller, summons. The raider is told.
+- **Lock Roster:** later sign-ups go to standby.
+- **Co-leaders:** everyone in the Co-host box (names with commas) can use all the tools and edit the raid, whatever their rank.
+
+**After the raid**
+- Bosses down, time, epic loot, who signed up and came, and who didn't, filled in from the boss kills. It stays three days, before the next raid, with that raid's sign-up under it.
+- Raiders rate it 1 to 5; only who leads it sees the answers.
+- **25 Marks** for signing up at least a day ahead and being there, at most three raids a week.
+
+**Memory:** drawing the page leaves under 1 KB to clean up (it was 20 KB). The lists, the online check and the raid list fill the same tables again, and the extra windows are built only when first opened.
+
 ## 2.13.02 (24 Dec 2026) — [Fix] Raid Night shows ten-player dungeons and counts their spots
 
 - **Upper Blackrock Spire and other dungeons for more than five** show on Raid Night, also when the event was saved as a Dungeon.

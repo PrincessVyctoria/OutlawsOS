@@ -25,14 +25,101 @@ local function store()
     return c.night
 end
 
--- The raids still ahead, soonest first; one that started stays until the calendar lets it go.
+-- The raids to step through, soonest first: those ahead (one that started stays three hours) and, before them, the ones of
+-- the last three days that have a report. Always the same table, filled again: read it at once. Second: the first one ahead.
+local raids = {}
+local PAST = 3 * 86400
+local function sooner(a, b) if (a.when or 0) ~= (b.when or 0) then return (a.when or 0) < (b.when or 0) end return tostring(a.id) < tostring(b.id) end
+function RN.IsPast(e) return GetServerTime() > (e.when or 0) + 3 * 3600 or (e.recap ~= nil and GetServerTime() > (e.recap.z or 0) + 1800) end
 function RN:Raids()
-    local out = {}
-    if not (cal() and GuildOS.db and GuildOS.db.calendar) then return out end
-    for _, e in ipairs(cal():GetUpcoming(false)) do
-        if cal().IsRaid(e) then out[#out + 1] = e end
+    wipe(raids)
+    if not (cal() and GuildOS.db and GuildOS.db.calendar) then return raids, nil end
+    local now, C, first = GetServerTime(), cal(), nil
+    for _, e in pairs(C:GetEvents()) do
+        local w = tonumber(e.when) or 0
+        if not e.canceled and w > now - PAST and (e.recap or w > now - 3 * 3600) and C.IsRaid(e) and C:VisibleToGuild(e) then raids[#raids + 1] = e end
     end
-    return out
+    table.sort(raids, sooner)
+    for i = 1, #raids do if not RN.IsPast(raids[i]) then first = raids[i] break end end
+    return raids, first
+end
+
+----------------------------------------------------------------------
+-- The raids of WoW: Forever: who gets in, and a line for each boss (2.30.00)
+----------------------------------------------------------------------
+-- has = what opens it; one = one in the group is enough. notes: "Boss|what to do", a line each; read only when the window
+-- for them opens.
+RN.INFO = {
+    { find = { "onyxia" }, level = 60, size = 40, item = 16309, has = "Drakefire Amulet", more = "Fire resistance helps.", bosses = 1, notes = [[
+Onyxia, on the ground|Only the tank in front. Everyone else at her sides, never at the tail, and away from the eggs.
+Onyxia, in the air|Spread out. Move out of the line she faces when she takes a deep breath. Kill the whelps.
+Onyxia, landed again|Fear every 20 seconds or so: Fear Ward and Tremor Totem. Stay off the cracks in the floor.]] },
+    { find = { "upper blackrock", "ubrs", "blackrock spire" }, level = 58, size = 10, item = 12344, has = "Seal of Ascension", one = true, notes = [[
+Pyroguard Emberseer|Kill the guards one by one first. Second tank taunts when the fire stacks get high.
+Solakar Flamewreath|Pull each wave to the middle and kill it together. Don't touch the eggs.
+Goraluk Anvilcrack|Clear the guards around him first. Then tank and hit.
+Gyth and Rend Blackhand|Point Gyth away from the group. Second tank grabs Rend when he lands.
+The Beast|Tank with your back to a wall. Fear Ward or Tremor Totem for the roar.
+General Drakkisath|Two people pull his guards away and they die first. Stay out of the fire.]] },
+    { find = { "barrow" }, level = 60, size = 10, more = "The last 3 bosses need the Brooch of the Wardens.", bosses = 8, notes = [[
+Chillhowl|Stay 5 yards apart. Swap tanks at about 10 stacks of Bitter Cold.
+Elder Tangleclaw|Everyone on his totems, the fire one first. Save cooldowns for 30%.
+Khalith the Dreadspinner|Khalith can't be tanked: keep her slowed. Both spiders die together.
+Well of Sorrow|Someone always in melee range. It's a race, so save cooldowns.
+Amethrax|Tank against a wall, away from the group. Taunt after every Crystal Breaker.
+Del'lynar Songwood|Behind the locked door. Soak the orb in two groups, away from his images.
+Ravus and Darlissa|Behind the locked door. A tank on each, more than 30 yards apart.
+Sonya Darkhallow|Last boss, behind the locked door. No tested plan yet: read her abilities first.]] },
+    { find = { "hyjal" }, level = 60, size = 20, bosses = 13, notes = [[
+Bandalar|Face him away. Marked by lightning? Run out. Second tank picks up the treants.
+Ancient of Decay|Carry the disease to the edge before it's cured. Move together when mushrooms grow.
+Time-Lost Battalion|Three commanders in turn, then all at once. Never stand in front of Basaltus.
+Sylvestris Dusksong|She and the bird share health: hit the one without the shield. Stay spread.
+Old Gloomlurker|Find and kill the hidden Horrors fast. Keep both tanks high on threat.
+Gharalis the Abyssal|Collect the three pearls. Save cooldowns for the ghost.
+Kathris the Haunted|Interrupt every Shriek. Kill the ghosts before they reach her.
+Anara Chillwind|Only dispel a mark once that player is at the edge.
+Elder Minderel|Kill the two Huntresses apart from each other, then heal Ala'ro to full.
+Tracker Stillwind|Stay near the middle so the wind can't blow you off. Swap tanks.
+Council of Thorns|Interrupt every Tranquility. Pull them apart.
+Nythus the Dreambound|Face the breath away. Kill the brambles before they finish casting.
+The Wild King|Break cocoons, then kill spirits. If a spirit follows you, run.]] },
+}
+function RN.Info(name)
+    if type(name) ~= "string" then return nil end
+    name = name:lower()
+    for _, i in ipairs(RN.INFO) do for _, f in ipairs(i.find) do if name:find(f, 1, true) then return i end end end
+end
+
+-- Whether this character has what opens the raid: true in the bags, "bank", false; nil where nothing is asked.
+function RN:Key(e)
+    local i = RN.Info(e and e.title)
+    if not (i and i.item) then return nil, i end
+    if (GuildOS.Compat.GetItemCount(i.item) or 0) > 0 then return true, i end
+    return (GuildOS.Compat.GetItemCount(i.item, true) or 0) > 0 and "bank" or false, i
+end
+
+-- Another event this member said yes to that starts within three hours of this one.
+function RN:Overlap(e)
+    for _, o in pairs(cal():GetEvents()) do
+        if o.id ~= e.id and not o.canceled and math.abs((o.when or 0) - (e.when or 0)) < 3 * 3600 then
+            local r = cal():MyRsvp(o)
+            if r and r.status == "yes" then return o end
+        end
+    end
+end
+
+-- Class buffs nobody on the list brings, as text, or nil. `line` = Calendar:Lineup.
+local BUFFS = { { "PRIEST", "Priest" }, { "MAGE", "Mage" }, { "DRUID", "Druid" }, { "PALADIN", "Paladin" }, { "WARLOCK", "Warlock" } }
+RN.BUFF_TIP = "Priest: Fortitude. Mage: Intellect. Druid: Mark of the Wild. Paladin: blessings. Warlock: summons and Healthstones."
+local seen = {}
+function RN:MissingBuffs(line)
+    if line.total < 5 then return nil end
+    wipe(seen)
+    for _, role in ipairs(cal().ROLES) do for _, r in ipairs(line[role]) do if r.class then seen[r.class] = true end end end
+    local s
+    for _, b in ipairs(BUFFS) do if not seen[b[1]] then s = s and (s .. ", " .. b[2]) or ("No " .. b[2]) end end
+    return s
 end
 
 ----------------------------------------------------------------------
@@ -62,9 +149,28 @@ function RN:Spot(e, line)
     end
 end
 
-function RN:Answer(e, status, role, late)
+-- also, first (2.30.00): other roles they can play, and whether it is their first time; nil leaves them as they were.
+local opts = { full = true }
+function RN:Answer(e, status, role, late, also, first)
     if role then store().role[me()] = role end
-    cal():Rsvp(e.id, status, role, { late = late })
+    local had = cal():MyRsvp(e)
+    local key = self:Key(e)
+    opts.late, opts.also, opts.first = late, had and had.also, had and had.first
+    if key == nil then opts.key = nil else opts.key = key == true end
+    if also ~= nil then opts.also = also or nil end
+    if first ~= nil then opts.first = first or nil end
+    cal():Rsvp(e.id, status, role, opts)
+end
+
+-- The key came into the bags, or left them, since the answer: say so once.
+function RN:RefreshKeys()
+    for _, e in ipairs(self:Raids()) do
+        local mine = not RN.IsPast(e) and cal():MyRsvp(e)
+        if mine and not mine.by and (mine.status == "yes" or mine.status == "wait") then
+            local key = self:Key(e)
+            if key ~= nil and (key == true) ~= (mine.key == true) then self:Answer(e, "yes", mine.role, mine.late) return end
+        end
+    end
 end
 
 ----------------------------------------------------------------------
@@ -88,7 +194,7 @@ function RN:RunWeekly()
     local want = store().weekly[me()]
     if not want then return end
     local now = GetServerTime()
-    for _, e in ipairs(self:Raids()) do
+    for _, e in ipairs((self:Raids())) do
         local role = want[weeklyKey(e)]
         if role and (e.when or 0) > now and (e.when or 0) - now <= WEEKLY_AHEAD and not cal():MyRsvp(e)
             and not cal():IsWebEvent(e) and not cal():SignupBlock(e) then
@@ -103,10 +209,10 @@ end
 -- list out themselves.
 function RN:MoveUp()
     local now = GetServerTime()
-    for _, e in ipairs(self:Raids()) do
+    for _, e in ipairs((self:Raids())) do
         local mine = cal():MyRsvp(e)
         if mine and mine.status == "wait" and (e.when or 0) > now and not cal():IsWebEvent(e) and self:Spot(e) == "in" then
-            cal():Rsvp(e.id, "yes", mine.role, { promoted = true })
+            cal():Rsvp(e.id, "yes", mine.role, { promoted = true, late = mine.late })
             local now2 = cal():MyRsvp(e)
             if now2 and now2.status == "yes" then
                 GuildOS:Print(string.format("A spot opened up: you are in for %s on %s!", tostring(e.title or "the raid"), date("%A", e.when)))
@@ -123,6 +229,7 @@ function RN:Changed()
     GuildOS.Compat.After(5, function()
         RN.waiting = nil
         GuildOS:SafeCall(RN.MoveUp, RN)
+        GuildOS:SafeCall(RN.ClaimMarks, RN)
     end)
 end
 
@@ -135,6 +242,9 @@ do
             RN.settled = true
             GuildOS:SafeCall(RN.RunWeekly, RN)
             GuildOS:SafeCall(RN.MoveUp, RN)
+            GuildOS:SafeCall(RN.RefreshKeys, RN)
+            GuildOS:SafeCall(RN.Tidy, RN)
+            GuildOS:SafeCall(RN.ClaimMarks, RN)
         end)
     end)
 end
@@ -142,50 +252,47 @@ end
 ----------------------------------------------------------------------
 -- For who leads
 ----------------------------------------------------------------------
--- The guild roster by name: { full, class, online }.
+-- Who is online, and which raiders have no answer, read from the guild roster in one pass: once a minute while the page is
+-- open, or when an answer changes who is missing. Both tables are filled again, never made again.
+RN.online, RN.missing = {}, {}
+local want, answered, at, seenId, seenN, seenT = {}, {}, -99, nil, 0, 0
+function RN:Scan(e, force)
+    local n, newest = 0, 0
+    for _, r in pairs(e.rsvps or seen) do if type(r) == "table" then n = n + 1; if (tonumber(r.ts) or 0) > newest then newest = tonumber(r.ts) or 0 end end end
+    local now = GetTime and GetTime() or 0
+    if not force and seenId == e.id and seenN == n and seenT == newest and now - at < 60 then return end
+    seenId, seenN, seenT, at = e.id, n, newest, now
+    wipe(want); wipe(answered); wipe(self.online); wipe(self.missing)
+    if not cal():IsWebEvent(e) then
+        local CM, RS = GuildOS.CoreManager, GuildOS.RaidSignup
+        if CM and CM.GetSortedNames then
+            for _, core in ipairs(CM:GetSortedNames() or {}) do
+                for _, m in pairs(CM:GetMembers(core)) do if type(m) == "table" and type(m.name) == "string" then want[short(m.name)] = true end end
+            end
+        end
+        if RS and RS.List then for _, r in ipairs(RS:List()) do want[short(r.name)] = true end end
+        for k in pairs(e.rsvps or answered) do
+            for _, c in ipairs(GuildOS:GetLinkedChars(k)) do want[short(c)] = nil end
+            want[short(k)] = nil
+            answered[short(k)] = true
+        end
+    end
+    for i = 1, (GetNumGuildMembers and GetNumGuildMembers() or 0) do
+        local name, _, _, _, _, _, _, _, on = GetGuildRosterInfo(i)
+        name = short(name)
+        if on and answered[name] then self.online[name] = true end
+        if want[name] then self.missing[#self.missing + 1] = name; want[name] = nil end
+    end
+    table.sort(self.missing)
+end
+
+-- The guild roster by name: { full, class, online }. Only for Add by Name and Invite All, and let go of after.
 function RN:Roster()
     local out = {}
     for i = 1, (GetNumGuildMembers and GetNumGuildMembers() or 0) do
         local name, _, _, level, _, _, _, _, online, _, class = GetGuildRosterInfo(i)
         if type(name) == "string" then out[short(name)] = { name = short(name), full = name, class = class, online = online and true or false, level = level } end
     end
-    return out
-end
-
--- Raiders (on a core, or on the raid sign-up list) nobody has an answer from, by name; an answer from another character
--- of theirs counts.
-function RN:NoAnswer(e)
-    if not e or cal():IsWebEvent(e) then return {} end
-    -- 2.13.01: kept for a minute, or until an answer comes in; the names are only looked up, never copied.
-    local count, newest = 0, 0
-    for _, r in pairs(e.rsvps or {}) do count = count + 1; newest = math.max(newest, tonumber(r.ts) or 0) end
-    local c, now = self._none, GetTime and GetTime() or 0
-    if c and c.id == e.id and c.count == count and c.newest == newest and now - c.at < 60 then return c.list end
-    local want, answered = {}, {}
-    local CM = GuildOS.CoreManager
-    if CM and CM.GetSortedNames then
-        for _, core in ipairs(CM:GetSortedNames() or {}) do
-            for _, m in pairs(CM:GetMembers(core)) do if type(m) == "table" and type(m.name) == "string" then want[short(m.name)] = true end end
-        end
-    end
-    if GuildOS.RaidSignup and GuildOS.RaidSignup.List then
-        for _, r in ipairs(GuildOS.RaidSignup:List()) do want[short(r.name)] = true end
-    end
-    for k in pairs(e.rsvps or {}) do
-        for _, c in ipairs(GuildOS:GetLinkedChars(k)) do answered[short(c)] = true end
-        answered[short(k)] = true
-    end
-    local out = {}
-    for n in pairs(answered) do want[n] = nil end
-    if next(want) then
-        for i = 1, (GetNumGuildMembers and GetNumGuildMembers() or 0) do
-            local name = GetGuildRosterInfo(i)
-            local n = short(name)
-            if want[n] then out[#out + 1] = n; want[n] = nil end
-        end
-    end
-    table.sort(out)
-    self._none = { id = e.id, count = count, newest = newest, at = now, list = out }
     return out
 end
 
@@ -255,4 +362,195 @@ function RN:DiscordText(e)
     more("Standby", line.wait); more("Maybe", line.maybe)
     t[#t + 1] = ""; t[#t + 1] = "Sign up in game: OutlawOS > Raids > Raid Night"
     return table.concat(t, "\n")
+end
+
+----------------------------------------------------------------------
+-- 2.30.00: links, the half-hour reminder, what happened, stars and Marks
+----------------------------------------------------------------------
+-- Opens the window on a raid.
+function RN:Open(id)
+    self.want = id
+    GuildOS.UI:OpenWindow("raids", "raidnight", id)
+end
+
+-- "[Raid: Onyxia's Lair]" in chat, made a link while it is shown; nothing but plain text is ever sent.
+local function linkify(title) return "|cffffc040|Haddon:outlawos:raid:" .. title .. "|h[Raid: " .. title .. "]|h|r" end
+local function filter(_, _, msg, author, ...)
+    if GuildOS.Compat.IsSecret and GuildOS.Compat.IsSecret(msg) then return false end
+    if type(msg) ~= "string" or not msg:find("[Raid: ", 1, true) or msg:find("|H", 1, true) then return false end
+    local new, n = msg:gsub("%[Raid: ([^%]|]+)%]", linkify)
+    if n > 0 then return false, new, author, ... end
+    return false
+end
+local lastLink, lastAt = nil, 0
+local function onLink(link)
+    if type(link) ~= "string" or link:sub(1, 20) ~= "addon:outlawos:raid:" then return end
+    local t = GetTime and GetTime() or 0
+    if link == lastLink and t - lastAt < 0.2 then return end   -- both hooks fire for one click
+    lastLink, lastAt = link, t
+    if ItemRefTooltip and ItemRefTooltip:IsShown() then ItemRefTooltip:Hide() end
+    local title = link:sub(21):lower()
+    for _, e in ipairs((RN:Raids())) do
+        if not RN.IsPast(e) and tostring(e.title):gsub("[|%c]", ""):lower() == title then RN:Open(e.id) return end
+    end
+    RN:Open(nil)
+end
+do
+    local add = (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter) or ChatFrame_AddMessageEventFilter
+    if add then for _, ev in ipairs({ "CHAT_MSG_GUILD", "CHAT_MSG_OFFICER", "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM" }) do pcall(add, ev, filter) end end
+    if EventRegistry and EventRegistry.RegisterCallback then pcall(EventRegistry.RegisterCallback, EventRegistry, "SetItemRef", function(_, link) onLink(link) end, RN) end
+    if hooksecurefunc and SetItemRef then pcall(hooksecurefunc, "SetItemRef", onLink) end
+end
+RN._filter, RN._onLink = filter, onLink
+
+-- Half an hour before a raid this member is in, once. The calendar's minute tick calls it.
+function RN:Soon(e)
+    local s = store()
+    s.told = type(s.told) == "table" and s.told or {}
+    if s.told[e.id] == e.when or self:Spot(e) ~= "in" then return end
+    s.told[e.id] = e.when
+    local mins = math.max(1, math.ceil((e.when - GetServerTime()) / 60))
+    local mine, key, info = cal():MyRsvp(e), self:Key(e)
+    local text = string.format("%s starts in %d minutes.\nYou're in as %s%s.", tostring(e.title or "The raid"), mins, RN.ROLE_NAME[mine.role or "DPS"] or "Damage",
+        mine.job and (", " .. cal().JOBS[mine.job]:lower()) or "")
+    if info and info.item and key ~= true and not info.one then text = text .. "\n\n" .. (key == "bank" and "Your " .. info.has .. " is in the bank!" or "You don't have the " .. info.has .. "!") end
+    GuildOS.Dialogs["OUTLAWOS_RAID_SOON"] = GuildOS.Dialogs["OUTLAWOS_RAID_SOON"] or { text = "%s", button1 = "Open Raid Night", button2 = "Okay",
+        OnAccept = function(_, id) RN:Open(id) end, timeout = 0, whileDead = true, hideOnEscape = true }
+    if PlaySound then pcall(PlaySound, 8959) end
+    GuildOS:Print((text:gsub("\n+", " ")))
+    if not (InCombatLockdown and InCombatLockdown()) then GuildOS:ShowDialog("OUTLAWOS_RAID_SOON", text, nil, e.id) end
+end
+
+-- What this account keeps by raid goes with the raid.
+function RN:Tidy()
+    local s, ev = store(), cal():GetEvents()
+    for _, k in ipairs({ "told", "rate" }) do if type(s[k]) == "table" then for id in pairs(s[k]) do if not ev[id] then s[k][id] = nil end end end end
+    if s.live and GetServerTime() - (s.live.z or s.live.a or 0) > 600 then self:Report() end
+    -- Stars given while no leader was on are sent again, for three days.
+    for id, n in pairs(type(s.rate) == "table" and s.rate or {}) do
+        if (ev[id].when or 0) > GetServerTime() - PAST and GuildOS.SyncService then GuildOS.SyncService:Publish("event", "rate", { id = id, n = n }) end
+    end
+end
+
+-- The raid being played now, by its time and, where the instance is known, its name; nil in any other group.
+function RN:Live()
+    local size = GetNumGroupMembers and GetNumGroupMembers() or 0
+    if size < 5 then return nil end
+    local zone = GetInstanceInfo and GetInstanceInfo()
+    if GuildOS.Compat.IsSecret and GuildOS.Compat.IsSecret(zone) then return nil end
+    local here, now, best = RN.Info(zone), GetServerTime(), nil
+    if here and here.size == 10 and size < 6 then return nil end   -- five in Blackrock Spire: the lower half
+    for _, e in pairs(cal():GetEvents()) do
+        local w = tonumber(e.when) or 0
+        if not e.canceled and now > w - 2 * 3600 and now < w + 6 * 3600 and cal().IsRaid(e) then
+            local i = RN.Info(e.title)
+            if (not i or not here or i == here) and (not best or math.abs(now - w) < math.abs(now - best.when)) then best = e end
+        end
+    end
+    return best
+end
+
+local function join(have, one)
+    if type(one) ~= "string" or one == "" then return have end
+    one = one:gsub("[;|%c]", "")
+    if have and (";" .. have .. ";"):find(";" .. one .. ";", 1, true) then return have end
+    return have and (have .. ";" .. one) or one
+end
+RN._join = join
+
+-- Loot is read from the chat only between the first pull and the report.
+local loot = CreateFrame("Frame")
+loot:SetScript("OnEvent", function(_, _, msg, who)
+    local L = store().live
+    if not L or type(msg) ~= "string" or (GuildOS.Compat.IsSecret and GuildOS.Compat.IsSecret(msg, who)) then return end
+    local item = (msg:find("a335ee", 1, true) or msg:find("ff8000", 1, true) or msg:find("cnIQ4", 1, true) or msg:find("cnIQ5", 1, true)) and msg:match("|h%[(.-)%]|h")
+    if not item or #(L.l or "") > 600 then return end
+    who = type(who) == "string" and who ~= "" and short(who) or me()
+    L.l = join(L.l, item .. " > " .. who)
+end)
+
+function RN:Pull()
+    local e = self:Live()
+    if not e then return end
+    local s = store()
+    if s.live and s.live.id ~= e.id then self:Report() end
+    s.live = s.live or { id = e.id, a = GetServerTime() }
+    loot:RegisterEvent("CHAT_MSG_LOOT")
+end
+
+function RN:Kill(name)
+    self:Pull()
+    local L = store().live
+    if not L then return end
+    if type(name) == "string" and not (GuildOS.Compat.IsSecret and GuildOS.Compat.IsSecret(name)) then L.b = join(L.b, name) end
+    L.z = GetServerTime()
+    L.p = join(L.p, short(me()))
+    local raid = IsInRaid and IsInRaid()
+    for i = 1, (GetNumGroupMembers and GetNumGroupMembers() or 0) do
+        local n = GuildOS.Compat.UnitIdentity((raid and "raid" or "party") .. i)
+        if type(n) == "string" and not (GuildOS.Compat.IsSecret and GuildOS.Compat.IsSecret(n)) and n ~= (UnitName and UnitName("player")) then L.p = join(L.p, short(n)) end
+    end
+    local mark = L.z
+    GuildOS.Compat.After(600, function() local l = store().live; if l and l.z == mark then GuildOS:SafeCall(RN.Report, RN) end end)
+end
+
+-- Ten minutes after the last kill: the report goes on the raid, and to the guild from whoever runs it.
+function RN:Report()
+    local s = store()
+    local L = s.live
+    s.live = nil
+    loot:UnregisterAllEvents()
+    local e = L and cal():GetEvents()[L.id]
+    if not (e and L.b and L.p and L.z) then return end
+    cal():_TakeRecap(e, L)
+    if cal():MaySeat(e) and GuildOS.SyncService then
+        GuildOS.SyncService:Publish("event", "recap", { id = e.id, a = L.a, z = L.z, b = L.b, p = L.p, l = L.l })
+    end
+    cal():Refresh()
+end
+
+do
+    local f = CreateFrame("Frame")
+    if GuildOS.Compat.RegisterEvent then
+        GuildOS.Compat.RegisterEvent(f, "ENCOUNTER_START"); GuildOS.Compat.RegisterEvent(f, "ENCOUNTER_END")
+    end
+    f:SetScript("OnEvent", function(_, ev, _, name, _, _, won)
+        if ev == "ENCOUNTER_START" then GuildOS:SafeCall(RN.Pull, RN) elseif won == 1 then GuildOS:SafeCall(RN.Kill, RN, name) end
+    end)
+end
+
+-- A group member's name can come without the surname on WoW: Forever, so the first name alone counts too.
+local function listed(p, name) return (";" .. p .. ";"):find(";" .. name .. ";", 1, true) ~= nil end
+function RN.WasThere(e, name)
+    if not e.recap then return false end
+    name = short(name)
+    return listed(e.recap.p, name) or listed(e.recap.p, name:match("^%S+") or name)
+end
+
+-- Marks for a raid signed up for a day ahead and played. The ledger counts it once.
+function RN:ClaimMarks()
+    local M = GuildOS.Marks
+    if not (M and M.ClaimRaid) then return end
+    for _, e in ipairs((self:Raids())) do
+        local mine = e.recap and cal():MyRsvp(e)
+        if mine and not mine.by and mine.status == "yes" and (tonumber(mine.q) or tonumber(mine.ts) or 0) <= (e.when or 0) - 86400 and RN.WasThere(e, me()) then
+            if M:ClaimRaid(e.id, e.title) then GuildOS:Print(string.format("|cffffd070Marks:|r +%d for signing up early and showing up to %s!", M.RAID_MARKS, tostring(e.title or "the raid"))) end
+        end
+    end
+end
+
+-- One to five stars, from who was there; only who runs the raid keeps them.
+function RN:MyStars(e) local r = store().rate; return type(r) == "table" and r[e.id] or nil end
+function RN:Rate(e, n)
+    local s = store()
+    s.rate = type(s.rate) == "table" and s.rate or {}
+    s.rate[e.id] = n
+    if GuildOS.SyncService then GuildOS.SyncService:Publish("event", "rate", { id = e.id, n = n }) end
+    if cal():MaySeat(e) then e.rate = type(e.rate) == "table" and e.rate or {}; e.rate[GuildOS:GetPlayerKey(short(me()))] = n end
+    if self.uiRefresh then self.uiRefresh() end
+end
+function RN.Stars(e)
+    local n, sum = 0, 0
+    for _, v in pairs(type(e.rate) == "table" and e.rate or {}) do n, sum = n + 1, sum + v end
+    if n > 0 then return sum / n, n end
 end
