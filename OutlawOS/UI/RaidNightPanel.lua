@@ -569,7 +569,13 @@ function GuildOS:CreateRaidNightPage(host)
     end
     host:SetScript("OnShow", function() P.needRole = nil; draw() end)
     host:SetScript("OnSizeChanged", function() draw() end)
-    RN.uiRefresh = function() if host:IsVisible() then draw() end end
+    -- Answers that arrive together are drawn once; a closed page is not drawn at all.
+    local queued
+    RN.uiRefresh = function()
+        if queued or not host:IsVisible() then return end
+        queued = true
+        GuildOS.Compat.After(0.2, function() queued = nil; draw() end)
+    end
     -- The countdown, while the page is open.
     local t = 0
     host:SetScript("OnUpdate", function(_, dt)

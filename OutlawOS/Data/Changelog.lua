@@ -5,7 +5,7 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "2.13.00",
+    version = "2.13.01",
     text = [[- NEW: Raids > Raid Night. Sign up in one click, see your spot, and get signed up every week if you like. Standby moves up by itself.
 - Far fewer guild crate pop-ups: only a Legendary or a 10g+ voucher, one a minute at most, never from while you were away.
 - Fewer freezes, less sync, smaller download, Marks go past 500 entries. Please update.

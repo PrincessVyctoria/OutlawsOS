@@ -156,6 +156,11 @@ end
 -- of theirs counts.
 function RN:NoAnswer(e)
     if not e or cal():IsWebEvent(e) then return {} end
+    -- 2.13.01: kept for a minute, or until an answer comes in; the names are only looked up, never copied.
+    local count, newest = 0, 0
+    for _, r in pairs(e.rsvps or {}) do count = count + 1; newest = math.max(newest, tonumber(r.ts) or 0) end
+    local c, now = self._none, GetTime and GetTime() or 0
+    if c and c.id == e.id and c.count == count and c.newest == newest and now - c.at < 60 then return c.list end
     local want, answered = {}, {}
     local CM = GuildOS.CoreManager
     if CM and CM.GetSortedNames then
@@ -170,9 +175,17 @@ function RN:NoAnswer(e)
         for _, c in ipairs(GuildOS:GetLinkedChars(k)) do answered[short(c)] = true end
         answered[short(k)] = true
     end
-    local roster, out = self:Roster(), {}
-    for n in pairs(want) do if not answered[n] and roster[n] then out[#out + 1] = n end end
+    local out = {}
+    for n in pairs(answered) do want[n] = nil end
+    if next(want) then
+        for i = 1, (GetNumGuildMembers and GetNumGuildMembers() or 0) do
+            local name = GetGuildRosterInfo(i)
+            local n = short(name)
+            if want[n] then out[#out + 1] = n; want[n] = nil end
+        end
+    end
     table.sort(out)
+    self._none = { id = e.id, count = count, newest = newest, at = now, list = out }
     return out
 end
 

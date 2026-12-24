@@ -1,3 +1,9 @@
+## 2.13.01 (24 Dec 2026) — [Fix] Raid Night: nobody's sign-up gets lost offline, lighter page
+
+- **A sign-up made while no officer is online is no longer missed.** When an officer's calendar arrives, a client whose own answer is missing from it sends just that answer again, with its original time and place in line. The same goes for somebody a raid leader added by name. When nothing is missing, nothing is sent.
+- **Lighter page:** a redraw makes about 19 KB of garbage instead of about 420 KB (it copied the whole guild roster each time), answers that arrive together are drawn once, and nothing is drawn while the page is closed.
+- **Smaller art:** the panels and square buttons take half the width and height, 5 MB in all instead of 11 MB, with no visible change.
+
 ## 2.13.00 (24 Dec 2026) — [Feature] Raid Night: one page to sign up for and run a raid
 
 - **Raids > Raid Night,** the first tab under Raids. The next raid, when it starts and who leads it; arrows step to the raids after it. It uses the raids on the guild calendar, so nothing has to be entered twice. The page that was there is the second tab, Raiders & Cores.

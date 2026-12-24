@@ -1589,6 +1589,42 @@ function Calendar:NoteSnapshot(d)
     self._snapHeard = h
 end
 
+-- 2.13.01: a sign-up made while no officer was online reached only who was there. An officer's snapshot shows what that
+-- officer holds, so a client whose own answer (or somebody it put on the list) is missing from it, or older there, sends
+-- just that again, with its own time and place in line. Everybody online takes it, and the newest answer stands.
+function Calendar:OfferMissing()
+    if self._offering or not (GuildOS.Compat and GuildOS.Compat.After) then return end
+    self._offering = true
+    GuildOS.Compat.After(3 + math.random() * 17, function()
+        self._offering = nil
+        GuildOS:SafeCall(Calendar._OfferNow, Calendar)
+    end)
+end
+function Calendar:_OfferNow()
+    local h, SS = self._snapHeard, GuildOS.SyncService
+    if not (h and SS) then return 0 end
+    self._offered = self._offered or {}
+    local me = GuildOS.Compat.PlayerName()
+    local mine, now, t, n = keyOf(me), GetServerTime(), GetTime and GetTime() or 0, 0
+    for id, rs in pairs(h.rs) do
+        local e = self:GetEvents()[id]
+        if type(e) == "table" and not e.canceled and (e.when or 0) > now and not self:IsWebEvent(e) then
+            for k, r in pairs(e.rsvps or {}) do
+                local seat = r.by and sameName(r.by, me)
+                if ((k == mine and not r.by) or (seat and self:MaySeat(e))) and (tonumber(r.ts) or 0) > (rs[k] or 0) and n < 40 then
+                    local tag = id .. k .. r.ts
+                    if not self._offered[tag] or t - self._offered[tag] > 600 then
+                        self._offered[tag] = t; n = n + 1
+                        if seat then SS:Publish("event", "seat", { id = id, name = r.name or k, role = r.role, class = r.class, status = r.status, at = r.ts, q = r.q })
+                        else SS:Publish("event", "rsvp", { id = id, status = r.status, role = r.role, class = r.class, at = r.ts, q = r.q, late = r.late }) end
+                    end
+                end
+            end
+        end
+    end
+    return n
+end
+
 -- Does the last snapshot heard since `since` already tell the guild everything ours would?
 function Calendar:SnapshotCovered(out, gone, since)
     local h = self._snapHeard
@@ -1716,6 +1752,7 @@ function Calendar:OnSync(env, sender)
     if env.act == "snapshot" then
         if type(d) == "table" and type(d.events) == "table" then
             self:NoteSnapshot(d)
+            self:OfferMissing()
             local merged = false
             for _, item in ipairs(d.events) do
                 if type(item) == "table" and type(item.event) == "table" then
