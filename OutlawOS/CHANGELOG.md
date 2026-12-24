@@ -1,3 +1,8 @@
+## 2.30.01 (24 Dec 2026) — [Fix] Raid Night: lighter Add by Name and sign-up rushes
+
+- **Add by Name** reads the guild roster in place instead of copying it: about 380 KB less to clean up each time it opens. Invite All only looks at who is on the list.
+- **Many sign-ups at once** no longer read the whole roster again for each one while the page is open: about a third of the work.
+
 ## 2.30.00 (24 Dec 2026) — [Feature] Raid Night grows up: quicker sign-ups, boss notes, jobs, and a report after the raid
 
 **Signing up**

@@ -260,7 +260,17 @@ function RN:Scan(e, force)
     local n, newest = 0, 0
     for _, r in pairs(e.rsvps or seen) do if type(r) == "table" then n = n + 1; if (tonumber(r.ts) or 0) > newest then newest = tonumber(r.ts) or 0 end end end
     local now = GetTime and GetTime() or 0
-    if not force and seenId == e.id and seenN == n and seenT == newest and now - at < 60 then return end
+    if not force and seenId == e.id and now - at < 60 then
+        if seenN == n and seenT == newest then return end
+        if now - at < 15 then   -- answers coming in one after another: only who just answered leaves the list
+            seenN, seenT = n, newest
+            for i = #self.missing, 1, -1 do
+                local k = GuildOS:GetPlayerKey(self.missing[i])
+                if k and e.rsvps and e.rsvps[k] then table.remove(self.missing, i) end
+            end
+            return
+        end
+    end
     seenId, seenN, seenT, at = e.id, n, newest, now
     wipe(want); wipe(answered); wipe(self.online); wipe(self.missing)
     if not cal():IsWebEvent(e) then
@@ -286,28 +296,23 @@ function RN:Scan(e, force)
     table.sort(self.missing)
 end
 
--- The guild roster by name: { full, class, online }. Only for Add by Name and Invite All, and let go of after.
-function RN:Roster()
-    local out = {}
-    for i = 1, (GetNumGuildMembers and GetNumGuildMembers() or 0) do
-        local name, _, _, level, _, _, _, _, online, _, class = GetGuildRosterInfo(i)
-        if type(name) == "string" then out[short(name)] = { name = short(name), full = name, class = class, online = online and true or false, level = level } end
-    end
-    return out
-end
-
 -- Invites everybody who is in and online. The party becomes a raid as soon as somebody joins, and the rest follow.
 function RN:InviteAll(e)
     if self.inviting then GuildOS:Print("The invites are still going out.") return end
     if not GuildOS.Compat.CanInvite() then GuildOS:Print("Only the group's leader or an assistant can invite.") return end
-    local C, roster, line = GuildOS.Compat, self:Roster(), cal():Lineup(e)
+    local C, line, roster = GuildOS.Compat, cal():Lineup(e), {}
+    for _, role in ipairs(cal().ROLES) do for _, r in ipairs(line[role]) do roster[short(r.name)] = false end end
+    for i = 1, (GetNumGuildMembers and GetNumGuildMembers() or 0) do   -- only who is on the list
+        local full, _, _, _, _, _, _, _, on = GetGuildRosterInfo(i)
+        if on and roster[short(full)] == false then roster[short(full)] = full end
+    end
     local queue, off = {}, {}
     local inside = C.GroupRoster()
     for _, role in ipairs(cal().ROLES) do
         for _, r in ipairs(line[role]) do
             local g = roster[short(r.name)]
             if short(r.name) == me() or C.InGroup(inside, r.key) then -- already here
-            elseif g and g.online then queue[#queue + 1] = g.full
+            elseif g then queue[#queue + 1] = g
             else off[#off + 1] = short(r.name) end
         end
     end

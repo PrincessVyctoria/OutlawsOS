@@ -137,37 +137,47 @@ local function buildPicker(P, redraw)
     nine(eb, "track", 0.05, 0, 0, 18, 0, 0):At(eb, 0)
     GuildOS.Art.SetSerif(eb, 26, "", "serif"); eb:SetTextColor(CREAM[1], CREAM[2], CREAM[3]); eb:SetTextInsets(18, 18, 0, 0)
     local hint = T(eb, 26, SOFT); hint:SetPoint("LEFT", 18, 0); hint:SetText("Type a guild member's name")
-    local rows, pick, role = {}, nil, "DPS"
+    local rows, pick, role, pickFull, pickClass = {}, nil, "DPS", nil, nil
     local roleB, add = {}, nil
     local function paint()
-        local q, list = strtrim(eb:GetText() or ""):lower(), {}
+        -- 2.30.01: read straight off the guild roster into the six rows, names that start with the text first, in the roster's
+        -- order; nothing is copied, so opening this window costs nothing.
+        local q = strtrim(eb:GetText() or ""):lower()
         hint:SetShown(q == "")
+        local n = 0
         if q ~= "" then
-            for n, g in pairs(P.roster or {}) do if n:lower():find(q, 1, true) then list[#list + 1] = g end end
-            table.sort(list, function(a, b)
-                local x, y = a.name:lower():find(q, 1, true) == 1, b.name:lower():find(q, 1, true) == 1
-                if x ~= y then return x end
-                return a.name < b.name
-            end)
+            for pass = 1, 2 do
+                for i = 1, (GetNumGuildMembers and GetNumGuildMembers() or 0) do
+                    if n >= #rows then break end
+                    local full, _, _, _, _, _, _, _, _, _, class = GetGuildRosterInfo(i)
+                    local name = short(full)
+                    local at = name:lower():find(q, 1, true)
+                    if at and (at == 1) == (pass == 1) then
+                        n = n + 1
+                        local r = rows[n]
+                        r.name, r.full, r.class = name, full, class
+                    end
+                end
+            end
         end
         for i, r in ipairs(rows) do
-            local g = list[i]; r.g = g; r:SetShown(g ~= nil)
-            if g then
-                local cr, cg, cb = GuildOS:GetClassColor(g.class)
-                r.fs:SetText(g.name); r.fs:SetTextColor(cr or 1, cg or 1, cb or 1)
-                r.sel:SetShown(pick ~= nil and pick.name == g.name)
-            end
+            r:SetShown(i <= n)
+            if i <= n then
+                local cr, cg, cb = GuildOS:GetClassColor(r.class)
+                r.fs:SetText(r.name); r.fs:SetTextColor(cr or 1, cg or 1, cb or 1)
+                r.sel:SetShown(pick == r.name)
+            else r.name = nil end
         end
         for k, b in pairs(roleB) do b.on = k == role; b:Paint() end
         add:Off(pick == nil)
-        add.label:SetText(pick and ("Add " .. (pick.name:match("^%S+") or pick.name)) or "Add")
+        add.label:SetText(pick and ("Add " .. (pick:match("^%S+") or pick)) or "Add")
     end
     for i = 1, 6 do
         local r = CreateFrame("Button", nil, f); r:SetSize(552, 36); r:SetPoint("TOPLEFT", 34, -152 - (i - 1) * 37)
         r.sel = r:CreateTexture(nil, "BACKGROUND"); r.sel:SetColorTexture(1, 0.7, 0.2, 0.22); r.sel:SetAllPoints()
         local hl = r:CreateTexture(nil, "HIGHLIGHT"); hl:SetColorTexture(1, 0.9, 0.6, 0.10); hl:SetAllPoints()
         r.fs = T(r, 26, CREAM); r.fs:SetPoint("LEFT", 16, 0)
-        r:SetScript("OnClick", function(self) pick = self.g; paint() end)
+        r:SetScript("OnClick", function(self) pick, pickFull, pickClass = self.name, self.full, self.class; paint() end)
         rows[i] = r
     end
     for i, R in ipairs(ROLE) do
@@ -179,8 +189,8 @@ local function buildPicker(P, redraw)
     add = wideButton(f, 330, "Add"); add:SetPoint("BOTTOMLEFT", 40, 34)
     add:SetScript("OnClick", function()
         if add.off or not pick or not P.event then return end
-        if GuildOS.Calendar:Seat(P.event.id, pick.full, role, "yes", pick.class) then
-            GuildOS:Print(string.format("%s is on the list for %s.", pick.name, tostring(P.event.title or "the raid")))
+        if GuildOS.Calendar:Seat(P.event.id, pickFull, role, "yes", pickClass) then
+            GuildOS:Print(string.format("%s is on the list for %s.", pick, tostring(P.event.title or "the raid")))
         end
         pick = nil; eb:SetText(""); paint(); redraw()
     end)
@@ -189,9 +199,9 @@ local function buildPicker(P, redraw)
     for _, b in pairs(roleB) do tip(b, function() return nil end) end
     eb:SetScript("OnTextChanged", function() paint() end)
     eb:SetScript("OnEscapePressed", function() f:Hide() end)
-    eb:SetScript("OnEnterPressed", function() if rows[1].g then pick = rows[1].g; paint() end eb:ClearFocus() end)
-    f:SetScript("OnHide", function() P.roster = nil; for _, r in ipairs(rows) do r.g = nil end pick = nil end)
-    f:SetScript("OnShow", function() P.roster = GuildOS.RaidNight:Roster(); pick = nil; eb:SetText(""); paint(); eb:SetFocus() end)
+    eb:SetScript("OnEnterPressed", function() local r = rows[1]; if r.name then pick, pickFull, pickClass = r.name, r.full, r.class; paint() end eb:ClearFocus() end)
+    f:SetScript("OnHide", function() pick = nil end)
+    f:SetScript("OnShow", function() pick = nil; eb:SetText(""); paint(); eb:SetFocus() end)
     return f
 end
 
