@@ -15,6 +15,5 @@ GuildOS.RELEASE_NOTES = {
 - Bounties pay 100 Marks. Guild goal ignores test funds. Click a Season Pass reward to preview it. Home screen has Find a group and Trade links.
 - The Notoriety bar on My Toon glows and pulses in its skin colour.
 - Winter Veil: 3 free crates each. Grand has no Commons; Kingpin and Festival crates have no Commons or Uncommons (from 08:30 UTC on 17 Dec).
-- New Wanted poster art. Home: Activity % shows only at 70% or more; OutlawOS % counts mains only.
-- Update to 2.07.03 now: older versions will not agree with everyone else after 07:15 UTC on 17 Dec.]],
+- New Wanted poster art. Home: Activity % shows only at 70% or more; OutlawOS % counts mains only.]],
 }
