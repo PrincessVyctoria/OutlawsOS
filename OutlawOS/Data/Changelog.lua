@@ -5,11 +5,11 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "2.12.06",
+    version = "2.12.07",
     text = [[- Far fewer guild crate pop-ups: only a Legendary or a 10g+ voucher, one a minute at most, never from while you were away.
-- Fewer freezes and much less guild sync traffic. Please update.
+- Fewer freezes, less sync, smaller download, Marks go past 500 entries. Please update.
 - The new crate rules and new Marks earning start 17 Dec at 07:15 UTC (2:15 AM Eastern): 25 a day for logging in, bigger streak bonuses (50, 125, 250, 500), and better pay for recruits, mentoring, craft orders, bank gifts, cheers, the season ladder and Style sets.
-- My Toon: Customize Profile button. The streak flame shows your login streak to everyone.
+- My Toon: Customize Profile button.
 - New in the Shop's Style tab: portrait effects, Notoriety bar skins, card entrances, parting gifts, edge glow, name sparkle, secret handshake, page scenes, mascots, card textures, wanted poster, gold-edged bio, "currently doing" and quiet card music.
 - Bounties pay 100 Marks. Guild goal ignores test funds. Click a Season Pass reward to preview it.
 - Shop shelf: 3 keepsakes + 3 Style items.

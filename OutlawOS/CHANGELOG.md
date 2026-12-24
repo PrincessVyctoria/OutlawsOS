@@ -1,3 +1,10 @@
+## 2.12.07 (24 Dec 2026) — [Fix] Longer Marks history, smaller download
+
+- **Marks history holds 4,000 entries, not 500.** A family that reached 500 could not claim, gift, spin or open crates any more ("Your ledger is full"). Everyone needs this version to see the right figures for a member past 500: an older one keeps only the first 500 entries.
+- **Marks figures are worked out in the background,** about 3 ms a frame, and the last figures stand until they are ready. Your own claims, purchases and crates still count at once. Every rule is unchanged.
+- **Marks at login:** a client sends its last two weeks (at least 100 entries) instead of its whole history. Whoever misses more asks for it.
+- **The download is over a quarter smaller (237 MB to 171 MB).** Pictures are saved with colours rounded by at most 2 steps out of 255, which cannot be seen but packs far better (`tools/shrink_media.py`). Sizes and names are the same.
+
 ## 2.12.06 (24 Dec 2026) — [Fix] Fewer freezes, lighter Marks
 
 - **Memory cleanup no longer stops the game.** The whole cleanup ran in one frame, with a slow memory count before and after it, and that count was also taken as often as every 20 seconds while memory grew. The cleanup is now spread over many frames, about 2 ms each, and the count is read only for `/outlawos gc`, which also shows the longest cleanup step of the session.

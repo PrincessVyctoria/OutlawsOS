@@ -175,7 +175,7 @@ def main():
         out = os.path.abspath(a[a.index("--zip") + 1])
         os.makedirs(out, exist_ok=True)
         zp = os.path.join(out, "OutlawOS-%s.zip" % v)
-        with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED) as z:
+        with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
             for d, _, fs in os.walk(root):
                 for f in fs:
                     p = os.path.join(d, f)

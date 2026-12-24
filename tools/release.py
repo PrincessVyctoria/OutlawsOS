@@ -13,7 +13,7 @@ What it does, in order:
      from the git commit messages since the last release commit, or from a file you give with --notes
   4. runs every check in release_check.py; stops here if anything fails
   5. builds OutlawOS-<version>.zip in --out
-  6. with --repo <clone>: copies the addon into the clone, commits it as Dehmahk and tags v<version>.
+  6. with --repo <clone>: copies the addon into the clone, commits it as Victoria and tags v<version>.
      Pushing is separate: add --push, which is a plain push (never forced).
 
 Options:
@@ -35,7 +35,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import release_check as rc  # noqa: E402
 
-AUTHOR = ("Dehmahk", "275178337+Dehmahk@users.noreply.github.com")
+AUTHOR = ("Victoria", "noreply@users.noreply.github.com")
 NOTES_MAX = 1500
 RELEASE_SUBJECT = re.compile(r"^\d+\.\d+\.\d+\b")
 SKIP_SUBJECT = re.compile(r"(?i)^(merge |readme\b|revert \"?merge)")

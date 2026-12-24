@@ -72,7 +72,10 @@ function M.BountyPay(at) at = at or 0; if at >= M.BOUNTY_PAY3_FROM then return M
 M.GOAL_FIX_AT = 1797491700
 M.BOUNTY_DAYS = 7
 M.POOL_DAYS = 21
-M.LEDGER_MAX = 500
+-- 2.12.07: 4,000 entries a family (it was 500, and a full ledger could not claim, gift or open anything). A client before
+-- that keeps the first 500 of each family only, so M.LEDGER_OLD is what is sent to one.
+M.LEDGER_OLD = 500
+M.LEDGER_MAX = 4000
 
 M.FRAMES = {
     { "gilded", "Gilded", { 0.98, 0.80, 0.42 } }, { "frost", "Frost", { 0.55, 0.80, 1.00 } },
@@ -790,9 +793,76 @@ local function blank()
 end
 
 -- Everything derived from every ledger. Rebuilt when something changed (at most once a second).
+-- 2.12.07: worked out at once only when there is nothing to show yet or this player just did something. Everything else (a
+-- guildmate's entries, figures a minute and a half old) is worked out in the background, a few milliseconds a frame,
+-- and the last figures stand until it is done. Long ledgers would otherwise stop the game for a moment each time.
+M.SLICE_MS = 3
 function M:Calc()
-    if self._calc and not self._dirty and now() - (self._calcAt or 0) < 90 then return self._calc end
+    if self._calc and not self._dirty then
+        if now() - (self._calcAt or 0) >= 90 and not self._job then self:Rebuild() end
+        return self._calc
+    end
+    self._job = nil   -- a background pass is overtaken by this one
+    local t0 = now()
+    local A = self:_Build()
+    self._calc, self._calcAt, self._dirty = A, t0, false
+    self:_RebuildDone()
+    return A
+end
+
+function M:_RebuildDone()
+    local cbs = self._jobCbs
+    self._jobCbs = nil
+    if not cbs then return end
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0, function() for _, cb in ipairs(cbs) do pcall(cb) end end)
+    else for _, cb in ipairs(cbs) do pcall(cb) end end
+end
+
+-- Works the figures out again in the background; `cb` runs once figures that include everything held right now stand.
+function M:Rebuild(cb)
+    if cb then
+        self._jobCbs = self._jobCbs or {}
+        self._jobCbs[#self._jobCbs + 1] = cb
+    end
+    if self._job then self._job.again = self._job.again or cb ~= nil; return end
+    if not (C_Timer and C_Timer.After) then self:Dirty(); self:Calc(); return end
+    local job = { rev = self._rev or 0, at = now() }
+    self._job = job
+    local co = coroutine.create(function() return self:_Build(true) end)
+    local function step()
+        if self._job ~= job then return end
+        local ok, A = coroutine.resume(co)
+        if not ok then
+            self._job = nil
+            if GuildOS.Logger and GuildOS.Logger.Warn then GuildOS.Logger.Warn("Marks: " .. tostring(A)) end
+            self:Dirty()   -- the next look works it out the direct way
+            self:_RebuildDone()
+            return
+        end
+        if coroutine.status(co) ~= "dead" then C_Timer.After(0, step) return end
+        self._job = nil
+        self._calc, self._calcAt, self._bal = A, job.at, nil
+        if (self._rev or 0) == job.rev then self._dirty = false end   -- else this player did something meanwhile
+        if job.again then self:Rebuild() else self:_RebuildDone() end
+    end
+    C_Timer.After(0, step)
+end
+
+-- `sliced`: called from a coroutine, which rests whenever SLICE_MS have gone.
+function M:_Build(sliced)
     local d = self:DB()
+    local clock = sliced and debugprofilestop or nil
+    local since = clock and clock() or 0
+    local function rest()
+        if clock and clock() - since >= M.SLICE_MS then
+            coroutine.yield()
+            since = clock()
+        end
+    end
+    -- the families as they stand now: a new one can appear while this rests
+    local fams = {}
+    for f, map in pairs(d and d.led or {}) do fams[#fams + 1] = { f, map } end
     self._poolBase, self._rarMemo, self._rankMemo = nil, nil, nil   -- the crate pools and prize ratings are rebuilt once per rebuild
     local A = { fam = {}, pools = {}, bounties = {}, feed = {}, vraw = {}, vouchers = {} }
     local voids = self:Voids()
@@ -833,7 +903,9 @@ function M:Calc()
         if not l then l = sortedEntries(map); sortedOf[f] = l end
         return l
     end
-    for f, map in pairs(d and d.led or {}) do
+    for _, fm in ipairs(fams) do
+        local f, map = fm[1], fm[2]
+        rest()
         for _, e in pairs(map) do
             if e.k == "undo" and not voids[f .. ":" .. e.id] then
                 local tid = tonumber(e.arg)
@@ -846,7 +918,9 @@ function M:Calc()
     end
 
     -- gifted crates land first, so the person they are for can open them whatever order the families are read in
-    for f, map in pairs(d and d.led or {}) do
+    for _, fm in ipairs(fams) do
+        local f, map = fm[1], fm[2]
+        rest()
         for _, e in ipairs(sorted(f, map)) do
             if e.k == "cgift" and not voids[f .. ":" .. e.id] then
                 local tier = tonumber(e.arg)
@@ -861,7 +935,9 @@ function M:Calc()
 
     -- Guildmaster crate drops: free crates for everyone ("*") or one member. Only the Guildmaster's entries count (by the
     -- guild roster), so nobody else can write one. Each crate in the entry is its own key.
-    for f, map in pairs(d and d.led or {}) do
+    for _, fm in ipairs(fams) do
+        local f, map = fm[1], fm[2]
+        rest()
         for _, e in ipairs(sorted(f, map)) do
             if e.k == "cdrop" and not voids[f .. ":" .. e.id] then
                 local S, G = staffSets()
@@ -897,7 +973,9 @@ function M:Calc()
 
     -- wrapped Style gifts land first, so every client agrees whatever order the families are read in
     local LOOSE = { reroll = setmetatable({}, { __index = function() return M.ROLL_BASE + M.ROLL_UP_MAX end }) }
-    for f, map in pairs(d and d.led or {}) do
+    for _, fm in ipairs(fams) do
+        local f, map = fm[1], fm[2]
+        rest()
         for _, e in ipairs(sorted(f, map)) do
             if e.k == "kgift" and not voids[f .. ":" .. e.id] and (e.arg or ""):find(":", 1, true) then
                 local rf = famOf(e.to)
@@ -908,9 +986,12 @@ function M:Calc()
             end
         end
     end
-    for f, map in pairs(d and d.led or {}) do
+    for _, fm in ipairs(fams) do
+        local f, map = fm[1], fm[2]
+        rest()
         local a = get(f)
         for _, e in ipairs(sorted(f, map)) do
+            rest()
             if not voids[f .. ":" .. e.id] and not A.undone[f .. ":" .. e.id] then
                 local w, day = wk(e.at), dy(e.at)
                 local ok, kind = true, e.k
@@ -1416,7 +1497,9 @@ function M:Calc()
     for _, a2 in pairs(A.fam) do grantSets(a2) end
     -- bounty claims: the first ten members to claim, in order, each once
     local claims = {}
-    for f, map in pairs(d and d.led or {}) do
+    for _, fm in ipairs(fams) do
+        local f, map = fm[1], fm[2]
+        rest()
         for _, e in pairs(map) do
             if e.k == "bclaim" and e.b and not voids[f .. ":" .. e.id] then claims[#claims + 1] = { fam = f, e = e } end
         end
@@ -1496,7 +1579,6 @@ function M:Calc()
         end
     end
     table.sort(A.feed, function(x, y) return x.at > y.at end)
-    self._calc, self._calcAt, self._dirty = A, t0, false
     return A
 end
 -- (these need now() and blank(), which are defined above)
@@ -1520,7 +1602,7 @@ function M:SetOf(k)
 end
 function M:Shards() local a = self:Calc().fam[self:MyFam() or ""] or blank(); return (a.shards or 0) - (a.shardSpent or 0) end
 
-function M:Dirty() self._dirty = true; self._bal = nil; self._poolBase, self._rarMemo, self._rankMemo = nil, nil, nil end
+function M:Dirty() self._dirty = true; self._rev = (self._rev or 0) + 1; self._bal = nil; self._poolBase, self._rarMemo, self._rankMemo = nil, nil, nil end
 -- Marks the figures stale in a few seconds, once, however many entries arrive meanwhile (M.onChange fires then too).
 function M:DirtyLater(notify)
     if notify then self._dlNotify = true end
@@ -1528,8 +1610,10 @@ function M:DirtyLater(notify)
     self._dl = true
     local function go()
         self._dl = nil
-        self:Dirty()
-        if self._dlNotify then self._dlNotify = nil; if M.onChange then pcall(M.onChange) end end
+        local tell = self._dlNotify
+        self._dlNotify = nil
+        if not self._calc then self:Dirty() end
+        self:Rebuild(function() if tell and M.onChange then pcall(M.onChange) end end)
     end
     if C_Timer and C_Timer.After then C_Timer.After(4, go) else go() end
 end
@@ -1690,7 +1774,9 @@ function M:LedgerDigest()
     return ";" .. table.concat(out, ";") .. ";"
 end
 -- What somebody with this digest still needs of my family's ledger: nil nothing, else every entry with a higher id (0: all).
-function M:LedgerNeed(h)
+-- `cap`: the most entries they can keep of one family. Also returns true when it is all because of a gap, and then what
+-- they would need without it.
+function M:LedgerNeed(h, cap)
     local d, f = self:DB(), self:MyFam()
     local map = d and f and d.led[f]
     if not map or next(map) == nil then return nil end
@@ -1702,34 +1788,61 @@ function M:LedgerNeed(h)
     if not (n and top and sum) then return 0 end
     local n2, sum2, more = 0, 0, false
     for id in pairs(map) do if id <= top then n2 = n2 + 1; sum2 = sum2 + id else more = true end end
-    if n2 ~= n or sum2 ~= sum then return 0 end                      -- a gap somewhere: all of it
+    if n >= (cap or M.LEDGER_OLD) then return nil end                -- they can hold no more of it
+    if n2 ~= n or sum2 ~= sum then return 0, true, more and top or nil end   -- a gap somewhere: all of it
     return more and top or nil
 end
 -- Answers a request, 5 to 45 seconds later and at most once every two minutes. Requests that come while one waits share its
 -- answer: it carries what the one missing most needs.
-function M:AnswerLedger(h)
-    local need = self:LedgerNeed(h)
+M.GAP_AGAIN = 6 * 3600   -- a gap that stays (an entry their version refuses) brings the whole ledger again only this often
+function M:AnswerLedger(h, cap, who)
+    local need, gap, tail = self:LedgerNeed(h, cap)
+    if gap then
+        self._gapAt = self._gapAt or {}
+        local t = GetTime and GetTime() or 0
+        if self._gapAt[who or "?"] and t - self._gapAt[who or "?"] < M.GAP_AGAIN then need = tail
+        else self._gapAt[who or "?"] = t end
+    end
     if not need then return end
+    -- a client before 2.12.07 keeps 500 entries of a family: it is sent the first 500, unless somebody else waits for all
+    local lim = (tonumber(cap) or 0) < M.LEDGER_MAX and M.LEDGER_OLD or nil
+    if self._ansNeed == nil then self._ansLim = lim elseif not lim then self._ansLim = nil end
     if self._ansNeed then self._ansNeed = math.min(self._ansNeed, need) return end
     self._ansNeed = need
     local t = GetTime and GetTime() or 0
     local wait = math.max(5 + math.random() * 40, self._ansAt and (self._ansAt + 120 - t) or 0)
     if C_Timer and C_Timer.After then
         C_Timer.After(wait, function()
-            local from = self._ansNeed
-            self._ansNeed, self._ansAt = nil, GetTime and GetTime() or 0
-            pcall(self.PublishLedger, self, from)
+            local from, limit = self._ansNeed, self._ansLim
+            self._ansNeed, self._ansLim, self._ansAt = nil, nil, GetTime and GetTime() or 0
+            pcall(self.PublishLedger, self, from, limit)
         end)
     end
 end
 
--- My family's ledger, twelve entries a message. `from`: only the entries with a higher id.
-function M:PublishLedger(from)
+-- At login: what is new lately (two weeks, and at least the last hundred entries). Whoever misses more says so.
+function M:PublishRecent()
+    local d, f = self:DB(), self:MyFam()
+    local map = d and f and d.led[f]
+    if not map then return end
+    local list, cut = sortedEntries(map), now() - 14 * DAY
+    local from
+    for i, e in ipairs(list) do
+        if e.at >= cut or i > #list - 100 then from = math.min(from or e.id, e.id) end
+    end
+    if from then self:PublishLedger(from - 1) end
+end
+
+-- My family's ledger, twelve entries a message. `from`: only the entries with a higher id. `limit`: at most so many.
+function M:PublishLedger(from, limit)
     local d, f = self:DB(), self:MyFam()
     local map = d and f and d.led[f]
     if not map then return end
     local list = {}
-    for _, e in ipairs(sortedEntries(map)) do if e.id > (from or 0) then list[#list + 1] = e end end
+    for _, e in ipairs(sortedEntries(map)) do
+        if limit and #list >= limit then break end
+        if e.id > (from or 0) then list[#list + 1] = e end
+    end
     if #list == 0 then return end
     local i, step = 1, 12
     local function sendNext()
@@ -2526,7 +2639,11 @@ function M:CrateLook()
         end
     end
     if not need then return end
-    self:Dirty()
+    self:Rebuild(function() self:CrateTell(q) end)
+end
+
+function M:CrateTell(q)
+    local CO = GuildOS.CrateOpen
     for _, o in ipairs(q) do
         local got = self:CrateResult(o.f, o.c.at)
         if got then
@@ -2552,7 +2669,8 @@ function M:OnSync(env, sender)
     if not who or type(env) ~= "table" then return end
     if env.act == "pull" or env.act == "have" then
         if who == low(me()) then return end
-        self:AnswerLedger(type(env.data) == "table" and env.data.h)
+        local q = type(env.data) == "table" and env.data or {}
+        self:AnswerLedger(q.h, tonumber(q.cap), who)
         return
     end
     if who == low(me()) then return end
@@ -4271,12 +4389,12 @@ function M:Init()
         C_Timer.After(40 + math.random() * 20, function()
             pcall(M.AutoClaims, M)
             pcall(M.EarnAuto, M)
-            pcall(M.PublishLedger, M)
-            M:Publish("pull", { h = M:LedgerDigest() }, "BULK")
+            pcall(M.PublishRecent, M)
+            M:Publish("pull", { h = M:LedgerDigest(), cap = M.LEDGER_MAX }, "BULK")
             -- once an hour, for an entry that was lost on the way; clients before 2.12.06 do not answer it
             if C_Timer.NewTicker then
                 C_Timer.NewTicker(3600, function()
-                    C_Timer.After(math.random() * 600, function() pcall(function() M:Publish("have", { h = M:LedgerDigest() }, "BULK") end) end)
+                    C_Timer.After(math.random() * 600, function() pcall(function() M:Publish("have", { h = M:LedgerDigest(), cap = M.LEDGER_MAX }, "BULK") end) end)
                 end)
             end
             pcall(M.WagerTick, M)
