@@ -1,3 +1,12 @@
+## 2.31.00 (24 Dec 2026) — [Feature] Lighter guild sync and logins, and a performance report that explains itself
+
+Brings together 2.30.01, 2.30.02 and 2.30.03 below.
+
+- **Lighter sync:** OutlawOS uses its own message packing also when another addon carries the original, and a login brings only what the member is missing.
+- **`/outlawos perf`** starts with the character, time, computer, settings, other addons and a log of freezes.
+- **Raid Night:** lighter Add by Name and sign-up rushes.
+- **Do this:** quit WoW fully and start it again: there are new files. Officers first, since they do most of the sending.
+
 ## 2.30.03 (24 Dec 2026) — [Feature] /outlawos perf says who, when, on what computer, and what froze
 
 - **`/outlawos perf` starts with** the character, rank, time, how long they have played, the game and OutlawOS versions, the system, graphics card, display settings, frame rate, latency, where they are, and how many guild members are online.
