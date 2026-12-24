@@ -822,7 +822,7 @@ PAGES.profile = function(F)
         F:Check("Snowball splats", "When a guildmate's snowball hits you, snow splats across your screen for a moment. Never in a dungeon, a raid or combat either way.",
             function() return GuildOS.Ambience:SplatsOn() end,
             function(checked) GuildOS.Ambience:SetSplats(checked) end)
-        F:Check("Guild crate openings", "When a guildmate opens a crate and gets an Epic or Legendary item or a gold voucher, a small panel shows it. Your own openings always show. Turn this off to stop it for just you. /outlawos marks crates on|off|test does the same ('test' plays a sample).",
+        F:Check("Guild crate openings", "When a guildmate opens a crate and gets a Legendary item or a gold voucher of 10g or more, a small panel shows it (at most one a minute). Your own openings always show. Turn this off to stop it for just you. /outlawos marks crates on|off|test does the same ('test' plays a sample).",
             function() return not (GuildOS.db.settings and GuildOS.db.settings.marksCratesOff) end,
             function(checked) GuildOS.db.settings.marksCratesOff = (not checked) or nil end)
         F:Check("Quiet mode", "One switch for calm: no guild crate pop-ups and no crate sounds. Chat messages still show. Your own crate openings still play.",

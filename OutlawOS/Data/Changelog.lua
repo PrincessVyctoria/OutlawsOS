@@ -5,8 +5,9 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "2.07.03",
-    text = [[- The new crate rules and new Marks earning start 17 Dec at 07:15 UTC (2:15 AM Eastern): 25 a day for logging in, bigger streak bonuses (50, 125, 250, 500), and better pay for recruits, mentoring, craft orders, bank gifts, cheers, the season ladder and Style sets. See Marks > Earn.
+    version = "2.07.04",
+    text = [[- Far fewer guild crate pop-ups: a guildmate's opening now shows only for a Legendary or a gold voucher of 10g or more, and at most one a minute. Nothing from while you were away shows when you log in. Your own openings always show.
+- The new crate rules and new Marks earning start 17 Dec at 07:15 UTC (2:15 AM Eastern): 25 a day for logging in, bigger streak bonuses (50, 125, 250, 500), and better pay for recruits, mentoring, craft orders, bank gifts, cheers, the season ladder and Style sets. See Marks > Earn.
 - Recent Doings shows rarity in colour. The Lucky Draw wheel shows its prizes. Crate pity bars count up.
 - My Toon: Customize Profile button. The streak flame shows your login streak to everyone.
 - New in the Shop's Style tab: portrait effects, Notoriety bar skins, card entrances, parting gifts, edge glow, name sparkle, secret handshake, page scenes, mascots, card textures, wanted poster, gold-edged bio, "currently doing" and quiet card music.

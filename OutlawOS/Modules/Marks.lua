@@ -2304,7 +2304,7 @@ function M:Announce(f, c)
         GuildOS:Print("|cff" .. hx .. "Marks shout-out from " .. who .. ":|r " .. c.text)
     elseif c.k == "bounty" and c.dg then
         GuildOS:Print("|cff" .. hx .. "Marks bounty:|r " .. who .. " posted a bounty on " .. c.dg .. ". The first ten members to clear it get " .. M.BOUNTY_PAY2 .. " Marks. (/outlawos marks)")
-    elseif c.k == "buy" and c.it == "crate" and f ~= self:MyFam() then
+    elseif c.k == "buy" and c.it == "crate" and f ~= self:MyFam() and now() - c.at < 60 then   -- only openings from the last minute, never ones from while I was away
         local got = self:CrateResult(f, c.at)
         local CO = GuildOS.CrateOpen
         if got and CO then CO:Watch(who, got.tier, got.prize, got.gold) end

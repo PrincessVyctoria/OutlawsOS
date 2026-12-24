@@ -12,6 +12,7 @@ if not GuildOS then return end
 
 local CO = {}
 GuildOS.CrateOpen = CO
+CO._loadT = GetTime and GetTime() or 0
 
 local MEDIA = "Interface\\AddOns\\OutlawOS\\Media\\"
 local floor, min, max, abs, sin, random = math.floor, math.min, math.max, math.abs, math.sin, math.random
@@ -524,8 +525,15 @@ function CO:Watch(who, tier, prize, gold, force)
     if not (M and M.CRATES[tier] and prize) then return end
     if GuildOS.db and GuildOS.db.settings and GuildOS.db.settings.marksCratesOff then return end
     if CO.Busy() then return end
-    -- guildmates' openings only show for Epic or better, or a gold voucher: the rest would be spam
-    if not force and not gold and (M.RARITY_RANK[M:PrizeRarity(prize)] or 1) < M.RARITY_RANK.epic then return end
+    -- guildmates' openings only show for a Legendary or a gold voucher of 10g or more, and no more than one a minute: the rest would be spam
+    if not force then
+        if (GetTime and GetTime() or 0) - CO._loadT < 90 then return end   -- just logged in or reloaded: nothing from while I was away
+        local big = (gold or 0) >= 1000 or (M.RARITY_RANK[M:PrizeRarity(prize)] or 1) >= M.RARITY_RANK.legendary
+        if not big then return end
+        local t = GetTime and GetTime() or 0
+        if self._lastWatch and t - self._lastWatch < 60 then return end
+        self._lastWatch = t
+    end
     self.q = self.q or {}
     if #self.q >= 4 then return end   -- a burst past four is skipped
     self.q[#self.q + 1] = { who = who, tier = tier, prize = prize, gold = gold }

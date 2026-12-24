@@ -1,3 +1,7 @@
+## 2.07.04 (23 Dec 2026) — [Fix] Far fewer guild crate pop-ups
+
+- **Guild crate pop-ups are rare now.** A guildmate's opening only shows for a Legendary or a gold voucher of 10g or more, and no more than one a minute (it used to be every Epic too). Openings from while you were offline never show when you log in. Your own openings always play. Settings > Guild crate openings still turns them off.
+
 ## 2.07.03 (17 Dec 2026) — [Fix] New Wanted poster art, quieter Activity %, mains-only OutlawOS %
 
 - **The Wanted poster has new art:** worn parchment, a nailed top, claw marks, a dark frame for the lettering, a reward ribbon and a skull wax seal with crossed daggers. The lettering moved onto it: WANTED, the name, the crime, and the reward on the ribbon. It is now 2 wide to 3 tall, so the Member card poster is a little narrower and the My Toon one a little wider.
