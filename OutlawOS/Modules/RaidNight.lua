@@ -30,7 +30,7 @@ function RN:Raids()
     local out = {}
     if not (cal() and GuildOS.db and GuildOS.db.calendar) then return out end
     for _, e in ipairs(cal():GetUpcoming(false)) do
-        if (e.kind or "RAID") == "RAID" then out[#out + 1] = e end
+        if cal().IsRaid(e) then out[#out + 1] = e end
     end
     return out
 end

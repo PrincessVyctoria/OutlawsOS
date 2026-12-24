@@ -1256,6 +1256,18 @@ function Calendar:Seat(id, who, role, status, class)
     return true
 end
 
+-- Whether an event is a raid for Raids > Raid Night (2.13.02): the Raid kind, or a dungeon for more than a party (a
+-- ten-player Upper Blackrock Spire is often saved as one).
+function Calendar.IsRaid(e)
+    if type(e) ~= "table" then return false end
+    local kind = e.kind or "RAID"
+    if kind == "RAID" then return true end
+    if kind ~= "DUNGEON" then return false end
+    local n = 0
+    for _, r in ipairs(Calendar.ROLES) do n = n + (type(e.slots) == "table" and tonumber(e.slots[r]) or 0) end
+    return math.max(n, tonumber(e.size) or 0) > 5
+end
+
 -- Who is in and who waits, worked out from the answers and the order they came in, so everybody sees the same list and a
 -- free spot goes to the first in line by itself. { TANK, HEALER, DPS = lists of answers, wait = list, maybe, no = lists,
 -- cap = { TANK = n or nil, ... }, total, size }. Each answer in a list also has `key`.
@@ -1264,6 +1276,9 @@ function Calendar:Lineup(e)
     if type(e) ~= "table" then return out end
     local slots = type(e.slots) == "table" and e.slots or {}
     for _, r in ipairs(Calendar.ROLES) do out.cap[r] = tonumber(slots[r]) end
+    -- 2.13.02: spots set for all three roles say how many can come, also where the size was left at another number.
+    local c = out.cap
+    if c.TANK and c.HEALER and c.DPS then out.size = c.TANK + c.HEALER + c.DPS end
     local list, web = {}, self:IsWebEvent(e)
     local function add(k, r)
         list[#list + 1] = { key = k, status = r.status, role = out[r.role or ""] and Calendar.ROLE_SET[r.role] and r.role or "DPS",
@@ -1402,7 +1417,7 @@ function Calendar.ReminderLine(e, now)
     else
         when = string.format("is %s at %s server time", date("%a %b ", e.when) .. tonumber(date("%d", e.when)), clock)
     end
-    local line = string.format("Reminder: %s %s. Sign up in OutlawOS > %s!", title, when, (e.kind or "RAID") == "RAID" and "Raids" or "Calendar")
+    local line = string.format("Reminder: %s %s. Sign up in OutlawOS > %s!", title, when, Calendar.IsRaid(e) and "Raids" or "Calendar")
     if #line > 255 then line = line:sub(1, 255) end
     return line
 end

@@ -1,3 +1,9 @@
+## 2.13.02 (24 Dec 2026) — [Fix] Raid Night shows ten-player dungeons and counts their spots
+
+- **Upper Blackrock Spire and other dungeons for more than five** show on Raid Night, also when the event was saved as a Dungeon.
+- **The role spots decide how many can come** when all three are set. An event left at size 5 with 2 / 2 / 6 spots put everybody after the fifth on standby.
+- **Raid notes:** the box is called What to bring only when the note says what to bring. Emoji, which the game shows as boxes, are left out, long lines are cut to fit, and hovering shows the whole note.
+
 ## 2.13.01 (24 Dec 2026) — [Fix] Raid Night: nobody's sign-up gets lost offline, lighter page
 
 - **A sign-up made while no officer is online is no longer missed.** When an officer's calendar arrives, a client whose own answer is missing from it sends just that answer again, with its original time and place in line. The same goes for somebody a raid leader added by name. When nothing is missing, nothing is sent.

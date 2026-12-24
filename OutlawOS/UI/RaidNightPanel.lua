@@ -119,6 +119,11 @@ local function untilText(ts)
     if h > 0 then return "Starts in " .. plural(h, "hour") .. (m > 0 and (" " .. m .. " min") or "") end
     return "Starts in " .. math.max(1, m) .. " min"
 end
+-- The game's fonts have no emoji: they would show as boxes.
+local function plain(s)
+    s = tostring(s or ""):gsub("[\240-\244][\128-\191][\128-\191][\128-\191]", ""):gsub("\226[\152-\158][\128-\191]", ""):gsub("\239\184\143", "")
+    return (s:gsub("^%s+", ""))
+end
 local function short(n) return type(n) == "string" and (n:match("^([^-]+)") or n) or "" end
 
 -- Add by Name: type part of a name, click the member, pick the role.
@@ -305,7 +310,12 @@ function GuildOS:CreateRaidNightPage(host)
     end)
     local box = CreateFrame("Frame", nil, L1); P.box = box
     nine(box, "box", 0.07, 0.17, 0.17, 42, 38, 38):At(box, 0)
-    local wt = T(box, 32, GOLD, "serifBold"); wt:SetPoint("TOPLEFT", 46, -10); wt:SetText("What to bring")
+    local wt = T(box, 32, GOLD, "serifBold"); wt:SetPoint("TOPLEFT", 46, -10); P.bringT = wt
+    box:EnableMouse(true)
+    tip(box, function()
+        local note = P.event and strtrim(tostring(P.event.note or "")) or ""
+        if note ~= "" then return P.bringT:GetText(), plain(note) end
+    end)
     for i = 1, 8 do
         local dot, fs = pic(box, "ic_dot", 16, 16), T(box, 26, CREAM)
         fs:SetPoint("TOPLEFT", 76, -47 - (i - 1) * 28); fs:SetPoint("RIGHT", box, "RIGHT", -24, 0); dot:SetPoint("RIGHT", fs, "LEFT", -14, 0)
@@ -444,9 +454,11 @@ function GuildOS:CreateRaidNightPage(host)
         P.box:ClearAllPoints(); P.box:SetPoint("TOPLEFT", 10, -500); P.box:SetPoint("BOTTOMRIGHT", -10, 10)
         -- The raid's note, a line each; lines the box has no room for end in the last one it has.
         local lines = {}
-        for l in (tostring(e.note or "") .. "\n"):gmatch("(.-)\n") do
+        local note = plain(e.note)
+        P.bringT:SetText((note == "" or note:lower():find("bring", 1, true)) and "What to bring" or "Raid notes")
+        for l in (note .. "\n"):gmatch("(.-)\n") do
             for part in (l .. ";"):gmatch("(.-);") do
-                part = strtrim((part:gsub("^%s*[%-%*]%s+", "")))
+                part = strtrim((part:gsub("^%s*\226\128\162%s*", ""):gsub("^%s*[%-%*]%s+", "")))
                 if part ~= "" then lines[#lines + 1] = part end
             end
         end
@@ -456,6 +468,12 @@ function GuildOS:CreateRaidNightPage(host)
         for i, b in ipairs(P.bring) do
             local t = i <= fit and lines[i] or nil
             b.fs:SetText(t or ""); b.dot:SetShown(t ~= nil)
+            -- Too long for the box: cut at a word, and the whole note shows on hover.
+            local cut, room = t, P.leftW - 140
+            while cut and #cut > 8 and (b.fs.GetUnboundedStringWidth and b.fs:GetUnboundedStringWidth() or 0) > room do
+                cut = cut:match("^(.+)%s+%S+$") or cut:sub(1, 8)
+                b.fs:SetText(cut:gsub("[;,%s]+$", "") .. "...")
+            end
         end
     end
 
