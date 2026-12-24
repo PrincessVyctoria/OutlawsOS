@@ -92,7 +92,7 @@ do
   local _VERSION = "1.0.2-release"
 
   -- When MAJOR is changed, I should name it as LibDeflate2
-  local _MAJOR = "LibDeflate"
+  local _MAJOR = "OutlawOS-LibDeflate"   -- OutlawOS: its own name (see below)
 
   -- Update this whenever a new version, for LibStub version registration.
   -- 0 : v0.x
@@ -105,6 +105,9 @@ do
                        " Copyright (C) 2018-2021 Haoqian He." ..
                        " Licensed under the zlib License"
 
+  -- OutlawOS 2.30.02: registered under its own name. LibStub keeps the first copy of a version, and another addon's
+  -- original 1.0.2 often loaded before this one, so the lighter code here was never used (35 KB of garbage a send
+  -- in place of 1). What goes over the wire is the same.
   -- Register in the World of Warcraft library "LibStub" if detected.
   if LibStub then
     local lib, minor = LibStub:GetLibrary(_MAJOR, true)

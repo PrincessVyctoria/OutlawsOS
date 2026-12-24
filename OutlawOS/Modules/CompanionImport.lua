@@ -71,7 +71,7 @@ end
 -- The table inside a wire string's body (what follows its prefix), when it is the `fmt` asked
 -- for; nil when it is damaged or another kind.
 local function unwrap(body, fmt)
-    local LibDeflate = LibStub and LibStub("LibDeflate", true)
+    local LibDeflate = LibStub and LibStub("OutlawOS-LibDeflate", true)
     if not LibDeflate then return nil end
     local compressed = LibDeflate:DecodeForPrint(body)
     local json = compressed and LibDeflate:DecompressDeflate(compressed)
@@ -336,7 +336,7 @@ function Import:Parse(raw)
     -- Over the cap is refused before the whitespace strip copies the body.
     if #raw > ROSTER_MAX then return nil, L["The roster string is damaged. Copy it again."] end
 
-    if not (LibStub and LibStub("LibDeflate", true)) then return nil, L["LibDeflate not available."] end
+    if not (LibStub and LibStub("OutlawOS-LibDeflate", true)) then return nil, L["LibDeflate not available."] end
     -- The same gate a GOSCORE1 body passes (ReadCores): the alphabet the companion lets into Inbox.lua
     -- and a length no roster reaches, before anything is decoded. A pasted code may carry breaks.
     raw = raw:gsub("%s+", "")

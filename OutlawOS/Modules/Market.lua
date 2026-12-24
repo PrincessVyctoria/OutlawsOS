@@ -38,7 +38,7 @@ Market.CAP, Market.OLD_AFTER, Market.KEEP_OFFER = CAP, OLD_AFTER, KEEP_OFFER
 
 local AceComm = LibStub("AceComm-3.0")
 local Ser = LibStub("GuildOS-LibSerialize")
-local Deflate = LibStub("LibDeflate")
+local Deflate = LibStub("OutlawOS-LibDeflate")
 local comm = {}
 AceComm:Embed(comm)
 

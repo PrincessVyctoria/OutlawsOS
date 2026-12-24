@@ -1066,7 +1066,7 @@ end
 
 -- The wire format at the top of this file, in one place, for the export and the pack.
 local function onTheWire(payload, prefix)
-    local LibDeflate = LibStub and LibStub("LibDeflate", true)
+    local LibDeflate = LibStub and LibStub("OutlawOS-LibDeflate", true)
     if not LibDeflate then return nil, "LibDeflate not available" end
 
     local json = encode(payload)

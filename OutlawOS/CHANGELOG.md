@@ -1,3 +1,12 @@
+## 2.30.02 (24 Dec 2026) — [Fix] Lighter guild sync, also next to other addons, and a small catch-up at login
+
+- **The lighter message packing now works beside other addons.** 2.12.04 made packing and unpacking a guild message leave far less garbage, but the game shares that library between addons and keeps the first copy it loads. With another addon that carries the original, ours was never used. OutlawOS now has its own: in a test with the original loaded first, sending a 300-byte message went from 35 KB of garbage to under 1 KB, and reading one from 13 KB to 1.4 KB. What goes over the wire is the same.
+- **A login brings only what is missing.** A client now says what it already holds (alt links, the leaders' records, polls, the Bounty Board), and officers send the rest, or nothing. Before, every answered login brought all of it to the whole guild. In a test with the guild's own data, a login that lacked nothing went from about 55 KB sent by two officers to about 3 KB.
+- **The whole alt list is packed once** and sent again as it is until a link changes. Packing it took up to 126 ms.
+- **The leaders' records go out one at a time,** not all in one frame.
+- **Older versions still work:** a client before this one is answered in full, and an officer before this one answers everybody in full. The saving grows as people update, officers first.
+- **Do this:** quit WoW fully and start it again: there is a new file.
+
 ## 2.30.01 (24 Dec 2026) — [Fix] Raid Night: lighter Add by Name and sign-up rushes
 
 - **Add by Name** reads the guild roster in place instead of copying it: about 380 KB less to clean up each time it opens. Invite All only looks at who is on the list.

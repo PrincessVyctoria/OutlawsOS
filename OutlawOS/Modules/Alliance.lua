@@ -26,7 +26,7 @@ GuildOS.Alliance = Alliance
 local L = GuildOS.L
 
 local LibSerialize = LibStub("GuildOS-LibSerialize")
-local LibDeflate   = LibStub("LibDeflate")
+local LibDeflate   = LibStub("OutlawOS-LibDeflate")
 
 -- Open protocol on the shared mesh transport, same family style as CraftNet
 -- ("ChehulCraft"/CC1) and RecruitBeacon ("ChehulRecruit"/CR2).

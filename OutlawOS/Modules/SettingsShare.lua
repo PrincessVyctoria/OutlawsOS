@@ -9,7 +9,7 @@ GuildOS.SettingsShare = SS
 local L = GuildOS.L or setmetatable({}, { __index = function(_, k) return k end })
 
 local LibSerialize = LibStub("GuildOS-LibSerialize")
-local LibDeflate = LibStub("LibDeflate")
+local LibDeflate = LibStub("OutlawOS-LibDeflate")
 local PREFIX = "OOSSET1:"
 SS.MAX_BYTES = 20000
 -- Never copied: set by onboarding or tied to this character or this guild's sync.

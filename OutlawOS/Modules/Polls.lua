@@ -41,11 +41,67 @@ function Polls:Initialize()
     C_Timer.After(20 + math.random() * 20, function() GuildOS:SafeCall(function() Polls:CatchUp() end) end)
 end
 
+-- What stands for a poll as held here, so an officer can tell whether the asker lacks anything of it: the votes with
+-- their times, in any order, and whether it is closed. Past its closing day no vote is taken any more, so nothing of
+-- it can be missing but the poll itself.
+local function token(p)
+    local at = tonumber(p.closesAt)
+    if at and GetServerTime() >= at then return 1 end
+    local hash, sum = GuildOS.LoginSync.Hash, p.closed and 2 or 3
+    for voter, opt in pairs(p.votes or {}) do
+        local t = p.vat and tonumber(p.vat[voter]) or 0
+        sum = (sum + hash(tostring(voter), (t * 16 + (tonumber(opt) or 0)) % 2147483647)) % 2147483647
+    end
+    return sum
+end
+Polls.Token = token
+
+-- 2.30.02: the question carries what is held, so the answer brings only what differs. An older officer ignores it.
+function Polls:Held()
+    local h, g = {}, 0
+    for id, p in pairs(self:StateData().polls) do h[id] = token(p) end
+    for id in pairs(GuildOS.db.polls.gone) do g = (g + GuildOS.LoginSync.Hash(id)) % 2147483647 end
+    return { h = h, g = g }
+end
+
+-- Notes what an asker lacks, on top of what others asked for since the last answer. `d.h` nil: an older client, everything.
+function Polls:NoteWant(d)
+    local w = self._want
+    if not w then w = { ids = {} }; self._want = w end
+    if type(d) ~= "table" or type(d.h) ~= "table" then w.all = true; return end
+    for id, p in pairs(self:StateData().polls) do
+        if d.h[id] ~= token(p) then w.ids[id] = true end
+    end
+    if d.g ~= self:Held().g and next(GuildOS.db.polls.gone) then w.gone = true end
+end
+
+-- The answer to everybody noted: everything, some polls (`some` = true), or nil when nobody lacks anything.
+function Polls:WantData()
+    local w = self._want
+    self._want = nil
+    if not w then return nil end
+    local all = self:StateData()
+    if w.all then return all end
+    local polls = {}
+    for id in pairs(w.ids) do polls[id] = all.polls[id] end
+    if not next(polls) and not w.gone then return nil end
+    return { polls = polls, gone = w.gone and all.gone or {}, some = true }
+end
+
+-- An answer heard from another officer: what it brought is no longer ours to send.
+function Polls:NoteAnswered(d)
+    local w = self._want
+    if not w then return end
+    if not d.some then self._want = nil; return end
+    for id in pairs(type(d.polls) == "table" and d.polls or {}) do w.ids[id] = nil end
+    if type(d.gone) == "table" and next(d.gone) then w.gone = nil end
+end
+
 -- Ask for what was missed, and send my own votes on open polls.
 function Polls:CatchUp()
     if not (GuildOS.SyncService and IsInGuild and IsInGuild()) then return end
     self._pulledAt = GetServerTime()
-    GuildOS.SyncService:Publish("poll", "pull", {}, { priority = "BULK" })
+    GuildOS.SyncService:Publish("poll", "pull", self:Held(), { priority = "BULK" })
     self:SendMine()
 end
 
@@ -56,7 +112,7 @@ function Polls:PullNow()
     local now = GetServerTime()
     if now - (self._pulledAt or 0) < 45 then return false end
     self._pulledAt = now
-    GuildOS.SyncService:Publish("poll", "pull", {}, { priority = "NORMAL" })
+    GuildOS.SyncService:Publish("poll", "pull", self:Held(), { priority = "NORMAL" })
     return true
 end
 
@@ -273,11 +329,11 @@ function Polls:OnSync(env, sender)
     elseif env.act == "pull" then
         -- an officer answers, once: the first answer heard in the wait stops the others
         if GuildOS:IsOfficer() and not GuildOS.TEST_BUILD then
-            local asked = GetServerTime()
+            self:NoteWant(d)
             C_Timer.After(2 + math.random() * 8, function()
-                if (self._stateHeardAt or 0) >= asked then return end
-                GuildOS.SyncService:Publish("poll", "state", self:StateData(), { priority = "BULK" })
-                self._stateHeardAt = GetServerTime()
+                local out = self:WantData()   -- nil: another officer covered it, or nobody lacks anything
+                if out then GuildOS.SyncService:Publish("poll", "state", out, { priority = "BULK" })
+                else GuildOS.Perf:Count("guild sync polls not needed") end
             end)
         end
         -- and anyone with votes on open polls sends them, a little later, no more than once in ten minutes
@@ -286,7 +342,7 @@ function Polls:OnSync(env, sender)
             C_Timer.After(5 + math.random() * 20, function() GuildOS:SafeCall(function() self:SendMine() end) end)
         end
     elseif env.act == "state" and d then
-        self._stateHeardAt = GetServerTime()
+        self:NoteAnswered(d)
         local changed = false
         for id, at in pairs(type(d.gone) == "table" and d.gone or {}) do
             if not GuildOS.db.polls.gone[id] then GuildOS.db.polls.gone[id] = tonumber(at) or GetServerTime() end

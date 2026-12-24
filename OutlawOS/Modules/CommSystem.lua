@@ -7,7 +7,7 @@ GuildOS.CommSystem = CommSystem
 local L = GuildOS.L
 
 local LibSerialize = LibStub("GuildOS-LibSerialize")
-local LibDeflate = LibStub("LibDeflate")
+local LibDeflate = LibStub("OutlawOS-LibDeflate")
 
 -- Trial batches are small, frequent guild messages. A lower compression level avoids the
 -- expensive high-level search LibDeflate selects for short payloads; the wire format is unchanged.
@@ -224,7 +224,12 @@ function CommSystem:SendMessage(msgType, data, target, priority, kind, now)
     local encoded = LibDeflate:EncodeForWoWAddonChannel(compressed)
     perf:Stop("guild sync out " .. (kind or msgType), t, #encoded)
     if encodeStart then perf:Stop("trial sync out encode", encodeStart, #encoded, true) end
+    self:_SendEncoded(encoded, target, priority, now)
+    return encoded
+end
 
+-- The sending half: a message already packed, in one part or several.
+function CommSystem:_SendEncoded(encoded, target, priority, now)
     local len = #encoded
     if len <= 250 then
         -- Single message, no chunking needed (prefix with "S:").
@@ -499,7 +504,7 @@ function CommSystem:OnMessageReceived(msg, channel, sender)
         if channel == "GUILD" and GuildOS:IsOfficerByName(sender) then
             local ok, snap = LibSerialize:Deserialize(data)
             if ok and type(snap) == "table" and type(snap.links) == "table" and type(snap.stamps) == "table" then
-                CommSystem._altHeard = { at = GetTime(), stamps = CommSystem.MergeAltSnapshot(snap.links, snap.stamps) }
+                CommSystem:_NoteAlts(CommSystem.MergeAltSnapshot(snap.links, snap.stamps))
             end
         end
     elseif msgType == CommSystem.MSG_TYPES.SELF_ALT then
@@ -671,6 +676,7 @@ end
 -- `tick`: the routine hourly one, not a login.
 function CommSystem:RequestAllData(now, tick)
     if not IsInGuild() then return end
+    if GuildOS.LoginSync then GuildOS:SafeCall(GuildOS.LoginSync.Ask, GuildOS.LoginSync) end   -- first, what we hold (2.30.02)
     self:SendMessage(self.MSG_TYPES.REQUEST, now and "NOW" or tick and "TICK" or "ALL")
 end
 
@@ -722,9 +728,9 @@ local function answer(self)
     local st = GuildOS.State.comm
     st.answeredAt, st.answerDue = GetTime(), nil
     GuildOS.Perf:Count("guild sync request answered")
-    local officerAsked, trialFull = st.officerAsked, st.trialFull
-    st.officerAsked, st.trialFull = nil, nil
-    self:_Answer(officerAsked, trialFull)
+    local officerAsked, trialFull, askers = st.officerAsked, st.trialFull, st.askers
+    st.officerAsked, st.trialFull, st.askers = nil, nil, nil
+    self:_Answer(officerAsked, trialFull, askers)
 end
 
 function CommSystem:HandleRequest(_sender, data)
@@ -734,6 +740,8 @@ function CommSystem:HandleRequest(_sender, data)
     -- only to drop them: the largest share of OutlawOS's garbage.
     local now = GetTime()
     if _sender and not self:_NeedsAnswer(_sender, data, now) then return end
+    st.askers = st.askers or {}
+    st.askers[_sender or "?"] = true   -- "?" never sends a "have", so it is answered in full
     st.wantedAt = now   -- the newest request waiting: only what is sent after this reaches everybody who asked
     if _sender and GuildOS:IsOfficerByName(_sender) then
         st.officerAsked = true
@@ -759,7 +767,7 @@ function CommSystem:HandleRequest(_sender, data)
     end)
 end
 
-function CommSystem:_Answer(officerAsked, trialFull)
+function CommSystem:_Answer(officerAsked, trialFull, askers)
     -- 2.12.05: what every officer holds alike (alt links, bans, the roster log, the bulletin, events, leave) and the
     -- recruiting ad go out at a random moment over SHARE_SPREAD seconds. Whoever is first covers it: the others,
     -- having heard the same or newer since the request came, stay quiet. Each module compares record by record.
@@ -783,7 +791,7 @@ function CommSystem:_Answer(officerAsked, trialFull)
         end
 
         -- OutlawOS: the leaders' shared records and the check-in lists (UI/EKO.lua).
-        if GuildOS.EKO and GuildOS.EKO.AnswerRequest then GuildOS:SafeCall(GuildOS.EKO.AnswerRequest, GuildOS.EKO) end
+        if GuildOS.EKO and GuildOS.EKO.AnswerRequest then GuildOS:SafeCall(GuildOS.EKO.AnswerRequest, GuildOS.EKO, askers) end
 
         -- Officers also send the alt/main link table. This REQUEST handler
         -- is what a member's automatic login-time pull (and the periodic
@@ -791,7 +799,13 @@ function CommSystem:_Answer(officerAsked, trialFull)
         -- logs in later actually converge on altLinks without an officer
         -- having to run a manual /outlawos sync.
         if GuildOS:IsOfficer() then
-            C_Timer.After(0.5 + spread, function()
+            -- 2.30.02: not for askers who said what they hold: LoginSync sends them what they lack. Not before 4
+            -- seconds, so that "have" has arrived.
+            C_Timer.After(4 + spread, function()
+                if GuildOS.LoginSync and GuildOS.LoginSync:Covers(askers) then
+                    GuildOS.Perf:Count("guild sync alt list not needed")
+                    return
+                end
                 self:BroadcastAltLinks(since)
             end)
         end
@@ -1016,26 +1030,59 @@ end
 ----------------------------------------------------------------------
 -- Broadcast alt link table to all officers in guild
 ----------------------------------------------------------------------
+-- Which links the guild has just been sent, and when: a list can come in parts since 2.30.02, so each link has its own.
+function CommSystem:_NoteAlts(stamps)
+    local at, ts = self._altHeardAt or {}, self._altHeardT or {}
+    self._altHeardAt, self._altHeardT = at, ts
+    local now = GetTime()
+    for k, t in pairs(stamps) do at[k], ts[k] = now, tonumber(t) or 0 end
+end
+
 -- `since` (an answer to a request): not sent when another officer's list, heard since then, already says at least
 -- as much as ours. 2.12.05: the plain table for clients before the times is no longer sent beside this one; every
 -- OutlawOS since 1.41.95 reads this one, and the plain one still counts when an old client sends it.
-function CommSystem:BroadcastAltLinks(since)
+-- `have` (2.30.02): what the asker holds, from LoginSync; only what is missing goes, or nothing.
+function CommSystem:BroadcastAltLinks(since, have)
     if not GuildOS:IsOfficer() then return end
     if not IsInGuild() then return end
     local links = GuildOS.db.altLinks or {}
     local stamps = {}
     for k, t in pairs(GuildOS.db.altStamps or {}) do stamps[k] = t end
     for k in pairs(links) do stamps[k] = stamps[k] or 0 end   -- a link from before stamps: time 0
-    local h = since and self._altHeard
-    if h and h.at >= since then
+    if have then
+        links, stamps = GuildOS.LoginSync.AltMissing(have, links, stamps)
+        if not stamps then GuildOS.Perf:Count("guild sync alt list not needed"); return end
+    end
+    if since then
         local covered = true
+        local at, ts = self._altHeardAt or {}, self._altHeardT or {}
         for k, t in pairs(stamps) do
-            local ht = h.stamps[k] or h.stamps[GuildOS:LocalMemberKey(k)]   -- kept under our way of writing names
-            if not ht or ht < t then covered = false; break end
+            local lk = at[k] and k or GuildOS:LocalMemberKey(k)   -- kept under our way of writing names
+            if not at[lk] or at[lk] < since or ts[lk] < t then covered = false; break end
         end
         if covered then GuildOS.Perf:Count("guild sync answer left to another officer"); return end
     end
-    self:SendMessage(self.MSG_TYPES.ALT_LINK2, LibSerialize:Serialize({ links = links, stamps = stamps }))
+    -- Our own send answers whoever asked before it, as another officer's does.
+    self:_NoteAlts(stamps)
+    -- 2.30.02: the whole list is packed once and sent again as it is until a link changes (packing it took up to 126 ms).
+    -- The same bytes from the same officer within five minutes are also skipped by everyone who has just had them.
+    local sig
+    if not have then
+        local hash = GuildOS.LoginSync.Hash
+        local n, sums = GuildOS.LoginSync.AltDigest(stamps)
+        local sum = 0
+        for i = 1, #sums do sum = (sum * 31 + sums[i]) % 2147483647 end
+        for k, main in pairs(links) do sum = (sum + hash(tostring(main), hash(tostring(k)))) % 2147483647 end
+        sig = n .. ":" .. sum
+        if self._altSig == sig then
+            local t = GuildOS.Perf:Start()
+            self:_SendEncoded(self._altWire)
+            GuildOS.Perf:Stop("guild sync out A2", t, #self._altWire)
+            return
+        end
+    end
+    local wire = self:SendMessage(self.MSG_TYPES.ALT_LINK2, LibSerialize:Serialize({ links = links, stamps = stamps }))
+    if sig then self._altSig, self._altWire = sig, wire end
 end
 
 -- Merge a snapshot from an officer into our link table, keyed our way (#97). A link whose two

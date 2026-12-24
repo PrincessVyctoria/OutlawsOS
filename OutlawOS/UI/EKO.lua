@@ -4028,6 +4028,8 @@ if GuildOS.SyncService then
         if not GuildOS:IsOfficerByName(sender) then return end
         local db = EKO:DB()
         if not db then return end
+        EKO._heardMisc = EKO._heardMisc or {}
+        EKO._heardMisc["#bounty"] = { rev = d.rev, at = now() }
         if db.bounty and (db.bounty.rev or 0) >= d.rev then return end
         db.bounty = { text = d.text, rev = d.rev, by = d.by or sender, week = d.week }
         if EKO.journalRefresh then GuildOS:SafeCall(EKO.journalRefresh) end
@@ -4558,7 +4560,7 @@ if GuildOS.SyncService then
         if type(d) ~= "table" or type(d.kind) ~= "string" or type(d.rev) ~= "number" then return end
         if not GuildOS:IsOfficerByName(sender) then return end
         EKO._heardMisc = EKO._heardMisc or {}
-        EKO._heardMisc[d.kind] = { rev = d.rev, at = now() }   -- another officer has just sent this record
+        EKO._heardMisc[d.kind] = { rev = d.rev, at = now(), by = d.by or sender }   -- another officer has just sent this record
         if OFFICER_ONLY[d.kind] and not GuildOS:IsOfficer() then return end
         local db = EKO:DB()
         if not db then return end
@@ -4588,13 +4590,52 @@ miscEv:SetScript("OnEvent", function()
         GuildOS:SafeCall(function()
             if not GuildOS:IsOfficer() or not GuildOS.SyncService then return end
             if GuildOS.WebExtras and GuildOS.WebExtras.PublishCfg then GuildOS.WebExtras.PublishCfg() end
-            local db = EKO:DB()
-            for kind, rec in pairs(db and db.shared or {}) do
-                GuildOS.SyncService:Publish("ekomisc", "set", { kind = kind, rev = rec.rev, by = rec.by, data = rec.data }, { priority = "BULK" })
-            end
+            EKO:SendRecords(now() - 35)   -- not what another officer has sent since this login
         end)
     end)
 end)
+
+-- Sends the leaders' records to the guild, one every RECORD_GAP seconds and not all in one frame. Left out: one that
+-- another officer (or this client) has sent at this revision or newer since `since`, and with `have` (LoginSync,
+-- 2.30.02) one the asker holds already, or that only officers keep when `officer` is false.
+EKO.RECORD_GAP = 0.4
+function EKO:SendRecords(since, have, officer)
+    if not GuildOS:IsOfficer() or not GuildOS.SyncService then return end
+    local db = EKO:DB()
+    if not db then return end
+    EKO._heardMisc = EKO._heardMisc or {}
+    local merges = EKO.SharedMerge or {}
+    local list = {}
+    for kind, rec in pairs(db.shared or {}) do
+        if type(rec) == "table" and not (have and ((OFFICER_ONLY[kind] and not officer)
+            or not GuildOS.LoginSync.LacksRecord(have, kind, rec, merges[kind]))) then
+            list[#list + 1] = kind
+        end
+    end
+    if have then
+        local b, h = EKO:Bounties(), EKO._heardMisc["#bounty"]
+        local rev = b and tonumber(b.rev) or 0
+        if rev > (tonumber(have.b) or 0) and not (h and h.at >= since and h.rev >= rev) then
+            sendBounty(b)
+            EKO._heardMisc["#bounty"] = { rev = rev, at = now() }
+        end
+    end
+    local i = 0
+    local function step()
+        i = i + 1
+        local kind = list[i]
+        if not kind then return end
+        local rec = db.shared and db.shared[kind]
+        local h = EKO._heardMisc[kind]
+        local rev = type(rec) == "table" and tonumber(rec.rev) or 0
+        if type(rec) == "table" and not (h and h.at >= since and (h.rev > rev or (h.rev == rev and (not merges[kind] or h.by == rec.by)))) then
+            GuildOS.SyncService:Publish("ekomisc", "set", { kind = kind, rev = rec.rev, by = rec.by, data = rec.data }, { priority = "BULK" })
+            EKO._heardMisc[kind] = { rev = rev, at = now(), by = rec.by }
+        end
+        if list[i + 1] then C_Timer.After(EKO.RECORD_GAP, function() GuildOS:SafeCall(step) end) end
+    end
+    step()
+end
 
 -- Once per officer client, after the sync has caught up (40 seconds after login): moves the crown to the 1.45.30 rule.
 local hunterEv = CreateFrame("Frame")
@@ -12339,7 +12380,9 @@ end
 -- leader logged in, so a member who logged in later waited for the next login of each of them.
 -- Everyone sends their check-in and the lists of who has OutlawOS and the daily activity; those who may
 -- edit a record send it again, and a receiver keeps it only if the sender has the right to send it.
-function EKO:AnswerRequest()
+function EKO:AnswerRequest(askers)
+    local wanted = GuildOS.State.comm and GuildOS.State.comm.wantedAt
+    local since = now() - math.max(0, math.ceil(GetTime() - (wanted or GetTime())))   -- when the newest request came
     C_Timer.After(5 + math.random() * 15, function()
         GuildOS:SafeCall(function()
             EKO:SayHello("hello")
@@ -12351,15 +12394,14 @@ function EKO:AnswerRequest()
             local db = EKO:DB()
             if GuildOS:IsOfficer() then
                 if GuildOS.WebExtras and GuildOS.WebExtras.PublishCfg then GuildOS.WebExtras.PublishCfg() end   -- what goes on the site
-                for kind, rec in pairs(db and db.shared or {}) do
-                    -- skipped when another officer sent the same or a newer copy in the last 90 seconds
-                    local h = EKO._heardMisc and EKO._heardMisc[kind]
-                    if not (h and now() - h.at < 90 and (tonumber(rec.rev) or 0) <= h.rev) then
-                        GuildOS.SyncService:Publish("ekomisc", "set", { kind = kind, rev = rec.rev, by = rec.by, data = rec.data }, { priority = "BULK" })
-                    end
+                -- 2.30.02: askers who said what they hold get what they lack from LoginSync instead.
+                if GuildOS.LoginSync and GuildOS.LoginSync:Covers(askers) then
+                    GuildOS.Perf:Count("guild sync leaders' records not needed")
+                else
+                    EKO:SendRecords(since)
+                    local b = EKO:Bounties()
+                    if b then sendBounty(b) end
                 end
-                local b = EKO:Bounties()
-                if b then sendBounty(b) end
             end
             if GuildOS.CoreManager and GuildOS.CoreManager.AnnounceCores then GuildOS.CoreManager:AnnounceCores() end   -- cores to sign up for (officers and raid leaders)
             if EKO:CanEditAbout() then
