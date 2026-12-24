@@ -1,3 +1,12 @@
+## 2.30.03 (24 Dec 2026) — [Feature] /outlawos perf says who, when, on what computer, and what froze
+
+- **`/outlawos perf` starts with** the character, rank, time, how long they have played, the game and OutlawOS versions, the system, graphics card, display settings, frame rate, latency, where they are, and how many guild members are online.
+- **Speed test:** the game does not tell addons the processor or the memory, so a short piece of work (best of five) stands in for the processor. Two reports can be compared by it.
+- **Freeze log:** every frame over a quarter of a second, with the time, the zone, whether it was in combat, the addon that was busiest in that frame by the game's own meter, and the part of OutlawOS that was. It says so when no addon explains it. Loading screens are counted apart. It keeps the last twelve and the worst.
+- **Other addons:** the heaviest by memory, by time a frame and by worst single frame.
+- **OutlawOS:** memory cleanup, saved data, messages dropped, versions online in the guild and the last errors.
+- Nothing is sent anywhere: it is text in a box for the player to copy.
+
 ## 2.30.02 (24 Dec 2026) — [Fix] Lighter guild sync, also next to other addons, and a small catch-up at login
 
 - **The lighter message packing now works beside other addons.** 2.12.04 made packing and unpacking a guild message leave far less garbage, but the game shares that library between addons and keeps the first copy it loads. With another addon that carries the original, ours was never used. OutlawOS now has its own: in a test with the original loaded first, sending a 300-byte message went from 35 KB of garbage to under 1 KB, and reading one from 13 KB to 1.4 KB. What goes over the wire is the same.

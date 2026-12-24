@@ -1269,6 +1269,7 @@ function Perf:Stop(label, t0, bytes, timeOnly)
         local ms = clock() - t0
         row.ms = row.ms + ms
         if ms > row.max then row.max = ms end
+        if ms > (self.frameMs or 0) then self.frameLabel, self.frameMs = label, ms end   -- for the freeze log (PerfInfo)
     end
     if bytes then row.bytes = row.bytes + bytes end
     local kb0 = not timeOnly and t0 and kbAt[t0]
@@ -1281,6 +1282,7 @@ end
 
 function Perf:Reset()
     GuildOS.State.perf = { rows = {}, since = GetTime() }
+    if GuildOS.PerfInfo then GuildOS.PerfInfo:Reset() end
 end
 
 -- What /outlawos perf says: the game's own profiler when this client has one, then every label by time spent.
@@ -1371,6 +1373,7 @@ local function stepOf(field, maxMs)
     if t0 then
         local ms = debugprofilestop() - t0
         if ms > GC.maxMs then GC.maxMs = ms end
+        if ms > (Perf.frameMs or 0) then Perf.frameLabel, Perf.frameMs = "memory cleanup", ms end
         if ms > maxMs then GC[field] = math.max(16, math.floor(GC[field] / 2))
         elseif ms < maxMs / 4 then GC[field] = math.min(8192, GC[field] * 2) end
     end

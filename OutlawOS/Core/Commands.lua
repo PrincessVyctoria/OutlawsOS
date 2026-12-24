@@ -106,7 +106,7 @@ local function printHelp()
     helpLine("/outlawos errors",   L["Show recent errors"])
     helpLine("/outlawos size 1024x768", "Size the window as a smaller screen shows it (full: fill yours)")
     helpLine("/outlawos perf mem", "How much saved data each store holds")
-    helpLine("/outlawos perf [reset]", L["Where OutlawOS spends its time since login, or zero the counters"])
+    helpLine("/outlawos perf [reset]", "A report to copy: your computer, freezes, addons and where OutlawOS spends its time")
     helpLine("/outlawos senddiag [log]", "Copy send counts and what went out before a throttle warning; log shows the saved warnings")
     helpLine("/outlawos event", "Officers: each running festival's progress, and who is on an old OutlawOS")
     helpLine("/outlawos quiet", "Quiet mode: every festival song, effect, sound and splat off (again to turn it back on)")
@@ -280,9 +280,11 @@ local function handleCommand(msg)
     elseif msg == "perf" then
         -- A copy-paste box (select all, Ctrl+C), since the chat output is too long to scroll back through.
         if GuildOS.EKO and GuildOS.EKO.TextPopup then
-            local lines = GuildOS.Perf:Lines()
+            -- Who, when, on what computer and what froze first; then where the time goes.
+            local lines = GuildOS.PerfInfo and GuildOS.PerfInfo:Lines() or {}
+            for _, l in ipairs(GuildOS.Perf:Lines()) do lines[#lines + 1] = l end
             for i, l in ipairs(lines) do lines[i] = (l:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
-            GuildOS.EKO:TextPopup("OutlawOS performance", "Select all and copy, then paste it to me.", table.concat(lines, "\n"))
+            GuildOS.EKO:TextPopup("OutlawOS performance", "Select all and copy, then send it to Victoria.", table.concat(lines, "\n"))
         else
             GuildOS.Perf:Print()
         end
