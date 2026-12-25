@@ -64,7 +64,7 @@ M.EARN = { rec = 50, recWait = 7, recWeek = 3, gradMentee = 40, craft = 20, craf
 M.EARN2 = { rec = 100, recWeek = 3, gradMentee = 125, craft = 50, craftWeek = 5, bankMax = 1000, bankPer = 100, bankGoldPer = 10, ladder = { 500, 250, 100 }, cheer = 10, cheerDay = 3 }
 M.SK_MS2 = { sk3 = { 3, 50 }, sk7 = { 7, 125 }, sk14 = { 14, 250 }, sk30 = { 30, 500 } }
 M.BACK_MARKS2, M.DAILY_MARKS = 500, 25
-M.EARN_PRE = { raid = true, chd = true, chw = true, chm = true, chg = true, rfc = true, bday = true, bbc = true, day = true, spin = true, spinx = true, dgn = true, sk = true, back = true, rec = true, grad = true, craft = true, bank = true, lad = true }
+M.EARN_PRE = { xmas = true, raid = true, chd = true, chw = true, chm = true, chg = true, rfc = true, bday = true, bbc = true, day = true, spin = true, spinx = true, dgn = true, sk = true, back = true, rec = true, grad = true, craft = true, bank = true, lad = true }
 M.BOUNTY_PAY, M.BOUNTY_SLOTS = 10, 10      -- the first ten members to clear it get M.BOUNTY_PAY Marks each (the older amount; see M.BountyPay)
 M.BOUNTY_PAY2 = 100                        -- ... and 100 each from M.ODDS2_FROM on
 M.BOUNTY_PAY3, M.BOUNTY_PAY3_FROM = 25, 1797563100      -- ... and 25 each from 17 Dec 22:05 ET (the price of posting stays 100); earlier claims keep what they paid
@@ -1305,6 +1305,17 @@ function M:_Build(sliced)
                                 a.bbc[gk2] = { key = gk2, from = "the Outlaws", tier = 4, at = e.at,
                                     note = "Happy guild anniversary! Another year riding with the Outlaws." }
                             end
+                        elseif pre == "xmas" then
+                            local X = M.XMAS
+                            okc = (e.c == "xmas" and e.amt == X.marks and e.arg == X.arg and e.at >= X.from and e.at < X.to + X.late) and true or false
+                            if okc then
+                                a.bbc = a.bbc or {}
+                                for i = 1, X.crates do
+                                    local gk2 = "xm:" .. X.arg .. ":" .. i
+                                    a.bbc[gk2] = { key = gk2, from = "the Guildmaster", tier = 6, at = e.at,
+                                        note = "Merry Christmas! Thank you for spending part of it with the Outlaws." }
+                                end
+                            end
                         elseif pre == "dgn" then
                             okc = (e.c == "dgn" and e.amt == 0 and e.arg == tostring(day)) and true or false
                             if okc then a.xTok = a.xTok + 1 end
@@ -2407,6 +2418,7 @@ local function describe(e)
         if pre == "rfc" then return "Raffle entry: a free Plain crate" end
         if pre == "chd" or pre == "chw" or pre == "chm" then return "Challenges done: +" .. e.amt .. " Marks" end
         if pre == "chg" then return "Guild challenge: a free crate" end
+        if pre == "xmas" then return "Christmas gift: 5 Winter Veil crates (+" .. e.amt .. ")" end
         if pre == "bday" then return "Guild anniversary: a free Grand crate" end
         if pre == "sk" then local ms = M.SK_MS[e.c]; return "Streak Keeper: " .. (ms and ms[1] or "?") .. " days in a row (+" .. e.amt .. ")" end
         if pre == "back" then return "Welcome back bonus (+" .. e.amt .. ")" end
@@ -3528,7 +3540,7 @@ function M:SalesData(days)
                 local C = R.crates[rec.tier]
                 C.n = C.n + 1
                 if rec.src then
-                    local sk = R.free[rec.src] and rec.src or "other"
+                    local sk = R.free[rec.src] and rec.src or (rec.src == "xm" and "fest") or "other"
                     R.free[sk] = R.free[sk] + 1
                 elseif rec.from then R.free.other = R.free.other + 1
                 else R.free.paid = R.free.paid + 1 end
@@ -4161,7 +4173,31 @@ end
 -- A Plain crate for everyone who entered the Sunday raffle and did not win (once the draw is over: 3 places drawn and 15 minutes
 -- quiet), and a Grand crate on the anniversary of joining the guild (up to 3 days late), once a year.
 M.RFC_FROM = 1797724800            -- Sun 20 Dec 2026 00:00 UTC: the first raffle and the first anniversaries that count
+-- The Christmas gift: Marks and Winter Veil crates for everyone who logs in on Christmas Day 2026, once per member (alts share it).
+-- From midnight Eastern to midnight Pacific, so it is the whole of Christmas Day everywhere in the US.
+M.XMAS = { arg = "2026", marks = 250, crates = 5, from = 1798174800, to = 1798272000, late = 8 * DAY }
+-- Somebody who played on Christmas with an older version gets it when they update, up to `late` afterwards: their own ledger
+-- must hold something they did that day (the daily Marks, a crate, a spin).
+function M:XmasGift()
+    local X, t, f = M.XMAS, now(), self:MyFam()
+    if self._xmasDone or not f or t < X.from then return end
+    if t >= X.to + X.late then self._xmasDone = true; return end
+    local a = self:Calc().fam[f]
+    if a and a.earned["xmas|" .. X.arg .. "|"] then self._xmasDone = true; return end
+    if t >= X.to then
+        local d, here = self:DB(), false
+        for _, e in pairs(d and d.led[f] or {}) do if e.at >= X.from and e.at < X.to then here = true; break end end
+        if not here then self._xmasDone = true; return end
+    end
+    if self:Append({ k = "claim", c = "xmas", amt = X.marks, arg = X.arg }) then
+        self._xmasDone = true
+        GuildOS:Print("|cffffd070Marks:|r Merry Christmas! " .. X.marks .. " Marks are yours, and " .. X.crates .. " Winter Veil crates are waiting in Shop > Inventory.")
+        pcall(self.CratePopup, self, 6, "Merry Christmas!", "and " .. (X.crates - 1) .. " more, plus " .. X.marks .. " Marks. Thank you for being here!")
+    end
+end
+
 function M:OccasionCrates()
+    pcall(self.XmasGift, self)
     local f = self:MyFam()
     if not f or not GuildOSDB then return end
     local t = now()

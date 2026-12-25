@@ -1,3 +1,9 @@
+## 2.42.00 (25 Dec 2026) — A Christmas gift
+
+- Log in on Christmas Day and get 250 Marks and five Winter Veil crates. The Marks are added about a minute after you log in; the crates wait in Shop > Inventory.
+- Once per member, shared by your alts. Christmas Day runs from midnight Eastern to midnight Pacific.
+- If you played on Christmas with an older version, update by January 2 and the gift still comes, as long as OutlawOS saved something you did that day.
+
 ## 2.41.00 (24 Dec 2026) — The Now tab by rank
 
 - The Now tab puts what matters to your rank first. Recruits see how to find a Mentor, Mentors who is asking for one, Raid Marshals the next raid and waiting core sign-ups, Recruiters their applicants, Event Organizers their events, and leadership the to-dos of their role. Nothing is hidden: the rest of the page moves down.
