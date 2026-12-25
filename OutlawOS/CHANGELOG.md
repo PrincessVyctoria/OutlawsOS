@@ -1,3 +1,10 @@
+## 2.35.00 (24 Dec 2026) — [Feature] Officer Activity and a meeting report
+
+- **Officer Activity** (Inner Circle > People): what each officer did in the last 7 or 30 days: days seen online, recruits, trials decided, promotions, removals, events, polls and reports closed. An officer's characters count as one person. The Guild Master sees everyone; every other officer sees only their own line. It counts what OutlawOS can see and says so.
+- **Meeting report** (the same page): one page with the guild's numbers, read when you open it: members, recruiting and trials, raids and dungeons, community, OutlawOS itself and what is waiting for an officer. Ready to show on stream or copy for Discord.
+- The page buttons in Inner Circle shrink a little instead of running off the edge when there are many.
+- **Do this:** quit WoW fully and start it again: there is a new file.
+
 ## 2.34.00 (24 Dec 2026) — [Feature] Attunement board, thank-you notes and help for raid leaders
 
 - **Attunement board** (Raids > Audit > Attunement): who still needs the Drakefire Amulet and which of the eleven steps they are on, with who is online, so a group can be made for it. Copy for Discord included. Each member's game reports its own step; it fills up as people update.

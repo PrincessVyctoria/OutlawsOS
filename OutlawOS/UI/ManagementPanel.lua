@@ -26,6 +26,7 @@ local SUBTABS = {
     { key = "engage",   label = L["Engagement"] },
     { key = "leave",    label = L["Leave Reports"] },   -- officers read members' time-away requests
     { key = "reports",  label = "Member Reports" },            -- what members reported from the right-click menu (UI/ReportsPanel.lua)
+    { key = "staffact", label = "Officer Activity" },   -- each officer's own numbers, and the meeting report (Modules/StaffReport.lua)
     { key = "install",  label = "Install OutlawOS" },   -- guildmates not on OutlawOS, with Whisper (UI/InstallPanel.lua)
 }
 
@@ -2603,6 +2604,7 @@ function GuildOS:CreateManagementPanel(parent, _mainFrame)
         engage   = BuildEngageSub,
         leave    = BuildLeaveSub,
         reports  = function(p) return GuildOS.Reports and GuildOS.Reports:BuildSub(p) end,
+        staffact = function(p) return GuildOS.StaffReport and GuildOS.StaffReport:BuildSub(p) end,
         install  = function(p) return GuildOS.InstallCheck and GuildOS.InstallCheck:BuildSub(p) end,
         -- EKO patch (UI/EKO.lua)
         ready    = function(p) return GuildOS.EKO and GuildOS.EKO:BuildReadySub(p) end,
@@ -2740,7 +2742,7 @@ function GuildOS:CreateManagementPanel(parent, _mainFrame)
             op:ClearAllPoints(); op:SetPoint("TOPLEFT", A.host, "TOPLEFT", 0, 0); op:SetPoint("BOTTOMRIGHT", A.host, "BOTTOMRIGHT", 0, 0)
         end
         local GROUPS = {
-            people = { { "chatlookup", "Chat Lookup" }, { "ready", L["Ready for Review"] }, { "circle", L["Inner Circle"] }, { "suggest", L["Suggestions"] }, { "engage", L["Engagement"] }, { "leave", L["Leave Reports"] }, { "install", "Install OutlawOS" } },
+            people = { { "chatlookup", "Chat Lookup" }, { "ready", L["Ready for Review"] }, { "circle", L["Inner Circle"] }, { "suggest", L["Suggestions"] }, { "engage", L["Engagement"] }, { "leave", L["Leave Reports"] }, { "staffact", "Officer Activity" }, { "install", "Install OutlawOS" } },
             admin = { { "deskfull", L["Outlaw Desk"] }, { "toolkit", L["Toolkit"] }, { "quick", L["Quick Tools"] }, { "motd", L["MOTD / Info"] },
                 { "presets", L["Presets"] }, { "ban", L["Ban List"] }, { "log", L["Audit Log"] }, { "reports", "Member Reports" }, { "problems", "Problem Reports" } },
             office = { { "office", L["The Office"] } },
@@ -2753,7 +2755,7 @@ function GuildOS:CreateManagementPanel(parent, _mainFrame)
         A.phT = T(A.peopleHead, 22, K.HEAD, "serifBold"); A.phT:SetPoint("TOPLEFT", 72, -12); A.phT:SetText(L["PEOPLE"])
         A.phS = T(A.peopleHead, 14, K.IVORY); A.phS:SetPoint("TOPLEFT", A.phT, "BOTTOMLEFT", 0, -4)
         A.phS:SetText(L["Manage your members, promotions and guild activity."])
-        for _, k in ipairs({ "chatlookup", "ready", "circle", "suggest", "engage", "leave" }) do
+        for _, k in ipairs({ "chatlookup", "ready", "circle", "suggest", "engage", "leave", "staffact" }) do
             local info = parent.subPanels[k]
             if info then info.panel:ClearAllPoints(); info.panel:SetPoint("TOPLEFT", A.host, "TOPLEFT", 0, -110); info.panel:SetPoint("BOTTOMRIGHT", A.host, "BOTTOMRIGHT", 0, 0) end
         end
@@ -2779,6 +2781,7 @@ function GuildOS:CreateManagementPanel(parent, _mainFrame)
             local x = 10
             local chipY, chipH = -10, 40
             if group == "people" then x, chipY, chipH = 18, -60, 34 end
+            local shown, x0 = {}, x
             for _, c in ipairs(GROUPS[group] or {}) do
                 if chipOk(c[1]) then
                     local b = A.chips[c[1]]
@@ -2811,7 +2814,18 @@ function GuildOS:CreateManagementPanel(parent, _mainFrame)
                     if group == "people" then b:SetFrameLevel(A.peopleHead:GetFrameLevel() + 5) end
                     b:SetFace(c[1] == cur and "ld_btn_gold" or "ld_btn_dark")
                     x = x + b:GetWidth() + 10
+                    shown[#shown + 1] = b
                 end
+            end
+            -- More chips than the row has room for: smaller letters and gaps, so the last one is never cut off.
+            local room = (A.host:GetWidth() or 0) - x0
+            local tight = room > 200 and x - x0 > room
+            x = x0
+            for _, b in ipairs(shown) do
+                Art.SetSerif(b.label, tight and 14 or 17, "", "serif")
+                if tight then b:Fit(60); b:SetWidth(b:GetWidth() - 10) end
+                b:ClearAllPoints(); b:SetPoint("TOPLEFT", A.host, "TOPLEFT", x, chipY)
+                x = x + b:GetWidth() + (tight and 5 or 10)
             end
         end
         A.sel = { people = "ready", admin = "deskfull", office = "office" }
@@ -3171,7 +3185,7 @@ function GuildOS:CreateManagementPanel(parent, _mainFrame)
         if Art.OnFontsRedrawn then Art.OnFontsRedrawn(A.desk, function() H.Draw() end) end
 
         -- Deep links and EKO's own jumps land in the right view.
-        local GROUP_OF = { chatlookup = "people", ready = "people", circle = "people", suggest = "people", engage = "people", leave = "people", install = "people",
+        local GROUP_OF = { chatlookup = "people", ready = "people", circle = "people", suggest = "people", engage = "people", leave = "people", install = "people", staffact = "people",
             desk = "admin", toolkit = "admin", quick = "admin", motd = "admin", presets = "admin", ban = "admin", log = "admin", reports = "admin", office = "office" }
         local deepSelect = function(key, filter)
             local tkSub = type(key) == "string" and key:match("^tk:(.+)$")
