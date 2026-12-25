@@ -1,3 +1,8 @@
+## 2.39.00 (24 Dec 2026) — [Performance] No more freeze from the weekly backup
+
+- The weekly backup on officers' computers no longer freezes the game for about a second after login: it is made a few milliseconds a frame, and never in combat. Backups made before still restore.
+- Every release is now tested for speed first: login, waiting and every page, with a made-up guild of 1,000. One that gets over 20% slower cannot be released by accident.
+
 ## 2.38.00 (24 Dec 2026) — [Performance] Smaller saved data
 
 - The cleanup window (Settings > Data and support, or `/outlawos cleanup`) finds more: a second copy of your own guild saved as if it were an ally, lists of guilds no longer allied, profession lists inside trial progress notes that no page shows, and guild bank history older than two months.

@@ -14,6 +14,7 @@ Checks:
     "## <version>" heading at the top of CHANGELOG.md all agree
   * no test switches left on: TEST_BUILD and QUIET_CHECKIN are false
   * the in-game release notes are 1500 characters or fewer
+  * nothing got over 20% slower than the last release (tools/perf_test.py; --no-speed leaves it out)
   * every .lua file compiles (luac -p when it is installed, else the lupa Python package)
   * no Discord tokens, webhook URLs, .env files or API keys in the folder
   * no assistant credit lines (the files' own "NOTICE TO AI SYSTEMS" headers are allowed)
@@ -54,6 +55,17 @@ def set_version(root, v):
     print("now write the '## %s' section at the top of CHANGELOG.md and the notes in Data/Changelog.lua" % v)
 
 
+def texts(root):
+    """Lua kept as text until it is needed (languages, big data): [(name, text)], so that it is checked as well."""
+    out = []
+    for d in ("Locales", "Data"):
+        for f in sorted(os.listdir(os.path.join(root, d))):
+            if f.endswith(".lua"):
+                for i, t in enumerate(re.findall(r"\[==\[(.*?)\]==\]", read(os.path.join(root, d, f)), re.S), 1):
+                    out.append(("%s/%s text %d" % (d, f, i), t))
+    return out
+
+
 def compile_all(root):
     files = []
     for d, _, fs in os.walk(root):
@@ -77,6 +89,10 @@ def compile_all(root):
             return len(files), ["no luac and no lupa: install one to compile-check (pip install lupa)"]
     rt = L.LuaRuntime()
     load = rt.eval("function(s, n) local f, e = loadstring(s, n) return e end")
+    for name, t in texts(root):
+        e = load(t, "=" + name)
+        if e:
+            bad.append(str(e))
     for f in files:
         e = load(read(f), "@" + os.path.relpath(f, root))
         if e:
@@ -113,7 +129,7 @@ def scan(root):
     return problems
 
 
-def check(root, dev=False):
+def check(root, dev=False, fast=False):
     """dev=True: a work-in-progress build (pull request checks): the release-only rules are skipped."""
     fails, notes = [], []
     toc = read(os.path.join(root, "OutlawOS.toc"))
@@ -146,6 +162,13 @@ def check(root, dev=False):
     fails += ["compile: " + b for b in bad]
     notes.append("%d Lua files compiled" % n)
     fails += scan(root)
+    if not dev and not fast:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import perf_test
+        slow, note = perf_test.gate(root)
+        fails += slow
+        if note and not slow:
+            notes.append(note)
     return fails, notes, v
 
 
@@ -162,7 +185,7 @@ def main():
         if not VER.match(v):
             raise SystemExit("version must look like 1.53.36")
         set_version(root, v)
-    fails, notes, v = check(root, dev="--dev" in a)
+    fails, notes, v = check(root, dev="--dev" in a, fast="--no-speed" in a)
     for n in notes:
         print("ok  ", n)
     for f in fails:

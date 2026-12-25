@@ -12,6 +12,7 @@ local LibSerialize = LibStub("GuildOS-LibSerialize")
 local LibDeflate = LibStub("OutlawOS-LibDeflate")
 
 local PREFIX = "GOSBKP1:"   -- format/version tag
+local PREFIX2 = "GOSBKP2:"  -- the same, squeezed piece by piece (";" between them): the weekly one (2.39.00)
 Backup.SKIP = { marketItems = true, allianceData = true }
 
 ----------------------------------------------------------------------
@@ -35,11 +36,25 @@ end
 ----------------------------------------------------------------------
 function Backup:Decode(text)
     if not text or text == "" then return nil, "empty" end
+    local ser
+    local pieces = strtrim(text):match("^" .. PREFIX2 .. "(.+)$")
+    if pieces then
+        local out = {}
+        for piece in pieces:gmatch("[^;]+") do
+            local c = LibDeflate:DecodeForPrint(piece)
+            out[#out + 1] = c and LibDeflate:DecompressDeflate(c)
+            if not out[#out] then return nil, "decompress" end
+        end
+        ser = table.concat(out)
+        local ok, data = LibSerialize:Deserialize(ser)
+        if not ok or type(data) ~= "table" then return nil, "deserialize" end
+        return data, nil
+    end
     local payload = strtrim(text):match("^" .. PREFIX .. "(.+)$")
     if not payload then return nil, "bad_format" end
     local compressed = LibDeflate:DecodeForPrint(payload)
     if not compressed then return nil, "decode" end
-    local ser = LibDeflate:DecompressDeflate(compressed)
+    ser = LibDeflate:DecompressDeflate(compressed)
     if not ser then return nil, "decompress" end
     local ok, data = LibSerialize:Deserialize(ser)
     if not ok or type(data) ~= "table" then return nil, "deserialize" end
@@ -174,8 +189,14 @@ function Backup:Snapshot(reason, manual)
     if not manual and list[1] and t - (list[1].ts or 0) < self.SNAPSHOT_EVERY then return nil, "recent" end
     local str = self:Export()
     if not str then return nil, "export" end
+    return self:Keep(str, reason)
+end
+
+-- Put a finished copy with the others. Returns the entry, or nil and why.
+function Backup:Keep(str, reason)
+    local list = self:Snapshots()
     if #str > self.SNAPSHOT_MAX_BYTES then return nil, "big" end
-    table.insert(list, 1, { ts = t, reason = reason or "automatic", text = str, size = #str })
+    table.insert(list, 1, { ts = nowTs(), reason = reason or "automatic", text = str, size = #str })
     -- Keep the newest automatic ones, and two of the "before a restore" ones.
     local keepAuto, keepBefore, out = 0, 0, {}
     for _, e in ipairs(list) do
@@ -191,6 +212,57 @@ function Backup:Snapshot(reason, manual)
     for i = #list, 1, -1 do list[i] = nil end
     for i, e in ipairs(out) do list[i] = e end
     return list[1]
+end
+
+-- The weekly copy, a few milliseconds a frame (2.39.00). It was done in one frame 75 seconds after an officer's login,
+-- which froze the game once a week. First the data is copied, a table at a time, so that what changes meanwhile cannot
+-- tear it; then it is written out and squeezed in pieces. Nothing runs in combat. done(entry or nil, why).
+Backup.PIECE = 12288
+function Backup:SnapshotSlowly(reason, done)
+    if self.slow then return end
+    local db, key = GuildOS.db, GuildOS.guildKey
+    local clock = debugprofilestop or function() return 0 end
+    local t0 = 0
+    local function rest() if clock() - t0 > 3 then coroutine.yield() end end
+    local co = coroutine.create(function()
+        local copy, queue = {}, {}
+        for k, v in pairs(db) do
+            if not self.SKIP[k] then
+                if type(v) == "table" then local n = {}; copy[k] = n; queue[#queue + 1] = v; queue[#queue + 1] = n else copy[k] = v end
+            end
+        end
+        while #queue > 0 do
+            local to, from = table.remove(queue), table.remove(queue)
+            for k, v in pairs(from) do
+                if type(v) == "table" then local n = {}; to[k] = n; queue[#queue + 1] = v; queue[#queue + 1] = n else to[k] = v end
+            end
+            rest()
+        end
+        local write = LibSerialize:SerializeAsyncEx({ yieldCheck = function() return clock() - t0 > 3 end }, copy)
+        local finished, ser
+        repeat finished, ser = write(); if not finished then coroutine.yield() end until finished
+        copy = nil
+        local out = {}
+        for i = 1, #ser, self.PIECE do
+            coroutine.yield()
+            out[#out + 1] = LibDeflate:EncodeForPrint(LibDeflate:CompressDeflate(ser:sub(i, i + self.PIECE - 1), { level = 3 }))
+        end
+        coroutine.yield()
+        return PREFIX2 .. table.concat(out, ";")
+    end)
+    self.slow = CreateFrame("Frame")
+    self.slow:SetScript("OnUpdate", function(f)
+        if InCombatLockdown and InCombatLockdown() then return end
+        t0 = clock()
+        local ok, str = coroutine.resume(co)
+        if ok and coroutine.status(co) ~= "dead" then return end
+        f:SetScript("OnUpdate", nil)
+        Backup.slow = nil
+        if not ok then GuildOS:RecordError("backup: " .. tostring(str)) return done and done(nil, "error") end
+        if GuildOS.guildKey ~= key then return end
+        local e, why = Backup:Keep(str, reason)
+        if done then done(e, why) end
+    end)
 end
 
 function Backup:RestoreSnapshot(index)
@@ -225,12 +297,14 @@ snapEv:SetScript("OnEvent", function()
             GuildOSDB._snapBig = GuildOSDB._snapBig or {}
             local big = GuildOSDB._snapBig[GuildOS.guildKey]
             if big and nowTs() - big < Backup.SNAPSHOT_EVERY then return end
-            local e, why = Backup:Snapshot("automatic")
+            if list[1] and nowTs() - (list[1].ts or 0) < Backup.SNAPSHOT_EVERY then return end
+            Backup:SnapshotSlowly("automatic", function(e, why)
             if not e and why == "big" then GuildOSDB._snapBig[GuildOS.guildKey] = nowTs() end
             if not e and why == "big" and not Backup.toldBig then
                 Backup.toldBig = true
                 GuildOS:Print(L["Your guild's data is too big for an automatic snapshot. Use Backup in Settings to copy it by hand."])
             end
+            end)
         end)
     end)
 end)
