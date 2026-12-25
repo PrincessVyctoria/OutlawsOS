@@ -4408,7 +4408,7 @@ function M:Init()
             M:Publish("pull", { h = M:LedgerDigest(), cap = M.LEDGER_MAX }, "BULK")
             -- once an hour, for an entry that was lost on the way; clients before 2.12.06 do not answer it
             if C_Timer.NewTicker then
-                C_Timer.NewTicker(3600, function()
+                GuildOS.Compat.NewTicker(3600, function()
                     C_Timer.After(math.random() * 600, function() pcall(function() M:Publish("have", { h = M:LedgerDigest(), cap = M.LEDGER_MAX }, "BULK") end) end)
                 end)
             end
@@ -4417,7 +4417,7 @@ function M:Init()
             pcall(M.CrateRemind, M)
             pcall(M.AlertNotice, M)
         end)
-        if C_Timer.NewTicker then C_Timer.NewTicker(600, function() pcall(M.WagerTick, M) end); C_Timer.NewTicker(1800, function() pcall(M.EarnAuto, M) end); C_Timer.NewTicker(60, function() pcall(M.DungeonCheck, M) end); C_Timer.NewTicker(120, function() pcall(M.CrateRemind, M); pcall(M.VoucherRemind, M) end) end
+        if C_Timer.NewTicker then GuildOS.Compat.NewTicker(600, function() pcall(M.WagerTick, M) end); GuildOS.Compat.NewTicker(1800, function() pcall(M.EarnAuto, M) end); GuildOS.Compat.NewTicker(60, function() pcall(M.DungeonCheck, M) end); GuildOS.Compat.NewTicker(120, function() pcall(M.CrateRemind, M); pcall(M.VoucherRemind, M) end) end
     end
 end
 
@@ -4432,7 +4432,7 @@ f:SetScript("OnEvent", function() C_Timer.After(6, function() pcall(M.Init, M) e
 do
     local seenAt = {}
     local lf = CreateFrame("Frame")
-    lf:RegisterEvent("CHAT_MSG_SYSTEM")
+    GuildOS.Compat.Share(lf, "CHAT_MSG_SYSTEM")
     lf:SetScript("OnEvent", function(_, _, msg)
         if type(msg) ~= "string" then return end
         local name = msg:gsub("|H.-|h(.-)|h", "%1"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):match("^%[?([^%]%s]+)%]? has come online")

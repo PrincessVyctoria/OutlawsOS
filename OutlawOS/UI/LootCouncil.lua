@@ -191,7 +191,7 @@ function GuildOS:ShowLootCouncil()
     frame = frame or build()
     frame:Show()
     -- The seconds left, while the window is open.
-    if not ticker then ticker = C_Timer.NewTicker(1, refresh) end
+    if not ticker then ticker = GuildOS.Compat.NewTicker(1, refresh) end
     refresh()
 end
 

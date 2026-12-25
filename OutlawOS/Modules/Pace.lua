@@ -18,7 +18,8 @@ Pace.CHECK = 5            -- seconds between two looks at the frame rate
 Pace.SLOW_FPS, Pace.LOW_FPS, Pace.LOW_SHARE = 20, 40, 0.5   -- under 20, or under 40 and half of what is usual here
 Pace.BOSS_MAX = 20 * 60   -- a fight whose end was never heard is over by then
 Pace.READ_MS = 3          -- the most one frame gives to waiting messages
-Pace.SEND_GAP = { full = 0.4, slow = 1.5 }
+Pace.SEND_GAP = { full = 0.4, slow = 1.5, crowd = 0.55 }
+Pace.CROWD = 100          -- guildmates online
 Pace.IN_MAX = 3000        -- waiting messages; past it the oldest are read even in a fight
 
 Pace.state = "full"
@@ -48,6 +49,9 @@ local worker
 function Pace:Decide()
     local want = "full"
     if self.boss then want = "boss" elseif self.dropped or self:Low() then want = "slow" end
+    -- With a crowd on, everybody's background sending is spaced a little: it reaches everybody else at once.
+    local _, on = (GetNumGuildMembers or function() end)()
+    self.crowd = (tonumber(on) or 0) >= self.CROWD
     if want == self.state then return end
     self.state = want
     if want ~= "full" then self.stats[want] = self.stats[want] + 1 end
@@ -88,7 +92,7 @@ end
 -- A newer one of these says all the older did.
 local LATEST = { MP = true, BC = true, RQ = true, RI = true, LG = true, RE = true, VR = true, WL = true }
 function Pace:HoldOut(msgType, data, target, priority, kind, now)
-    if self.state == "full" and #self.outbox == 0 then return false end
+    if self.state == "full" and #self.outbox == 0 and not self.crowd then return false end
     if target or now or (priority and priority ~= "BULK") or self.sending then return false end
     self.stats.heldOut = self.stats.heldOut + 1
     local item = { msgType, data, priority, kind }
@@ -130,7 +134,7 @@ worker:SetScript("OnUpdate", function(f, e)
     end
     if waiting == 0 then Pace.inFrom, Pace.inTo = 1, 0 end
     Pace.acc = (Pace.acc or 0) + e
-    if Pace.state ~= "boss" and Pace.outbox[1] and not any and Pace.acc >= (Pace.SEND_GAP[Pace.state] or 1) then
+    if Pace.state ~= "boss" and Pace.outbox[1] and not any and Pace.acc >= (Pace.SEND_GAP[Pace.crowd and Pace.state == "full" and "crowd" or Pace.state] or 1) then
         Pace.acc = 0
         local o = table.remove(Pace.outbox, 1)
         Pace.sending = true

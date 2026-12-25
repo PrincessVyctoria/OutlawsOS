@@ -98,7 +98,7 @@ end
 function Market.StartItemWalk()
   if ticker or not DB() then return end
   if db.next > MAX_ID then return end
-  ticker = C_Timer.NewTicker(STEP, Step)
+  ticker = GuildOS.Compat.NewTicker(STEP, Step)
 end
 
 -- answers to the walk, and any item another addon or the game loaded: one table lookup

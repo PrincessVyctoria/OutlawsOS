@@ -58,7 +58,7 @@ end
 
 -- How many bosses the Groups tab's guide lists for a dungeon (rares left out), for "full clear".
 local function guideCount(name)
-    local guide = GuildOS.DungeonGuide
+    local guide = GuildOS:Lazy("DungeonGuide")
     if type(guide) ~= "table" then return nil end
     local key = slug(name)
     if key == "" then return nil end

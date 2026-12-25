@@ -79,7 +79,7 @@ function ChatTweaks:Initialize()
     self._cache = {}
 
     local f = CreateFrame("Frame")
-    GuildOS.Compat.RegisterEvent(f, "GUILD_ROSTER_UPDATE")
+    GuildOS.Compat.Share(f, "GUILD_ROSTER_UPDATE")
     -- A pass over the whole roster: at most one every ROSTER_GAP seconds (issue #324).
     -- 2.12.05: and only when somebody joined or left, else once in CACHE_EVERY seconds: a member's class, level, rank
     -- and role rarely change, and the game says "roster changed" for every login and zone.

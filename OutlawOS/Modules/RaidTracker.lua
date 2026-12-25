@@ -258,7 +258,7 @@ function RaidTracker:Initialize()
     local frame = CreateFrame("Frame")
     GuildOS.Compat.RegisterEvent(frame, "ZONE_CHANGED_NEW_AREA")
     GuildOS.Compat.RegisterEvent(frame, "RAID_ROSTER_UPDATE")
-    GuildOS.Compat.RegisterEvent(frame, "GROUP_ROSTER_UPDATE")
+    GuildOS.Compat.Share(frame, "GROUP_ROSTER_UPDATE")
     GuildOS.Compat.RegisterEvent(frame, "ENCOUNTER_START")
     GuildOS.Compat.RegisterEvent(frame, "ENCOUNTER_END")
     GuildOS.Compat.RegisterEvent(frame, "PLAYER_ENTERING_WORLD")
@@ -431,7 +431,7 @@ end
 
 -- Periodic snapshots every 5 minutes
 function RaidTracker:StartSnapshots()
-    self.snapshotTimer = C_Timer.NewTicker(300, function()
+    self.snapshotTimer = GuildOS.Compat.NewTicker(300, function()
         if self.trackingActive then
             self:TakeSnapshot("periodic")
         end

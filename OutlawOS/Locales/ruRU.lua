@@ -3,6 +3,8 @@
 -- One of the game's ten languages (#104). Machine-translated; corrections from players welcome.
 ----------------------------------------------------------------------
 if GuildOS.Locale ~= "ruRU" then return end
+-- Text until it is this client's language (2.37.00): the other nine are not read through at login.
+assert(loadstring([==[
 local L = GuildOS.L
 
 L["  %d. %s — %d items (%d epics, %.0f%%)"] = "  %d. %s — %d предм. (%d эпич., %.0f%%)"
@@ -3269,3 +3271,4 @@ L["from %s · you accepted"] = "от %s · вы приняли"
 L["skill %d"] = "уровень %d"
 L["trade and mail in one click"] = "обмен и почта в один клик"
 L["you craft"] = "вы умеете"
+]==], "Locales/ruRU"))()

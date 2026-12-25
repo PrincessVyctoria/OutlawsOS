@@ -521,6 +521,9 @@ local function BuildFrame()
                 afterCombat:RegisterEvent("PLAYER_REGEN_ENABLED")
             end
             f:Hide()
+            -- Not seen again until somebody asks for it: its pictures go, and the next opening builds it anew.
+            for _, r in ipairs({ f:GetRegions() }) do if r.SetTexture then r:SetTexture(nil) end end
+            GuildOS.onboardingFrame = nil
         end
     end)
 

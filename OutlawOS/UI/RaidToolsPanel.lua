@@ -204,7 +204,7 @@ end
 -- The queue moves as people fall and get up, so the Cooldowns sub-tab redraws itself while it is shown.
 local function KeepLive(panel)
     if panel.liveTicker then return end
-    panel.liveTicker = C_Timer.NewTicker(2, function(ticker)
+    panel.liveTicker = GuildOS.Compat.NewTicker(2, function(ticker)
         if not panel:IsVisible() then
             ticker:Cancel()
             panel.liveTicker = nil

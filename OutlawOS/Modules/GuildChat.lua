@@ -208,7 +208,7 @@ end
 
 function GuildChat:Initialize()
     local f = CreateFrame("Frame")
-    GuildOS.Compat.RegisterEvent(f, "CHAT_MSG_GUILD")
+    GuildOS.Compat.Share(f, "CHAT_MSG_GUILD")
     -- The server's channels: a new line, older ones arriving, a channel made or
     -- removed, the list arriving. Absent where there are none.
     GuildOS.Compat.RegisterEvent(f, "CLUB_MESSAGE_ADDED", true)

@@ -2,7 +2,8 @@
 -- game's tooltip (Groups tab, dungeon page). Taken from the AtlasLootClassic tables for Forever
 -- (forever.lua, then data.lua). A drop not listed here stays text. Names are English.
 
-GuildOS.DropItemIds = {
+-- Kept as text until a page asks (GuildOS:Lazy, Core/Compat.lua).
+GuildOS.LazyText.DropItemIds = [==[return {
     ["Abomination Bones"] = 271205,
     ["Abomination Chain"] = 274385,
     ["Ace of Beasts"] = 19227,
@@ -1099,4 +1100,4 @@ GuildOS.DropItemIds = {
     ["Zarmok's Plated Signet"] = 275000,
     ["Zealot Plate"] = 274651,
     ["Zum'rah's Vexing Cane"] = 18082,
-}
+}]==]

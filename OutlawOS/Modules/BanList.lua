@@ -267,7 +267,7 @@ end
 
 function BanList:_SetupDetection()
     local f = CreateFrame("Frame")
-    GuildOS.Compat.RegisterEvent(f, "CHAT_MSG_SYSTEM")
+    GuildOS.Compat.Share(f, "CHAT_MSG_SYSTEM")
     GuildOS.Compat.RegisterEvent(f, "CHAT_MSG_WHISPER")
     -- give the db time to load before trusting cold-login join spam
     self._ready = false

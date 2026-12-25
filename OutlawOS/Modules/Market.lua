@@ -1041,7 +1041,7 @@ end
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
 ev:RegisterEvent("PLAYER_GUILD_UPDATE")
-ev:RegisterEvent("GUILD_ROSTER_UPDATE")
+GuildOS.Compat.Share(ev, "GUILD_ROSTER_UPDATE")
 local rosterQueued, lastRoster = false, -1e9
 ev:SetScript("OnEvent", function(_, event)
   if event == "PLAYER_LOGIN" then
@@ -1061,7 +1061,7 @@ ev:SetScript("OnEvent", function(_, event)
   end
 end)
 
-C_Timer.NewTicker(3600, function() Market.Purge(); Market.CheckMine(); Market.Changed() end)
+GuildOS.Compat.NewTicker(3600, function() Market.Purge(); Market.CheckMine(); Market.Changed() end)
 
 -- the item a typed name means, when the client knows that exact name, or nil
 function Market.ExactItem(text)

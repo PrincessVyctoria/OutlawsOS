@@ -3205,7 +3205,7 @@ function GuildOS:CreateGroupsPanel(parent)
                 end
             end
         end
-        for name, id in pairs(GuildOS.DropItemIds or {}) do
+        for name, id in pairs(GuildOS:Lazy("DropItemIds") or {}) do
             if not index[name] then index[name] = { link = "item:" .. id } end
         end
         return index
@@ -3334,7 +3334,7 @@ function GuildOS:CreateGroupsPanel(parent)
 
     local function paintDetail(id)
         local it = Cat.byId[id]
-        local guide = (GuildOS.DungeonGuide and GuildOS.DungeonGuide[id]) or {}
+        local guide = (GuildOS:Lazy("DungeonGuide") or {})[id] or {}
         local back = acquire("dback", function() return UI:CreateButton(content, "", 100, 22) end)
         back.label:SetText(L["< Back"])
         back:SetWidth(math.max(80, math.ceil(back.label:GetStringWidth() or 0) + 18))

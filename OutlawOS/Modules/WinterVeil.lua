@@ -798,7 +798,7 @@ function WV:Initialize()
         end
     end)
     if C_Timer and C_Timer.NewTicker then
-        C_Timer.NewTicker(300, function() GuildOS:SafeCall(WV._AutoDraw, WV) end)
+        GuildOS.Compat.NewTicker(300, function() GuildOS:SafeCall(WV._AutoDraw, WV) end)
     end
 end
 

@@ -5,6 +5,8 @@
 -- bottino...), read from the itIT client's own data; corrections from players welcome.
 ----------------------------------------------------------------------
 if GuildOS.Locale ~= "itIT" then return end
+-- Text until it is this client's language (2.37.00): the other nine are not read through at login.
+assert(loadstring([==[
 local L = GuildOS.L
 
 -- Core/Commands.lua
@@ -3413,3 +3415,4 @@ L["from %s · you accepted"] = "da %s · l'hai accettato"
 L["skill %d"] = "livello %d"
 L["trade and mail in one click"] = "scambio e posta in un clic"
 L["you craft"] = "lo fai tu"
+]==], "Locales/itIT"))()

@@ -2,6 +2,8 @@
 -- Guild OS - Português (Brasil)
 ----------------------------------------------------------------------
 if GuildOS.Locale ~= "ptBR" then return end
+-- Text until it is this client's language (2.37.00): the other nine are not read through at login.
+assert(loadstring([==[
 local L = GuildOS.L
 
 -- Core/Commands.lua
@@ -3454,3 +3456,4 @@ L["from %s · you accepted"] = "de %s · você aceitou"
 L["skill %d"] = "nível %d"
 L["trade and mail in one click"] = "troca e correio em 1 clique"
 L["you craft"] = "você faz"
+]==], "Locales/ptBR"))()

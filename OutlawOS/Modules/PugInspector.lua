@@ -303,7 +303,7 @@ end
 function PugInspector:_SetupEvents()
     if self._eventFrame then return end
     local f = CreateFrame("Frame")
-    GuildOS.Compat.RegisterEvent(f, "GROUP_ROSTER_UPDATE")
+    GuildOS.Compat.Share(f, "GROUP_ROSTER_UPDATE")
     f:SetScript("OnEvent", function() PugInspector:_OnGroupUpdate() end)
     self._eventFrame = f
 end

@@ -3,6 +3,8 @@
 -- One of the game's ten languages (#104). Machine-translated; corrections from players welcome.
 ----------------------------------------------------------------------
 if GuildOS.Locale ~= "zhCN" then return end
+-- Text until it is this client's language (2.37.00): the other nine are not read through at login.
+assert(loadstring([==[
 local L = GuildOS.L
 
 L["  %d. %s — %d items (%d epics, %.0f%%)"] = "  %d. %s — %d 件物品（%d 件史诗，%.0f%%）"
@@ -3269,3 +3271,4 @@ L["from %s · you accepted"] = "来自 %s · 你已接受"
 L["skill %d"] = "技能 %d"
 L["trade and mail in one click"] = "交易和邮件一键完成"
 L["you craft"] = "你会做"
+]==], "Locales/zhCN"))()

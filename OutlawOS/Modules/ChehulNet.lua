@@ -301,7 +301,7 @@ function CN:Start()
             C_Timer.After(5, function() CN:Announce() end)
         end
         if C_Timer.NewTicker then
-            CN.ticker = C_Timer.NewTicker(CN.HELLO_INTERVAL, function()
+            CN.ticker = GuildOS.Compat.NewTicker(CN.HELLO_INTERVAL, function()
                 CN:Prune()
                 CN:Announce()
             end)

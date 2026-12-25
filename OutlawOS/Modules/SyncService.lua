@@ -162,6 +162,44 @@ function SyncService:On(domain, fn)
 end
 
 ----------------------------------------------------------------------
+-- One officer is enough (2.37.00). Each login used to bring the guild's settings, the Gazette, the raid cores to sign up
+-- for and the founding from every officer online, all the same. What was just said to the whole guild, by anybody and
+-- word for word the same, is not said again within SAME_FOR seconds, unless somebody has asked since.
+----------------------------------------------------------------------
+SyncService.SAME = { guildcfg = true, webcfg = true, ekogazette = true, founding = true, ["core.roster"] = true }
+SyncService.SAME_FOR = 120
+local said, saidN = {}, 0
+-- A number for a table's contents; the order of its keys does not matter. nil for a very big one.
+local function sumOf(v, budget)
+    local hash = GuildOS.LoginSync and GuildOS.LoginSync.Hash
+    if not hash then return nil end
+    if type(v) ~= "table" then return hash(tostring(v)) end
+    local sum = 17
+    for k, x in pairs(v) do
+        budget.n = budget.n + 1
+        if budget.n > 300 then return nil end
+        local s = sumOf(x, budget)
+        if not s then return nil end
+        sum = (sum + hash(tostring(k), s % 65521 + 7)) % 2147483647
+    end
+    return sum
+end
+-- The time of the change counts too: a switch turned on, off and on again within the minute is told each time.
+local function sameKey(domain, action, data, rev)
+    if domain == "core.roster" and action ~= "announce" then return nil end
+    local s = sumOf(data, { n = 0 })
+    return s and (domain .. "|" .. tostring(action) .. "|" .. tostring(rev) .. "|" .. s) or nil
+end
+local function noteSaid(key)
+    if not key then return end
+    if not said[key] then
+        saidN = saidN + 1
+        if saidN > 200 then wipe(said); saidN = 1 end
+    end
+    said[key] = GetTime()
+end
+
+----------------------------------------------------------------------
 -- Publish an envelope to the guild (or a single target).
 -- opts (all optional):
 --   target     send to a single player (WHISPER) instead of GUILD
@@ -177,6 +215,15 @@ end
 function SyncService:Publish(domain, action, data, opts)
     if not IsInGuild() then return nil end
     opts = opts or {}
+    if self.SAME[domain] and not opts.target then
+        local key = sameKey(domain, action, data, opts.rev)
+        local at = key and said[key]
+        if at and GetTime() - at < self.SAME_FOR and at > (GuildOS.State.comm and GuildOS.State.comm.wantedAt or 0) then
+            GuildOS.Perf:Count("guild sync the same just said, skipped")
+            return nil
+        end
+        noteSaid(key)
+    end
 
     local env = {
         v   = self.PROTOCOL_VERSION,
@@ -259,6 +306,7 @@ function SyncService:OnEnvelope(sender, raw, channel)
         if env.dom then statOf(tostring(env.dom)).dropped = statOf(tostring(env.dom)).dropped + 1 end
         return
     end
+    if channel == "GUILD" and self.SAME[env.dom] then noteSaid(sameKey(env.dom, env.act, env.data, env.rev)) end
     do
         local d = statOf(tostring(env.dom))
         d.recv, d.lastRecv, d.lastFrom = d.recv + 1, GetServerTime and GetServerTime() or time(), sender

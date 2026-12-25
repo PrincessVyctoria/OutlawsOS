@@ -491,7 +491,7 @@ function AGC:Initialize()
         GuildOS:OnWhisperNotFound(function(name) AGC:ForgetRoute(name) end)
     end
     local f = CreateFrame("Frame")
-    GuildOS.Compat.RegisterEvent(f, "CHAT_MSG_GUILD")
+    GuildOS.Compat.Share(f, "CHAT_MSG_GUILD")
     f:SetScript("OnEvent", function(_, _, msg, author, ...)
         local guid = select(10, ...)
         GuildOS:SafeCall(function() AGC:_OnGuildLine(msg, author, guid) end)

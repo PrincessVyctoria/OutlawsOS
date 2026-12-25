@@ -150,12 +150,16 @@ function Agora:RosterLoading()
     return IsInGuild() and (GetNumGuildMembers() or 0) == 0
 end
 
+local onEv, onN
 function Agora:OnlineCount()
+    local ev = (GuildOS._rosterEv or 0) .. ":" .. (GetNumGuildMembers() or 0)
+    if ev == onEv then return onN end   -- nothing came since the last count
     local n = 0
     for i = 1, GetNumGuildMembers() or 0 do
         local _, _, _, _, _, _, _, _, isOnline = GetGuildRosterInfo(i)
         if isOnline then n = n + 1 end
     end
+    onEv, onN = ev, n
     return n
 end
 
@@ -233,7 +237,9 @@ function Agora:NeedsMe()
         local gm = GuildOS.GuildManager
         if gm and gm.GetInactiveMembers then
             local days = gm.DEFAULT_INACTIVE_DAYS or 30
-            local n = #gm:GetInactiveMembers(days)
+            -- Goes over the whole guild; a few minutes old is fine for a reminder.
+            if not self._idleAt or GetTime() - self._idleAt > 300 then self._idleN, self._idleAt = #gm:GetInactiveMembers(days), GetTime() end
+            local n = self._idleN
             if n > 0 then add(normal, string.format(L["%d inactive over %dd"], n, days), "management", "tk:inactive") end
         end
         -- EKO patch: the Suggestions page's to-dos (UI/EKO.lua), in place of raid-attendance promotions.
@@ -1419,7 +1425,7 @@ function GuildOS:CreateNowPanel(panel, win)
     panel:HookScript("OnShow", function()
         refresh()
         if panel.ticker then return end
-        panel.ticker = C_Timer.NewTicker(1, function()
+        panel.ticker = GuildOS.Compat.NewTicker(1, function()
             ticks = ticks + 1
             if ticks % 30 == 0 then refresh() else
                 local t = GuildOS.Perf:Start(); tickClock(); GuildOS.Perf:Stop("now tab clock", t)
@@ -1432,7 +1438,7 @@ function GuildOS:CreateNowPanel(panel, win)
             panel.ticker = nil
         end
     end)
-    GuildOS.Compat.RegisterEvent(panel, "GUILD_ROSTER_UPDATE")
+    GuildOS.Compat.Share(panel, "GUILD_ROSTER_UPDATE")
     -- At most once every ROSTER_GAP seconds on a roster update (issue #324).
     local function visibleRefresh()
         if panel:IsVisible() then refresh() end

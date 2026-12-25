@@ -872,7 +872,7 @@ local function buildArt(panel)
     end
 
     local ev = CreateFrame("Frame")
-    ev:RegisterEvent("GUILD_ROSTER_UPDATE")
+    GuildOS.Compat.Share(ev, "GUILD_ROSTER_UPDATE")
     ev:SetScript("OnEvent", function() if panel:IsShown() then refresh() end end)
     return refresh
 end
@@ -1125,7 +1125,7 @@ function Office:BuildSub(panel)
 
     -- The roster arrives a moment after login: redraw when it does.
     local f = CreateFrame("Frame")
-    f:RegisterEvent("GUILD_ROSTER_UPDATE")
+    GuildOS.Compat.Share(f, "GUILD_ROSTER_UPDATE")
     f:SetScript("OnEvent", function() if panel:IsShown() then refresh() end end)
 
     return refresh

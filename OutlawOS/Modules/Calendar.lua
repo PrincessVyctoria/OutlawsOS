@@ -292,13 +292,13 @@ function Calendar:Initialize()
         })
     end
     if C_Timer and C_Timer.NewTicker then
-        C_Timer.NewTicker(60, function()
+        GuildOS.Compat.NewTicker(60, function()
             Calendar:CheckReminders()
             GuildOS:SafeCall(Calendar.CheckReminderPrompts, Calendar)
         end)
         -- 1.51.54: a reminder posted by somebody else closes this client's prompt for the same event.
         local gf = CreateFrame("Frame")
-        gf:RegisterEvent("CHAT_MSG_GUILD")
+        GuildOS.Compat.Share(gf, "CHAT_MSG_GUILD")
         gf:SetScript("OnEvent", function(_, _, msg) GuildOS:SafeCall(Calendar._SawGuildLine, Calendar, msg) end)
     end
     self:_RegisterTests()

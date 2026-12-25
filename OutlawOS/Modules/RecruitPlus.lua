@@ -655,8 +655,8 @@ function RP:Hook()
     if C_Timer and C_Timer.After then
         C_Timer.After(25, function() RP:CheckReminders(); RP:PaintBadge() end)
         if C_Timer.NewTicker then
-            C_Timer.NewTicker(1800, function() RP:CheckReminders() end)
-            C_Timer.NewTicker(60, function() RP:PaintBadge() end)
+            GuildOS.Compat.NewTicker(1800, function() RP:CheckReminders() end)
+            GuildOS.Compat.NewTicker(60, function() RP:PaintBadge() end)
         end
     end
 end

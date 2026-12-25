@@ -464,8 +464,12 @@ local function createWindow()
 
     -- Officer+ online (Guild Master, Co-Guild Master, Officer, Raid Marshal): how many, and who.
     local OFFICER_RANKS = { ["Guild Master"] = true, ["Co-Guild Master"] = true, ["Officer"] = true, ["Raid Marshal"] = true }
+    -- Counted again only when the guild list changed (2.37.00): the title asks every ten seconds.
+    local offEv, offN, offNames = nil, 0, {}
     local function officersOnline()
-        local n, names = 0, {}
+        local ev = (GuildOS._rosterEv or 0) .. ":" .. (GetNumGuildMembers() or 0)
+        if ev == offEv then return offN, offNames end
+        local n, names = 0, wipe(offNames)
         for i = 1, GetNumGuildMembers() or 0 do
             local name, rank, _, _, _, _, _, _, isOnline = GetGuildRosterInfo(i)
             if isOnline and rank and OFFICER_RANKS[rank] then
@@ -473,6 +477,7 @@ local function createWindow()
                 names[#names + 1] = name and (name:match("^([^-]+)") or name) or "?"
             end
         end
+        offEv, offN = ev, n
         return n, names
     end
 
@@ -793,6 +798,7 @@ local function createWindow()
         -- refused until /reload instead of opening empty.
         if not panel.built then
             panel.built = true
+            if GuildOS.Art and GuildOS.Art.RedrawNew then GuildOS.Art.RedrawNew(panel) end
             panel.buildFailed = not GuildOS.PerfInfo:Page(def.label or key, GuildOS.RunStartup, GuildOS, "Tab:" .. key, nil, def.build, panel, self)
         end
         if panel.buildFailed then
@@ -1580,7 +1586,7 @@ local function createWindow()
         self:UpdateTabVisibility()
         self:RefreshTitle()
         if not self.ticker then
-            self.ticker = C_Timer.NewTicker(10, function() self:RefreshTitle() end)
+            self.ticker = GuildOS.Compat.NewTicker(10, function() self:RefreshTitle() end)
         end
     end)
     f:SetScript("OnHide", function(self)
@@ -1597,10 +1603,10 @@ local function createWindow()
 
     -- One literal call per event: tools/probe.lua reads them to keep the
     -- probe's event list honest.
-    GuildOS.Compat.RegisterEvent(f, "GROUP_ROSTER_UPDATE")
+    GuildOS.Compat.Share(f, "GROUP_ROSTER_UPDATE")
     GuildOS.Compat.RegisterEvent(f, "RAID_ROSTER_UPDATE")
     GuildOS.Compat.RegisterEvent(f, "PARTY_LOOT_METHOD_CHANGED")
-    GuildOS.Compat.RegisterEvent(f, "GUILD_ROSTER_UPDATE")
+    GuildOS.Compat.Share(f, "GUILD_ROSTER_UPDATE")
     -- The title counts who is online over the whole roster: at most once every ROSTER_GAP (issue #324).
     local function shownTitle()
         if f:IsShown() then f:RefreshTitle() end

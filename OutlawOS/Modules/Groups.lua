@@ -56,7 +56,7 @@ function Groups:Initialize()
     self:Prune()
     if not self.frame then
         self.frame = CreateFrame("Frame")
-        GuildOS.Compat.RegisterEvent(self.frame, "GROUP_ROSTER_UPDATE")
+        GuildOS.Compat.Share(self.frame, "GROUP_ROSTER_UPDATE")
         GuildOS.Compat.RegisterEvent(self.frame, "CHAT_MSG_WHISPER")
         self.frame:SetScript("OnEvent", function(_, event, text, sender)
             if event == "CHAT_MSG_WHISPER" then

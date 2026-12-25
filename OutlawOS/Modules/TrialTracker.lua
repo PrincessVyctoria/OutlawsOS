@@ -746,7 +746,10 @@ end
 -- new. Nothing moves in a login's settle window (Arm), while the roster is not whole (a row missing
 -- would read as gone) or while the client does not know its own rank yet. ponytail: a full pass on
 -- every GUILD_ROSTER_UPDATE, like DropDeparted's.
-function TrialTracker:ScanRoster()
+-- 2.37.00: a big roster is read SCAN_STEP rows a frame, and what is found is worked out in a frame of its own. A guild
+-- list update in between can move the rows, so it starts over; after three tries it reads the roster in one go.
+TrialTracker.SCAN_STEP = 150
+function TrialTracker:ScanRoster(whole)
     local db = GuildOS.db
     if not session().settled then return end
     if not (db and IsInGuild() and GuildOS:IsOnGuildDB()) then return end
@@ -761,15 +764,17 @@ function TrialTracker:ScanRoster()
     local wasOfficer = asOfficer[me] == true
     local n = GetNumGuildMembers() or 0
     if n == 0 then return end
+    if self._scan and not whole and GetTime() - self._scan.began < 10 then self._scan.over = true return end   -- one is under way: it starts over
     local maxRank = GuildOS:GetSetting("officerMaxRank") or 1
     local perf = GuildOS.Perf
     local pt = perf and perf:Start()
     local base, present, newcomers, newcomerOfficers, shared = db.trialBaseline, {}, {}, {}, false
     -- Build the current set and newcomer list in one pass. Avoid a temporary `rows` array
     -- plus one short-lived row table per guild member on every roster refresh.
-    for i = 1, n do
+    local function rows(from, to)
+      for i = from, to do
         local full, _, rankIndex = GetGuildRosterInfo(i)
-        if not full then return end
+        if not full then return false end
         local key = GuildOS:RosterKeyCached(full)
         present[key] = true
         if type(base) == "table" then
@@ -780,8 +785,11 @@ function TrialTracker:ScanRoster()
                 newcomerOfficers[key] = rankIndex ~= nil and rankIndex <= maxRank
             end
         end
+      end
+      return true
     end
-    if perf then perf:Stop("roster scan loop", pt); pt = perf:Start() end
+    local function finish()
+    pt = perf and perf:Start()
     asOfficer[me] = true
     -- The first look, the first since this character was not an officer, or the first since the switch
     -- went on where only a non-officer heard it (ResetBaseline's pending mark): only the roster is taken.
@@ -808,6 +816,30 @@ function TrialTracker:ScanRoster()
     if self:ResolveSponsors(true) > 0 then changed = true end
     if perf then perf:Stop("roster scan rest", pt) end
     if changed then self:BroadcastTrials() end
+    end   -- finish
+    if whole or n <= self.SCAN_STEP then
+        if not rows(1, n) then return end
+        if perf then perf:Stop("roster scan loop", pt) end
+        return finish()
+    end
+    local run = { at = 0, began = GetTime(), ev = GuildOS._rosterEv, tries = (self._scanTries or 0) + 1 }
+    self._scan = run
+    local function step()
+        if GuildOS.db ~= db then self._scan, self._scanTries = nil, nil return end
+        if run.at >= n and not run.over then self._scan, self._scanTries = nil, nil return finish() end
+        if run.over or run.ev ~= GuildOS._rosterEv or (GetNumGuildMembers() or 0) ~= n then
+            self._scan, self._scanTries = nil, run.tries
+            if run.tries >= 3 then self._scanTries = nil; return self:ScanRoster(true) end
+            return self:ScanRoster()
+        end
+        local t = perf and perf:Start()
+        local to = math.min(n, run.at + self.SCAN_STEP)
+        if not rows(run.at + 1, to) then self._scan, self._scanTries = nil, nil return end
+        run.at = to
+        if perf then perf:Stop("roster scan loop", t) end
+        C_Timer.After(0, function() if self._scan == run then GuildOS:SafeCall(step) end end)
+    end
+    step()
 end
 
 ----------------------------------------------------------------------

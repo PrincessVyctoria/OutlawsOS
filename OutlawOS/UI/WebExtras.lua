@@ -269,7 +269,7 @@ ev:SetScript("OnEvent", function(_, event)
     else
         C_Timer.After(12, confirmPublish)
         C_Timer.After(30, staleCheck)
-        if not WE.ticker then WE.ticker = C_Timer.NewTicker(60, scheduleTick) end
+        if not WE.ticker then WE.ticker = GuildOS.Compat.NewTicker(60, scheduleTick) end
     end
 end)
 

@@ -731,14 +731,14 @@ function GuildOS:CreateWebPanel(parent, _win)
     ----------------------------------------------------------------
     GuildOS.Compat.RegisterEvent(panel, "PLAYER_REGEN_DISABLED")
     GuildOS.Compat.RegisterEvent(panel, "PLAYER_REGEN_ENABLED")
-    GuildOS.Compat.RegisterEvent(panel, "GROUP_ROSTER_UPDATE")
+    GuildOS.Compat.Share(panel, "GROUP_ROSTER_UPDATE")
     panel:SetScript("OnEvent", function(self)
         if self:IsShown() then self:Refresh() end
     end)
     panel:SetScript("OnShow", function(self)
         self:Refresh()
         if self.__ticker then return end
-        self.__ticker = C_Timer.NewTicker(10, function()
+        self.__ticker = GuildOS.Compat.NewTicker(10, function()
             if self:IsShown() then self:Refresh() end
         end)
     end)

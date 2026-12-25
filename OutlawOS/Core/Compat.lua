@@ -210,11 +210,85 @@ function Compat.After(delay, fn)
 end
 
 -- Create a repeating ticker (returns a ticker object with :Cancel())
-function Compat.NewTicker(interval, fn, iterations)
-    if C_Timer and C_Timer.NewTicker then
-        return C_Timer.NewTicker(interval, fn, iterations)
+-- 2.37.00: the slow ones (SLOW seconds and up, without end) share one heartbeat a second instead of a game timer each.
+-- What falls due together is spread: a beat stops after BEAT_MS and the rest goes with the next one.
+local SLOW, BEAT_MS = 10, 4
+local beats, beat = {}, nil
+local function tick()
+    local now, clock = GetTime(), debugprofilestop
+    local t0 = clock and clock() or 0
+    for i = #beats, 1, -1 do if beats[i].cancelled then table.remove(beats, i) end end
+    for i = 1, #beats do
+        local b = beats[i]
+        if b and not b.cancelled and now >= b.due then
+            b.due = now + b.every
+            GuildOS:SafeCall(b.fn, b)
+            if clock and clock() - t0 > BEAT_MS then return end
+        end
     end
-    return nil
+end
+local handle = { Cancel = function(self) self.cancelled = true end, IsCancelled = function(self) return self.cancelled and true or false end }
+handle.__index = handle
+function Compat.NewTicker(interval, fn, iterations)
+    if not (C_Timer and C_Timer.NewTicker) then return nil end
+    if iterations or not interval or interval < SLOW then return C_Timer.NewTicker(interval, fn, iterations) end
+    if not beat then beat = C_Timer.NewTicker(1, tick) end
+    local b = setmetatable({ every = interval, due = GetTime() + interval, fn = fn, cancelled = false }, handle)
+    beats[#beats + 1] = b
+    return b
+end
+
+-- Big tables of plain data wait as text and become a table the first time somebody asks (2.37.00).
+GuildOS.LazyText = GuildOS.LazyText or {}
+local lazy = {}
+function GuildOS:Lazy(name)
+    local t = lazy[name]
+    if t then return t end
+    local text = GuildOS.LazyText[name]
+    if not text then return nil end
+    t = assert(loadstring(text, name))()
+    lazy[name], GuildOS.LazyText[name] = t, nil
+    return t
+end
+
+-- Busy game events, heard once for everybody (2.37.00). A frame that shares one gets it through its own OnEvent, as if it
+-- had registered. Guild list updates come in bursts and most listeners walk the whole guild: they are handed on one
+-- listener a frame, and an update that comes meanwhile goes round once more.
+local shared, hub, round, again = {}, nil, nil, false
+local ROUND = "GUILD_ROSTER_UPDATE"
+local function hand(f, event, ...)
+    local fn = f:GetScript("OnEvent")
+    if fn then GuildOS:SafeCall(fn, f, event, ...) end
+end
+local function nextOf(self)
+    local list = shared[ROUND]
+    round = round + 1
+    if list[round] then hand(list[round], ROUND) end
+    if round >= #list then
+        if again then again, round = false, 0 else round = nil; self:SetScript("OnUpdate", nil) end
+    end
+end
+function Compat.Share(frame, event, expected)
+    local list = shared[event]
+    if not list then
+        if not hub then
+            hub = CreateFrame("Frame")
+            hub:SetScript("OnEvent", function(self, ev, ...)
+                if ev == ROUND then
+                    if round then again = true else round = 0; self:SetScript("OnUpdate", nextOf) end
+                    return
+                end
+                local l = shared[ev]
+                for i = 1, #l do hand(l[i], ev, ...) end
+            end)
+        end
+        if not Compat.RegisterEvent(hub, event, expected) then return false end
+        list = {}
+        shared[event] = list
+    end
+    for i = 1, #list do if list[i] == frame then return true end end
+    list[#list + 1] = frame
+    return true
 end
 
 -- True while the player is in combat or in a dungeon, raid, battleground or arena: the moments when work that is

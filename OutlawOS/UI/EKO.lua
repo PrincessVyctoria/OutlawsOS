@@ -682,7 +682,7 @@ end
 local rosterKeep, rosterKeepAt, rosterStale, rosterCount, rosterRead = nil, 0, false, nil, 0
 do
     local f = CreateFrame("Frame")
-    f:RegisterEvent("GUILD_ROSTER_UPDATE")
+    GuildOS.Compat.Share(f, "GUILD_ROSTER_UPDATE")
     f:SetScript("OnEvent", function() rosterStale = true end)
 end
 -- 2.12.06: a roster event marks the kept copy old instead of dropping it: it is read again at most every 5 seconds
@@ -4090,7 +4090,7 @@ local function sendPlanned()
         if EKO.journalRefresh then GuildOS:SafeCall(EKO.journalRefresh) end
     end
 end
-C_Timer.NewTicker(300, function() GuildOS:SafeCall(sendPlanned) end)
+GuildOS.Compat.NewTicker(300, function() GuildOS:SafeCall(sendPlanned) end)
 
 local bountyEv = CreateFrame("Frame")
 bountyEv:RegisterEvent("PLAYER_LOGIN")
@@ -6372,7 +6372,7 @@ function EKO:DrawRaffle(redraw)
 end
 
 local rollEv = CreateFrame("Frame")
-rollEv:RegisterEvent("CHAT_MSG_SYSTEM")
+GuildOS.Compat.Share(rollEv, "CHAT_MSG_SYSTEM")
 rollEv:SetScript("OnEvent", function(_, _, msg)
     if not pendingRoll or type(msg) ~= "string" or not RANDOM_ROLL_RESULT then return end
     local a = GuildOS:MatchFormat(msg, RANDOM_ROLL_RESULT)
@@ -12455,9 +12455,7 @@ function EKO:AnswerRequest(askers)
             -- having heard it, stay quiet.
             if not (EKO._heardListAt and now() - EKO._heardListAt < 90) then EKO:ShareList() end
             if not GuildOS.SyncService then return end
-            local db = EKO:DB()
             if GuildOS:IsOfficer() then
-                if GuildOS.WebExtras and GuildOS.WebExtras.PublishCfg then GuildOS.WebExtras.PublishCfg() end   -- what goes on the site
                 -- 2.30.02: askers who said what they hold get what they lack from LoginSync instead.
                 if GuildOS.LoginSync and GuildOS.LoginSync:Covers(askers) then
                     GuildOS.Perf:Count("guild sync leaders' records not needed")
@@ -12467,14 +12465,20 @@ function EKO:AnswerRequest(askers)
                     if b then sendBounty(b) end
                 end
             end
-            if GuildOS.CoreManager and GuildOS.CoreManager.AnnounceCores then GuildOS.CoreManager:AnnounceCores() end   -- cores to sign up for (officers and raid leaders)
-            if EKO:CanEditAbout() then
-                local a = EKO:AboutStored()
-                if a then sendAbout(a) end
-                local g = db and db.gazette
+            -- The same from every officer: each in turn, and quiet when it has been said (SyncService.SAME).
+            C_Timer.After(GuildOS.CommSystem:Turn(), function()
+              GuildOS:SafeCall(function()
+                if GuildOS:IsOfficer() and GuildOS.WebExtras and GuildOS.WebExtras.PublishCfg then GuildOS.WebExtras.PublishCfg() end   -- what goes on the site
+                if GuildOS.CoreManager and GuildOS.CoreManager.AnnounceCores then GuildOS.CoreManager:AnnounceCores() end   -- cores to sign up for (officers and raid leaders)
+                local g = EKO:CanEditAbout() and EKO:DB() and EKO:DB().gazette
                 if g and g.text then
                     GuildOS.SyncService:Publish("ekogazette", "set", { week = g.week, text = g.text, rev = g.rev, by = g.by }, { priority = "BULK" })
                 end
+              end)
+            end)
+            if EKO:CanEditAbout() then
+                local a = EKO:AboutStored()
+                if a then sendAbout(a) end
             end
         end)
     end)
@@ -12608,7 +12612,7 @@ outdatedWatch:SetScript("OnEvent", function()
     if EKO.outdatedPending and not outdatedQuiet() then EKO:CheckOutdated() end
 end)
 -- a player who stays logged in for days still gets the reminder every 24 hours
-if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(3600, function() pcall(EKO.CheckOutdated, EKO) end) end
+if C_Timer and C_Timer.NewTicker then GuildOS.Compat.NewTicker(3600, function() pcall(EKO.CheckOutdated, EKO) end) end
 
 ----------------------------------------------------------------------
 -- One-time: the joins logged before inviters were recorded (Nov 21) were all Victoria's invites,
@@ -12728,7 +12732,7 @@ end
 
 local aeLast = 0
 local aeFrame = CreateFrame("Frame")
-aeFrame:RegisterEvent("GUILD_ROSTER_UPDATE")
+GuildOS.Compat.Share(aeFrame, "GUILD_ROSTER_UPDATE")
 aeFrame:SetScript("OnEvent", function()
     local t = GetTime and GetTime() or 0
     if t - aeLast < 30 then return end

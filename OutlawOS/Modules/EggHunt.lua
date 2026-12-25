@@ -642,7 +642,7 @@ function EH:Initialize()
             end
         end)
     end)
-    if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(60, function() if EH:Closed() and EH:Visible() then pcall(EH._AutoDraw, EH) end end) end
+    if C_Timer and C_Timer.NewTicker then GuildOS.Compat.NewTicker(60, function() if EH:Closed() and EH:Visible() then pcall(EH._AutoDraw, EH) end end) end
 end
 
 ----------------------------------------------------------------------

@@ -113,7 +113,7 @@ function TradeCouncil:Initialize()
     Compat.RegisterAddonPrefix(self.PREFIX)
     local frame = CreateFrame("Frame")
     Compat.RegisterEvent(frame, "CHAT_MSG_ADDON")
-    Compat.RegisterEvent(frame, "CHAT_MSG_SYSTEM")       -- the server's /roll lines
+    GuildOS.Compat.Share(frame, "CHAT_MSG_SYSTEM")       -- the server's /roll lines
     Compat.RegisterEvent(frame, "TRADE_SHOW")
     Compat.RegisterEvent(frame, "TRADE_PLAYER_ITEM_CHANGED")
     Compat.RegisterEvent(frame, "TRADE_ACCEPT_UPDATE")

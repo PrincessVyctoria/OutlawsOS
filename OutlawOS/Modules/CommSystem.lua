@@ -54,6 +54,10 @@ function CommSystem:Take(msg, channel, sender)
     -- Timed by the type it carried (issue #324); a chunk still waiting for the rest says "chunk".
     local st, t = GuildOS.State.comm, GuildOS.Perf:Start()
     st.recvKind = nil
+    -- Who sends how much, for /outlawos perf (this session only).
+    local from = st.from
+    if not from then from = {}; st.from = from end
+    if type(sender) == "string" then from[sender] = (from[sender] or 0) + #msg end
     -- A packet that breaks a handler is dropped, not raised: anyone can whisper this prefix.
     local ok, err = pcall(CommSystem.OnMessageReceived, CommSystem, msg, channel, sender)
     if not ok then
@@ -75,7 +79,7 @@ function CommSystem:Initialize()
     end)
 
     -- Periodic sync timer (every 5 minutes): PUSH our own data.
-    C_Timer.NewTicker(600, function()
+    GuildOS.Compat.NewTicker(600, function()
         if IsInGuild() then
             CommSystem:BroadcastMyData(false, true)
         -- Keep members' copy of the recruitment ad fresh while enabled. Officers and Recruiters (EKO
@@ -123,7 +127,7 @@ function CommSystem:Initialize()
     -- 2.12.05: once an hour, not every ten minutes. With forty members online that was a request every fifteen
     -- seconds, so the whole guild re-sent everything it held every two minutes all evening. It says "TICK", so a
     -- current client knows nobody has just logged in; an older one answers it like any other request.
-    C_Timer.NewTicker(CommSystem.PULL_EVERY, function()
+    GuildOS.Compat.NewTicker(CommSystem.PULL_EVERY, function()
         if IsInGuild() then
             C_Timer.After(math.random() * 300, function()
                 if IsInGuild() then CommSystem:RequestAllData(nil, true) end
@@ -774,6 +778,23 @@ function CommSystem:HandleRequest(_sender, data)
     end)
 end
 
+-- Seconds to wait before saying what every officer would say the same (2.37.00): the online officers go in the order of
+-- their names, TURN_GAP apart, long enough to have heard the one before. Then SyncService.SAME keeps the rest quiet.
+CommSystem.TURN_GAP, CommSystem.TURN_MAX = 20, 80
+function CommSystem:Turn()
+    local before, me = 0, GuildOS:GetPlayerKey(GuildOS.Compat.PlayerName())
+    if GuildOS:IsOfficer() then
+        local maxRank = GuildOS:GetSetting("officerMaxRank") or 1
+        for i = 1, GetNumGuildMembers() or 0 do
+            local full, _, rank, _, _, _, _, _, online = GetGuildRosterInfo(i)
+            if full and online and rank and rank <= maxRank and GuildOS:RosterKeyCached(full) < me then before = before + 1 end
+        end
+    else
+        before = 1 + math.random() * 3   -- a raid leader: after the first officer
+    end
+    return math.min(self.TURN_MAX, before * self.TURN_GAP) + math.random() * 2
+end
+
 function CommSystem:_Answer(officerAsked, trialFull, askers)
     -- 2.12.05: what every officer holds alike (alt links, bans, the roster log, the bulletin, events, leave) and the
     -- recruiting ad go out at a random moment over SHARE_SPREAD seconds. Whoever is first covers it: the others,
@@ -840,8 +861,9 @@ function CommSystem:_Answer(officerAsked, trialFull, askers)
         end
 
         -- And the guild's officer threshold (issue #81), and on retail its loot system (issue #185)
+        -- At a random moment too: the first officer's covers it (SyncService.SAME).
         if GuildOS:IsOfficer() then
-            C_Timer.After(3, function()
+            C_Timer.After(3 + self:Turn(), function()
                 GuildOS:PublishOfficerMaxRank()
                 GuildOS:PublishEventMaxRank()   -- who creates events (issue #283)
                 if GuildOS.Calendar then GuildOS.Calendar:PublishMemberKinds() end   -- and which kinds (issue #308)

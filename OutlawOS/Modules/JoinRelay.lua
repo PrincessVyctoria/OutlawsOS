@@ -40,7 +40,7 @@ function JoinRelay:Initialize()
     if C_Timer and C_Timer.NewTicker then
         -- The first pass waits for the roster to load after login.
         GuildOS.Compat.After(90, function() JoinRelay:Tick() end)
-        C_Timer.NewTicker(TICK, function() GuildOS:SafeCall(function() JoinRelay:Tick() end) end)
+        GuildOS.Compat.NewTicker(TICK, function() GuildOS:SafeCall(function() JoinRelay:Tick() end) end)
     end
 end
 

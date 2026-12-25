@@ -192,7 +192,7 @@ function KU.Build(F, panel, cfg)
     F:Listen(function() if ui.c:IsVisible() then KU.Refresh(ui) end end)
     c:SetScript("OnShow", function() KU.Refresh(ui) end)
     c:SetScript("OnUpdate", function(_, e) if ui.burst then pcall(KU.Step, ui, e) end end)
-    if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(30, function() if ui.c:IsVisible() then pcall(KU.Refresh, ui) end end) end
+    if C_Timer and C_Timer.NewTicker then GuildOS.Compat.NewTicker(30, function() if ui.c:IsVisible() then pcall(KU.Refresh, ui) end end) end
     KU.Show(ui, cfg.views[1].id)
     return ui
 end

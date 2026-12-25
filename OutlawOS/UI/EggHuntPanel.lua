@@ -205,7 +205,7 @@ function Panel:Build(panel)
     EH:Listen(function() if ui.c:IsVisible() then Panel:Refresh() end end)
     c:SetScript("OnShow", function() Panel.ui = ui; Panel:Refresh() end)
     c:SetScript("OnUpdate", function(_, e) if ui.cur or #ui.queue > 0 or ui.burst then pcall(Panel._Step, Panel, e) end end)
-    if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(30, function() if ui.c:IsVisible() then pcall(Panel.Refresh, Panel) end end) end
+    if C_Timer and C_Timer.NewTicker then GuildOS.Compat.NewTicker(30, function() if ui.c:IsVisible() then pcall(Panel.Refresh, Panel) end end) end
     self:Show("hunt")
     return c
 end

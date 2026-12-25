@@ -95,7 +95,7 @@ end
 local ticker
 local function ensureTicker()
     if ticker or not (C_Timer and C_Timer.NewTicker) then return end
-    ticker = C_Timer.NewTicker(AR.RETRY, function()
+    ticker = GuildOS.Compat.NewTicker(AR.RETRY, function()
         GuildOS:SafeCall(function()
             if not AR:Tick() and ticker then ticker:Cancel(); ticker = nil end
         end)

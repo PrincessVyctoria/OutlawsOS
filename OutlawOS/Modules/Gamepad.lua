@@ -70,5 +70,5 @@ local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
 ev:SetScript("OnEvent", function()
     C_Timer.After(5, function() pcall(G.Scan, G) end)
-    if C_Timer.NewTicker then C_Timer.NewTicker(3, function() if consolePort() then pcall(G.Scan, G) end end) end
+    if C_Timer.NewTicker then GuildOS.Compat.NewTicker(3, function() if consolePort() then pcall(G.Scan, G) end end) end
 end)

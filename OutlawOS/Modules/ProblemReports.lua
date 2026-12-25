@@ -634,6 +634,6 @@ if GuildOS.SyncService then
                 end
             end)
         end)
-        C_Timer.NewTicker(P.RESEND, function() GuildOS:SafeCall(function() if P:DB() and GuildOS:InEKO() then P:Flush(); P:Fixed() end end) end)
+        GuildOS.Compat.NewTicker(P.RESEND, function() GuildOS:SafeCall(function() if P:DB() and GuildOS:InEKO() then P:Flush(); P:Fixed() end end) end)
     end)
 end

@@ -306,7 +306,7 @@ function LootMaster:Initialize()
     GuildOS.Compat.RegisterEvent(frame, "LOOT_OPENED")
     GuildOS.Compat.RegisterEvent(frame, "LOOT_CLOSED")
     GuildOS.Compat.RegisterEvent(frame, "CHAT_MSG_ADDON")
-    GuildOS.Compat.RegisterEvent(frame, "CHAT_MSG_SYSTEM")  -- capture /roll results
+    GuildOS.Compat.Share(frame, "CHAT_MSG_SYSTEM")  -- capture /roll results
     GuildOS.Compat.RegisterEvent(frame, "TRADE_SHOW")
     GuildOS.Compat.RegisterEvent(frame, "TRADE_ACCEPT_UPDATE")
     -- GROUP_LEFT: disenchanter is now persisted to DB, no need to clear
@@ -3056,7 +3056,7 @@ function LootMaster:ShowRollPopup(itemLink, duration, itemId, ask)
         clock:SetText(string.format("%d:%02d", math.floor(remaining / 60), math.floor(remaining % 60)))
     end
     tick()
-    local ticker = C_Timer.NewTicker(0.1, function()
+    local ticker = GuildOS.Compat.NewTicker(0.1, function()
         elapsed = elapsed + 0.1
         local remaining = duration - elapsed
         if remaining <= 0 then
@@ -3462,7 +3462,7 @@ local function showTable(self)
     local f = self:LootTable()
     f:Show()
     if not f.ticker then
-        f.ticker = C_Timer.NewTicker(1, function() LootMaster:UpdateRollTimer() end)
+        f.ticker = GuildOS.Compat.NewTicker(1, function() LootMaster:UpdateRollTimer() end)
     end
     self:RefreshRollFrame()
     return f

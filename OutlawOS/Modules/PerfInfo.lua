@@ -214,6 +214,23 @@ local function addons(add, n)
     if mem then add("  Most memory: " .. mem) end
     if avg then add("  Most time a frame (ms, session average): " .. avg) end
     if peak then add("  Worst single frame (ms): " .. peak) end
+    -- In one sentence, whose time it is. Only where the game measures addons.
+    local ours, sum, other = 0, 0, nil
+    for _, a in ipairs(list) do
+        local v = a.avg or 0
+        sum = sum + v
+        if a.name == "OutlawOS" then ours = v elseif not other or v > (other.avg or 0) then other = a end
+    end
+    if sum > 0.05 then
+        local share = ours / sum
+        if other and (other.avg or 0) > ours * 1.5 then
+            add(string.format("  Verdict: %s uses the most time, %.2f ms a frame against OutlawOS's %.2f. If the game stutters, try it without %s first.", other.name, other.avg, ours, other.name))
+        elseif share > 0.4 and ours > 1 then
+            add(string.format("  Verdict: OutlawOS is %.0f%% of what addons take here. Please send this report.", share * 100))
+        else
+            add(string.format("  Verdict: OutlawOS is %.0f%% of what addons take here. No addon stands out.", share * 100))
+        end
+    end
 end
 
 local function count(t) local n = 0; for _ in pairs(type(t) == "table" and t or {}) do n = n + 1 end return n end
@@ -298,6 +315,15 @@ function Info:Lines()
         local cs = GuildOS.CommSystem
         local c = cs and cs.SyncCounters and cs:SyncCounters()
         local st = GuildOS.State.comm or {}
+        local who = {}
+        for name, n in pairs(st.from or {}) do who[#who + 1] = { name = name, n = n } end
+        if #who > 0 then
+            table.sort(who, function(a, b) return a.n > b.n end)
+            local top, all = {}, 0
+            for _, w in ipairs(who) do all = all + w.n end
+            for i = 1, math.min(5, #who) do top[i] = string.format("%s %.0f KB", tostring(who[i].name):match("^([^%-]+)") or "?", who[i].n / 1024) end
+            add(string.format("OutlawOS messages came from %d people, %.0f KB; most from: %s", #who, all / 1024, table.concat(top, ", ")))
+        end
         if c then
             add(string.format("OutlawOS messages: %d received, %d dropped%s; %d that raised an error%s", c.received or 0, c.dropped or 0,
                 c.topReason and " (mostly " .. tostring(c.topReason) .. ")" or "", st.recvErrors or 0,

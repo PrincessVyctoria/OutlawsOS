@@ -988,11 +988,29 @@ Art._relayouts = Art._relayouts or setmetatable({}, { __mode = "k" })
 function Art.OnFontsRedrawn(frame, fn)
     if frame and fn then Art._relayouts[frame] = fn end
 end
+function Art.RedrawNew(panel)
+    if not (panel and Art.Active() and C_Timer and C_Timer.After) then return end
+    for _, d in ipairs({ 0.3, 2 }) do
+        C_Timer.After(d, function() if panel:IsVisible() then Art.RedrawAllText(panel) end end)
+    end
+end
 function Art.HookWindowRedraw(win)
     if not win or win.artRedrawHooked then return end
     win.artRedrawHooked = true
+    -- 2.37.00: on the first opening of the session. It ran three times on every opening, over every text in the window; a
+    -- page built later has its own turn (Art.RedrawNew).
+    local done
     win:HookScript("OnShow", function()
         if not (C_Timer and C_Timer.After) then return end
+        if done then
+            -- An inner page built since may hold a size not loaded yet: one pass, at most every ten minutes.
+            if GetTime() - done > 600 then
+                done = GetTime()
+                C_Timer.After(1.5, function() if win:IsShown() then Art.RedrawAllText(win) end end)
+            end
+            return
+        end
+        done = GetTime()
         for _, d in ipairs({ 0.2, 1.5, 4 }) do
             C_Timer.After(d, function() if Art.Active() and win:IsShown() then Art.ReapplyFonts(); Art.RedrawAllText(win) end end)
         end

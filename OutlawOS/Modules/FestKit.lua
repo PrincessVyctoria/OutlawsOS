@@ -607,7 +607,7 @@ function K.New(def)
                 if F.loginHint then local ok, msg = pcall(F.loginHint, F); if ok and msg then GuildOS:CatchUp(msg) end end
             end)
         end)
-        if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(60, function() if F:Closed() and F:Visible() then pcall(F._AutoDraw, F) end end) end
+        if C_Timer and C_Timer.NewTicker then GuildOS.Compat.NewTicker(60, function() if F:Closed() and F:Visible() then pcall(F._AutoDraw, F) end end) end
     end
 
     ------------------------------------------------------------------ the Guild Master's preview

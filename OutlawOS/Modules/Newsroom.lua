@@ -1188,7 +1188,7 @@ if GuildOS.SyncService then
             end)
         end)
         -- The schedule: checked each minute on a client that may publish.
-        C_Timer.NewTicker(60, function()
+        GuildOS.Compat.NewTicker(60, function()
             GuildOS:SafeCall(function()
                 if not N:CanPublish() then return end
                 local at = N:NextScheduled()

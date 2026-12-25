@@ -3,6 +3,8 @@
 -- One of the game's ten languages (#104). Machine-translated; corrections from players welcome.
 ----------------------------------------------------------------------
 if GuildOS.Locale ~= "koKR" then return end
+-- Text until it is this client's language (2.37.00): the other nine are not read through at login.
+assert(loadstring([==[
 local L = GuildOS.L
 
 L["  %d. %s — %d items (%d epics, %.0f%%)"] = "  %d. %s — 아이템 %d개 (영웅 %d개, %.0f%%)"
@@ -3269,3 +3271,4 @@ L["from %s · you accepted"] = "보낸 사람: %s · 내가 수락"
 L["skill %d"] = "숙련도 %d"
 L["trade and mail in one click"] = "거래와 우편을 한 번에"
 L["you craft"] = "내가 제작 가능"
+]==], "Locales/koKR"))()

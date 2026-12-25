@@ -489,7 +489,7 @@ end
 ----------------------------------------------------------------------
 local _evtFrame = CreateFrame("Frame")
 GuildOS.Compat.RegisterEvent(_evtFrame, "PLAYER_ENTERING_WORLD")
-GuildOS.Compat.RegisterEvent(_evtFrame, "GROUP_ROSTER_UPDATE")
+GuildOS.Compat.Share(_evtFrame, "GROUP_ROSTER_UPDATE")
 GuildOS.Compat.RegisterEvent(_evtFrame, "RAID_ROSTER_UPDATE")
 
 _evtFrame:SetScript("OnEvent", function(_, event)

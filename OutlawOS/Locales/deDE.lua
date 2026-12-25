@@ -2,6 +2,8 @@
 -- Guild OS - Deutsch
 ----------------------------------------------------------------------
 if GuildOS.Locale ~= "deDE" then return end
+-- Text until it is this client's language (2.37.00): the other nine are not read through at login.
+assert(loadstring([==[
 local L = GuildOS.L
 
 -- Core/Commands.lua
@@ -3389,3 +3391,4 @@ L["from %s · you accepted"] = "von %s · du hast angenommen"
 L["skill %d"] = "Stufe %d"
 L["trade and mail in one click"] = "Handel und Post mit einem Klick"
 L["you craft"] = "du kannst es"
+]==], "Locales/deDE"))()

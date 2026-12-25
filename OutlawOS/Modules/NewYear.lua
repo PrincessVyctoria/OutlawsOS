@@ -562,7 +562,7 @@ function NY:Initialize()
         GuildOS.Compat.After(48 + math.random() * 15, function() pcall(NY.PushMine, NY) end)
         GuildOS.Compat.After(90, function() if NY:Closed() then pcall(NY._AutoDraw, NY) end end)
     end)
-    if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(15, function() pcall(tick) end) end
+    if C_Timer and C_Timer.NewTicker then GuildOS.Compat.NewTicker(15, function() pcall(tick) end) end
 end
 
 ----------------------------------------------------------------------

@@ -259,5 +259,5 @@ ev:SetScript("OnEvent", function()
         if not (CM and E and E.GetShared and GuildOS.Compat and GuildOS.Compat.IsGuildLeader and GuildOS.Compat.IsGuildLeader()) then return end
         if E:GetShared("raidranks") == nil and next(CM:GetRaidLeaderRanks()) ~= nil then CM:ShareLeaderRanks() end
     end) end)
-    if C_Timer.NewTicker then C_Timer.NewTicker(60, function() GuildOS:SafeCall(function() W:Check() end) end) end
+    if C_Timer.NewTicker then GuildOS.Compat.NewTicker(60, function() GuildOS:SafeCall(function() W:Check() end) end) end
 end)

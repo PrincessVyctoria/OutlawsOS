@@ -6,7 +6,8 @@
 -- A dungeon with no entry shows "No details for this one yet." on its page.
 
 -- Written to the global GuildOS, as Data/GroupActivities.lua is: the Groups panel reads it there.
-GuildOS.DungeonGuide = {
+-- Kept as text until a page asks (GuildOS:Lazy, Core/Compat.lua).
+GuildOS.LazyText.DungeonGuide = [==[return {
 
     -- Scarlet Monastery (four wings, one card in the Groups tab)
     ["scarlet-graveyard"] = {
@@ -437,4 +438,4 @@ GuildOS.DungeonGuide = {
             { name = "Nanaya", loot = { "Nanaya's Control Spire", "Leggings of Curation", "Maker's Spark", "Legplates of Reinforced Crystal" } },
         },
     },
-}
+}]==]

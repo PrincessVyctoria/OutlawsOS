@@ -760,7 +760,7 @@ function LN:Initialize()
     end)    -- The tab appears at midnight Feb 6 and goes at midnight Feb 21 without a /reload.
     LN._wasVisible = LN:Visible()
     if C_Timer and C_Timer.NewTicker then
-        C_Timer.NewTicker(60, function()
+        GuildOS.Compat.NewTicker(60, function()
             local v = LN:Visible()
             if v ~= LN._wasVisible then LN._wasVisible = v; LN:_Tabs() end
             pcall(LN._AutoDraw, LN)

@@ -2729,7 +2729,7 @@ function Alliance:Initialize()
     registerPopups()
     -- The roster class/level cache is only valid until the roster changes.
     local rf = CreateFrame("Frame")
-    GuildOS.Compat.RegisterEvent(rf, "GUILD_ROSTER_UPDATE")
+    GuildOS.Compat.Share(rf, "GUILD_ROSTER_UPDATE")
     rf:SetScript("OnEvent", function() GuildOS.Alliance._rosterInfo = nil end)
     if GuildOS.SyncService then
         GuildOS.SyncService:On("allyboard", function(env) GuildOS.Alliance:OnBoardSync(env) end)

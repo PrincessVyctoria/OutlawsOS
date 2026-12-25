@@ -1042,7 +1042,7 @@ function MySpecs.BuildExtras(panel, ctx)
   panel:HookScript("OnShow", function()
     refresh()
     if ticker then ticker:Cancel() end
-    ticker = C_Timer.NewTicker(5, function()
+    ticker = GuildOS.Compat.NewTicker(5, function()
       if panel:IsVisible() then GuildOS:SafeCall(refresh) elseif ticker then ticker:Cancel(); ticker = nil end
     end)
   end)
@@ -2926,7 +2926,7 @@ function MySpecs.BuildArtPage(panel, x)
   panel:HookScript("OnShow", function()
     pcall(paintArt)
     if ticker then ticker:Cancel() end
-    ticker = C_Timer.NewTicker(5, function()
+    ticker = GuildOS.Compat.NewTicker(5, function()
       if panel:IsVisible() then pcall(paintArt) elseif ticker then ticker:Cancel(); ticker = nil end
     end)
   end)

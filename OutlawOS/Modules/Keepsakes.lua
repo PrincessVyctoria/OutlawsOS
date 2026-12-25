@@ -853,7 +853,7 @@ end
 function K:Pending() return (GuildOS.db and GuildOS.db.keepsakePending) or {} end
 function K:WatchPending()
     if self.pendWatch or not C_Timer or not C_Timer.NewTicker then return end
-    self.pendWatch = C_Timer.NewTicker(300, function()
+    self.pendWatch = GuildOS.Compat.NewTicker(300, function()
         pcall(function()
             local d = self:Pending()
             local any = false

@@ -279,6 +279,8 @@ local function handleCommand(msg)
         end
     elseif msg == "cleanup" then
         if GuildOS.OldData then GuildOS.OldData:Show() end
+    elseif msg == "speed" then
+        if GuildOS.Speed then GuildOS.Speed:Show() end
     elseif msg == "interests" or msg == "interest" then
         if GuildOS.Interests then GuildOS.Interests:Open() end
     elseif msg == "claim" then

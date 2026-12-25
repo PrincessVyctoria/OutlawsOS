@@ -391,10 +391,10 @@ if GuildOS.SyncService then
 
     local f = CreateFrame("Frame")
     if GuildOS.Compat and GuildOS.Compat.RegisterEvent then
-        GuildOS.Compat.RegisterEvent(f, "CHAT_MSG_GUILD")
+        GuildOS.Compat.Share(f, "CHAT_MSG_GUILD")
         GuildOS.Compat.RegisterEvent(f, "PLAYER_LOGIN")
     else
-        f:RegisterEvent("CHAT_MSG_GUILD"); f:RegisterEvent("PLAYER_LOGIN")
+        GuildOS.Compat.Share(f, "CHAT_MSG_GUILD"); f:RegisterEvent("PLAYER_LOGIN")
     end
     f:SetScript("OnEvent", function(_, event, msg, author)
         if event == "CHAT_MSG_GUILD" then
@@ -416,7 +416,7 @@ if GuildOS.SyncService then
                 end)
             end)
             -- A report not yet confirmed goes again every few minutes, while an officer is online.
-            C_Timer.NewTicker(300, function() GuildOS:SafeCall(function() if not isOfficer() then R:Resend() end end) end)
+            GuildOS.Compat.NewTicker(300, function() GuildOS:SafeCall(function() if not isOfficer() then R:Resend() end end) end)
         end
     end)
 end

@@ -186,7 +186,7 @@ local function fadeBody(from, to, duration, done)
     local steps = math.max(1, math.floor(duration / 0.05 + 0.5))
     local i = 0
     body:SetAlpha(from)
-    fadeTicker = C_Timer.NewTicker(duration / steps, function()
+    fadeTicker = GuildOS.Compat.NewTicker(duration / steps, function()
         i = i + 1
         body:SetAlpha(from + (to - from) * (i / steps))
         if i >= steps then
@@ -308,7 +308,7 @@ local function ensureBox()
     local hoverTicker
     f:HookScript("OnShow", function()
         if hoverTicker then hoverTicker:Cancel() end
-        hoverTicker = C_Timer.NewTicker(0.2, function() tick() end)
+        hoverTicker = GuildOS.Compat.NewTicker(0.2, function() tick() end)
     end)
     f:HookScript("OnHide", function() if hoverTicker then hoverTicker:Cancel(); hoverTicker = nil end end)
     return box

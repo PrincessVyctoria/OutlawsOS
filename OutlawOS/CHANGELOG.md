@@ -1,3 +1,17 @@
+## 2.37.00 (24 Dec 2026) — [Performance] Smoother play and login
+
+- Your language is the only one read at login, and the recipe catalog, dungeon guide and drop list load the first time a page needs them.
+- The trial check after login is spread over several frames instead of one long one.
+- When someone logs in, officers answer in turn. What one officer just said is not said again by the others: the settings, the Gazette, the raid cores and the founding.
+- With 100 or more guildmates online, background sending is spaced out a little.
+- Busy game events (guild list, guild chat, system messages, group changes) are listened to once for the whole addon, and about 70 slow timers share one.
+- The window's text is refreshed when the window first opens and when a page is first built, not three times on every opening. The title counts officers and members online only after the guild list changed.
+- Guild pop-ups that come by themselves wait until combat is over.
+- Memory is cleaned up while you are on a flight path or AFK.
+- The welcome tour frees its pictures when you finish it.
+- `/outlawos speed`: how the game has run, month by month. Members share two numbers (average frames a second and freezes an hour), and officers see them by version. The Guild Master is told when a new month's report is ready.
+- `/outlawos perf` also shows who sends the most, and says in one sentence whether OutlawOS or another addon takes the most time.
+
 ## 2.36.00 (24 Dec 2026) — [Feature] Much lighter with the window open, versions and interests
 
 - **Inner Circle's Desk and the Alliance tab are far lighter.** The Desk worked out every promotion, cleanup and anniversary again every 5 seconds and went through the whole join log once for each member. Each is now one pass, kept for a while, and worked out at once after an officer does something there.

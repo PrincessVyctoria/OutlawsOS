@@ -138,7 +138,7 @@ end
 
 function ChatLookup:Initialize()
     local f = CreateFrame("Frame")
-    f:RegisterEvent("CHAT_MSG_GUILD")
+    GuildOS.Compat.Share(f, "CHAT_MSG_GUILD")
     f:SetScript("OnEvent", function(_, _, msg, author)
         GuildOS:SafeCall(function()
             if GuildOS.Compat and GuildOS.Compat.IsSecret and GuildOS.Compat.IsSecret(msg, author) then return end

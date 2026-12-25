@@ -337,7 +337,7 @@ local function buildChoice()
     f:SetScript("OnShow", function()
         GS:RefreshOnline()
         if not f.ticker and C_Timer and C_Timer.NewTicker then
-            f.ticker = C_Timer.NewTicker(GS.ONLINE_REFRESH, function() GS:RefreshOnline() end)
+            f.ticker = GuildOS.Compat.NewTicker(GS.ONLINE_REFRESH, function() GS:RefreshOnline() end)
         end
     end)
     f:SetScript("OnHide", function()
@@ -408,7 +408,7 @@ local function buildChoiceArt()
     f:SetScript("OnShow", function()
         GS:RefreshOnline()
         if not f.ticker and C_Timer and C_Timer.NewTicker then
-            f.ticker = C_Timer.NewTicker(GS.ONLINE_REFRESH, function() GS:RefreshOnline() end)
+            f.ticker = GuildOS.Compat.NewTicker(GS.ONLINE_REFRESH, function() GS:RefreshOnline() end)
         end
     end)
     f:SetScript("OnHide", function()
@@ -577,7 +577,7 @@ end
 do
     local w = CreateFrame("Frame")
     w:RegisterEvent("PLAYER_GUILD_UPDATE")
-    w:RegisterEvent("GUILD_ROSTER_UPDATE")
+    GuildOS.Compat.Share(w, "GUILD_ROSTER_UPDATE")
     w:SetScript("OnEvent", function()
         if choiceFrame and choiceFrame:IsShown() and not GS.previewing and IsInGuild() then choiceFrame:Hide() end
     end)

@@ -392,7 +392,7 @@ ev:SetScript("OnEvent", function()
             Leave.Remind(true)
         end)
     end)
-    C_Timer.NewTicker(3600, function() GuildOS:SafeCall(Leave.Remind, false) end)
+    GuildOS.Compat.NewTicker(3600, function() GuildOS:SafeCall(Leave.Remind, false) end)
 end)
 
 ----------------------------------------------------------------------

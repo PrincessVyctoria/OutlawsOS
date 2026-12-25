@@ -1306,7 +1306,7 @@ local function buildHistory(panel)
     if GuildOS.LootMaster then
         local lmEvents = CreateFrame("Frame")
         GuildOS.Compat.RegisterEvent(lmEvents, "PARTY_LOOT_METHOD_CHANGED")
-        GuildOS.Compat.RegisterEvent(lmEvents, "GROUP_ROSTER_UPDATE")
+        GuildOS.Compat.Share(lmEvents, "GROUP_ROSTER_UPDATE")
         lmEvents:SetScript("OnEvent", function()
             if panel:IsVisible() then lmText:SetText(GuildOS:LootMasterStatus() or "") end
         end)

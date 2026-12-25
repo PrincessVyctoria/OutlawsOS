@@ -1091,7 +1091,7 @@ function JR:Initialize()
         end)
     end)
     local chat = CreateFrame("Frame")
-    Compat.RegisterEvent(chat, "CHAT_MSG_SYSTEM")
+    GuildOS.Compat.Share(chat, "CHAT_MSG_SYSTEM")
     chat:SetScript("OnEvent", function(...) GuildOS:SafeCall(onSystem, ...) end)
 
     if IsInGuild() then clearOutbox() end

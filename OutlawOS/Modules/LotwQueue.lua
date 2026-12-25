@@ -147,6 +147,6 @@ ev:RegisterEvent("PLAYER_LOGIN")
 ev:SetScript("OnEvent", function()
     if C_Timer and C_Timer.After then
         C_Timer.After(120, function() pcall(Q.Tick, Q) end)
-        if C_Timer.NewTicker then C_Timer.NewTicker(900, function() pcall(Q.Tick, Q) end) end
+        if C_Timer.NewTicker then GuildOS.Compat.NewTicker(900, function() pcall(Q.Tick, Q) end) end
     end
 end)

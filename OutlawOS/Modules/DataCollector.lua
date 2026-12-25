@@ -853,6 +853,7 @@ function DataCollector:GetBroadcastData()
 
     clean.leave = (GuildOS.Leave and GuildOS.Leave.Mine()) or false
     clean.interests = GuildOS.Interests and GuildOS.Interests:Mine() or nil   -- one number (Modules/Interests.lua)
+    clean.speed = GuildOS.Speed and GuildOS.Speed:Mine() or nil   -- two numbers: frames a second, freezes an hour (Modules/Speed.lua)
 
     -- Retail's Mythic+ and vault (issue #187): StoreReceivedData merges them like any field. Absent
     -- from a client without the module, or before mine has read them; never null.

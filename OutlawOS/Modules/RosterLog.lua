@@ -408,7 +408,7 @@ function RosterLog:_SetupDetection()
     self._ready = false
     GuildOS.Compat.After(8, function() RosterLog._ready = true end)
     local f = CreateFrame("Frame")
-    GuildOS.Compat.RegisterEvent(f, "CHAT_MSG_SYSTEM")
+    GuildOS.Compat.Share(f, "CHAT_MSG_SYSTEM")
     f:SetScript("OnEvent", function(_, _, msg)
         if GuildOS.Compat.IsSecret(msg) then return end  -- chat in lockdown: nothing readable
         if not RosterLog._ready then return end

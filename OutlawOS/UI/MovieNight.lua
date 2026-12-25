@@ -2455,7 +2455,7 @@ function EKO:BuildMoviesSub(panel)
     panel:HookScript("OnShow", function()
         GuildOS:SafeCall(refresh)
         if ticker then ticker:Cancel() end
-        ticker = C_Timer.NewTicker(20, function()
+        ticker = GuildOS.Compat.NewTicker(20, function()
             if not panel:IsShown() then return end
             if countFS and countD then
                 local text, state = MN.Countdown(countD)
@@ -2596,7 +2596,7 @@ ev:SetScript("OnEvent", function()
     C_Timer.After(12, function()
         GuildOS:SafeCall(healSchedule)
         if C_Timer.NewTicker then
-            C_Timer.NewTicker(60, function() GuildOS:SafeCall(healSchedule) end)
+            GuildOS.Compat.NewTicker(60, function() GuildOS:SafeCall(healSchedule) end)
         end
     end)
     -- The template: made once for anyone who can make events, never over one they changed.
@@ -2633,7 +2633,7 @@ ev:SetScript("OnEvent", function()
         end)
     end)
     -- "Remind me 15 min before": a light check twice a minute, once a start time.
-    C_Timer.NewTicker(30, function()
+    GuildOS.Compat.NewTicker(30, function()
         GuildOS:SafeCall(function()
             local db = EKO:DB()
             if not db or not db.movieRemind then return end

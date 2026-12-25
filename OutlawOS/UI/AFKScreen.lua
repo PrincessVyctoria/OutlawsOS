@@ -112,7 +112,7 @@ local function secret(...)
 end
 
 local chatEv = CreateFrame("Frame")
-chatEv:RegisterEvent("CHAT_MSG_GUILD")
+GuildOS.Compat.Share(chatEv, "CHAT_MSG_GUILD")
 chatEv:SetScript("OnEvent", function(_, _, msg, author)
     local ok = pcall(function()
         if secret(msg, author) then return end
@@ -179,7 +179,7 @@ local function scanRoster()
     seeded = true
 end
 local rosterEv = CreateFrame("Frame")
-rosterEv:RegisterEvent("GUILD_ROSTER_UPDATE")
+GuildOS.Compat.Share(rosterEv, "GUILD_ROSTER_UPDATE")
 rosterEv:SetScript("OnEvent", function()
     if GetTime() - lastScan < 15 then return end
     lastScan = GetTime()

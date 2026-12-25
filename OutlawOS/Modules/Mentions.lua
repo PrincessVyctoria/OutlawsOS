@@ -221,7 +221,7 @@ end
 
 function Mentions:_SetupHook()
     local f = CreateFrame("Frame")
-    GuildOS.Compat.RegisterEvent(f, "CHAT_MSG_GUILD")
+    GuildOS.Compat.Share(f, "CHAT_MSG_GUILD")
     GuildOS.Compat.RegisterEvent(f, "CHAT_MSG_OFFICER")
     f:SetScript("OnEvent", function(_, event, msg, author)
         if GuildOS.Compat.IsSecret(msg, author) then return end  -- chat in lockdown: nothing readable

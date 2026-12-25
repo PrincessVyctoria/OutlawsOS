@@ -723,7 +723,7 @@ function CTA:ShowPopup(e, reminder)
     -- A timed call's "starts in" counts down while the popup is up.
     if self.tickTimer then self.tickTimer:Cancel(); self.tickTimer = nil end
     if e.when and C_Timer.NewTicker then
-        self.tickTimer = C_Timer.NewTicker(15, function()
+        self.tickTimer = GuildOS.Compat.NewTicker(15, function()
             if f.callId == e.id and f:IsShown() then CTA:PaintMeta(e) end
         end)
     end

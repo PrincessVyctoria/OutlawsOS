@@ -52,8 +52,8 @@ local function schedule()
     C_Timer.After(2.5, function() pending = false; pcall(GW.Scan, GW) end)
 end
 if GuildOS.Compat and GuildOS.Compat.RegisterEvent then
-    GuildOS.Compat.RegisterEvent(ev, "GROUP_ROSTER_UPDATE")
+    GuildOS.Compat.Share(ev, "GROUP_ROSTER_UPDATE")
 else
-    ev:RegisterEvent("GROUP_ROSTER_UPDATE")
+    GuildOS.Compat.Share(ev, "GROUP_ROSTER_UPDATE")
 end
 ev:SetScript("OnEvent", function() schedule() end)

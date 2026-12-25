@@ -205,7 +205,7 @@ function Panel:Build(panel)
         if ui.fwOn then pcall(Panel._StepFireworks, Panel, e) end
         if acc >= 1 then acc = 0; pcall(Panel.Tick, Panel) end
     end)
-    if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(30, function() if ui.c:IsVisible() then pcall(Panel.Refresh, Panel) end end) end
+    if C_Timer and C_Timer.NewTicker then GuildOS.Compat.NewTicker(30, function() if ui.c:IsVisible() then pcall(Panel.Refresh, Panel) end end) end
     self:Show("count")
     return c
 end

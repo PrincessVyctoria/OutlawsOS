@@ -169,7 +169,7 @@ function OL:Initialize()
     end
     if mesh and mesh.Relayable then mesh:Relayable(self.PREFIX) end
     if C_Timer and C_Timer.NewTicker then
-        self._ticker = C_Timer.NewTicker(self.PING_INTERVAL, function() GuildOS:SafeCall(OL.Ping, OL) end)
+        self._ticker = GuildOS.Compat.NewTicker(self.PING_INTERVAL, function() GuildOS:SafeCall(OL.Ping, OL) end)
         if C_Timer.After then
             C_Timer.After(10, function() GuildOS:SafeCall(OL.Ping, OL) end)
         end

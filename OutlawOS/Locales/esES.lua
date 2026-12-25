@@ -3,6 +3,8 @@
 ----------------------------------------------------------------------
 local _loc = GuildOS.Locale
 if _loc ~= "esES" and _loc ~= "esMX" then return end
+-- Text until it is this client's language (2.37.00): the other nine are not read through at login.
+assert(loadstring([==[
 local L = GuildOS.L
 
 -- Core/Commands.lua
@@ -3390,3 +3392,4 @@ L["from %s · you accepted"] = "de %s · lo aceptaste"
 L["skill %d"] = "nivel %d"
 L["trade and mail in one click"] = "comercio y correo en un clic"
 L["you craft"] = "lo haces tú"
+]==], "Locales/esES"))()
