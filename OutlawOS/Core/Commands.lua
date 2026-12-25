@@ -48,6 +48,7 @@ local function printHelp()
     helpLine("/outlawos sub [role] [note] | sub off | subs", "List yourself as a substitute for raids, or see who is")
     helpLine("/outlawos bosslog [days]", "Your boss kills and wipes (this computer only)")
     helpLine("/outlawos roadmap", "What's coming in OutlawOS")
+    helpLine("/outlawos bug", "Report a problem or an idea (the bug icon in the window's corner)")
     helpLine("/outlawos errors report", "One box to copy with everything needed to find a problem")
     helpLine("/outlawos loadtimes", "Which parts of OutlawOS were slowest to start")
     helpLine("/outlawos marks vouchers", "List unpaid crate gold vouchers (officers see everyone's)")
@@ -277,6 +278,8 @@ local function handleCommand(msg)
         end
     elseif msg == "cleanup" then
         if not GuildOS:IsOfficer() then GuildOS:Print("Cleanup is for officers.") else GuildOS:CleanupDeparted() end
+    elseif msg == "problem" or msg == "bug" or msg == "problem inbox" then
+        if GuildOS.Problems then GuildOS.Problems:Open(msg == "problem inbox" and "inbox" or "report") end
     elseif msg == "perf" then
         -- A copy-paste box (select all, Ctrl+C), since the chat output is too long to scroll back through.
         if GuildOS.EKO and GuildOS.EKO.TextPopup then
@@ -333,7 +336,7 @@ local function handleCommand(msg)
         elseif sub == "resetspin" then
             if not (IsGuildLeader and IsGuildLeader()) then GuildOS:Print("Only the Guild Master can use this.") return end
             GuildOS.db.marksSpinTest = true
-            GuildOS:Print("Lucky Draw: you have one free TEST spin (nothing is paid, nothing is saved). Open Marks > Earn. Run this again for another.")
+            GuildOS:Print("Lucky Draw: you have one free TEST spin (nothing is paid, nothing is saved). Open Shop > Earn. Run this again for another.")
             if GuildOS.MarksPanel and GuildOS.MarksPanel.Paint then pcall(GuildOS.MarksPanel.Paint, GuildOS.MarksPanel) end
         elseif sub == "table" or sub == "practice" then
             if GuildOS.MarksTable and GuildOS.MarksTable.Practice then GuildOS.MarksTable:Practice(rest:match("%d")) else GuildOS:Print("The table needs a full WoW restart after this update.") end

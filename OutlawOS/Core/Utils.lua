@@ -1542,12 +1542,12 @@ function GuildOS:CleanupDeparted(confirmed)
             "Profile leftovers: %d   Trial records: %d   Officer notes: %d   Alt links: %d\n\n" ..
             "The ban list and the recruit scanner's whisper lists are kept. This can't be undone.",
             np, counts.profile or 0, counts.trials or 0, counts.notes or 0, counts.alts or 0)
-        StaticPopupDialogs.OUTLAWOS_CLEANUP = StaticPopupDialogs.OUTLAWOS_CLEANUP or {
-            text = "%s", button1 = "Clear it", button2 = "Cancel",
+        GuildOS.Dialogs.OUTLAWOS_CLEANUP = GuildOS.Dialogs.OUTLAWOS_CLEANUP or {
+            text = "%s", button1 = "Clear it", button2 = "Cancel", twice = true,
             OnAccept = function() GuildOS:SafeCall(GuildOS.CleanupDeparted, GuildOS, true) end,
             timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
         }
-        StaticPopup_Show("OUTLAWOS_CLEANUP", text)
+        GuildOS:ShowDialog("OUTLAWOS_CLEANUP", text)
         return
     end
     local now = GetServerTime()

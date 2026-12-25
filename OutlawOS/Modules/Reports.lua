@@ -316,7 +316,7 @@ local function handle(env, sender)
             d.list[rec.id] = rec
             if rec.rev > d.lastRev then d.lastRev = rec.rev end
             if GuildOS.Print then
-                GuildOS:Print(string.format("|cffffb347Member report:|r %s reported %s (%s). Inner Circle > Admin > Reports.",
+                GuildOS:Print(string.format("|cffffb347Member report:|r %s reported %s (%s). Inner Circle > Admin > Member Reports.",
                     rec.reporter, rec.target, R.CAT_TEXT[rec.cat] or "other"))
             end
             changed()

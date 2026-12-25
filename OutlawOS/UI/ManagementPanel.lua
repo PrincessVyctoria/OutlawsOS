@@ -25,7 +25,7 @@ local SUBTABS = {
     { key = "ban",      label = L["Ban List"] },
     { key = "engage",   label = L["Engagement"] },
     { key = "leave",    label = L["Leave Reports"] },   -- officers read members' time-away requests
-    { key = "reports",  label = "Reports" },            -- what members reported from the right-click menu (UI/ReportsPanel.lua)
+    { key = "reports",  label = "Member Reports" },            -- what members reported from the right-click menu (UI/ReportsPanel.lua)
     { key = "install",  label = "Install OutlawOS" },   -- guildmates not on OutlawOS, with Whisper (UI/InstallPanel.lua)
 }
 
@@ -378,8 +378,10 @@ local function moreBelow(measure, box, area)
     return measure:GetStringHeight() > area:GetHeight() - 8
 end
 
-local function setOn(btn, on)
-    if on then btn:Enable() else btn:Disable() end
+local MOTD_GAME = "On WoW: Forever only the game's own guild panel can change the message of the day."
+local MOTD_RANK = "Your rank may not edit the message of the day."
+local function setOn(btn, on, why)
+    UI:SetOn(btn, on, why)
 end
 
 local function joinLines(a, b)
@@ -644,7 +646,7 @@ local function buildMotdArt(root)
         if not canMotd then motdNote = L["No permission to edit the MOTD."] end
         motdMeta:SetText(motdNote)
         paintStatus(motdStatus, motdBox, MOTD_MAX, GM:GetMOTD())
-        for i = 3, 5 do setOn(motdRow[i], motdEditable) end
+        for i = 3, 5 do setOn(motdRow[i], motdEditable, viaGame and MOTD_GAME or MOTD_RANK) end
 
         local canInfo = GM:CanSetGuildInfo()
         local liveInfo = GM:GetGuildInfo()
@@ -655,9 +657,9 @@ local function buildMotdArt(root)
         local more = (measure:GetStringHeight() or 0) > (infoArea.sf:GetHeight() or 0) - 4
         paintStatus(infoStatus, infoBox, INFO_MAX, liveInfo, more and L["more below: Full text"] or nil)
         infoMeta:SetText(canInfo and lastChange("info") or L["No permission to edit the info."])
-        for i = 2, 6 do setOn(infoRow[i], canInfo) end
+        for i = 2, 6 do setOn(infoRow[i], canInfo, "Your rank may not edit the guild info.") end
         local prev = GM:PreviousGuildInfo()
-        setOn(infoRow[5], canInfo and prev ~= nil and prev.text ~= liveInfo)
+        setOn(infoRow[5], canInfo and prev ~= nil and prev.text ~= liveInfo, canInfo and "There is no earlier text to go back to." or nil)
 
         pfs:SetText(announcementText())
         sizePreview()
@@ -849,9 +851,7 @@ local function BuildMotdSub(panel)
         end
         motdMeta:SetText(joinLines(motdNote, lastChange("motd")))
         paintStatus(motdStatus, motdBox, MOTD_MAX, GM:GetMOTD())
-        setOn(motdRow[3], motdEditable)
-        setOn(motdRow[4], motdEditable)
-        setOn(motdRow[5], motdEditable)
+        for i = 3, 5 do setOn(motdRow[i], motdEditable, viaGame and MOTD_GAME or MOTD_RANK) end
 
         local canInfo = GM:CanSetGuildInfo()
         local liveInfo = GM:GetGuildInfo()
@@ -860,9 +860,9 @@ local function BuildMotdSub(panel)
         paintStatus(infoStatus, infoBox, INFO_MAX, liveInfo,
             moreBelow(measure, infoBox, infoArea) and L["more below: Full text"] or nil)
         infoMeta:SetText(joinLines(canInfo and "" or L["|cff888888No permission to edit the info.|r"], lastChange("info")))
-        for i = 2, 6 do setOn(infoRow[i], canInfo) end
+        for i = 2, 6 do setOn(infoRow[i], canInfo, "Your rank may not edit the guild info.") end
         local prev = GM:PreviousGuildInfo()
-        setOn(infoRow[5], canInfo and prev ~= nil and prev.text ~= liveInfo)
+        setOn(infoRow[5], canInfo and prev ~= nil and prev.text ~= liveInfo, canInfo and "There is no earlier text to go back to." or nil)
     end
 
     updateAll = function()
@@ -947,7 +947,7 @@ end
 GuildOS.Dialogs["GUILDOS_CLEAR_LOG"] = {
     text = "%s",
     button1 = L["Clear log"],
-    button2 = L["Cancel"],
+    button2 = L["Cancel"], twice = true,
     OnAccept = function(_, data) if data and data.run then data.run() end end,
     timeout = 0, whileDead = true, hideOnEscape = true, showAlert = true, preferredIndex = 3,
 }
@@ -2734,7 +2734,7 @@ function GuildOS:CreateManagementPanel(parent, _mainFrame)
         local GROUPS = {
             people = { { "chatlookup", "Chat Lookup" }, { "ready", L["Ready for Review"] }, { "circle", L["Inner Circle"] }, { "suggest", L["Suggestions"] }, { "engage", L["Engagement"] }, { "leave", L["Leave Reports"] }, { "install", "Install OutlawOS" } },
             admin = { { "deskfull", L["Outlaw Desk"] }, { "toolkit", L["Toolkit"] }, { "quick", L["Quick Tools"] }, { "motd", L["MOTD / Info"] },
-                { "presets", L["Presets"] }, { "ban", L["Ban List"] }, { "log", L["Audit Log"] }, { "reports", "Reports" } },
+                { "presets", L["Presets"] }, { "ban", L["Ban List"] }, { "log", L["Audit Log"] }, { "reports", "Member Reports" }, { "problems", "Problem Reports" } },
             office = { { "office", L["The Office"] } },
         }
         -- People sits under its own banner (the People mockup): its sub-tabs go inside it, its pages start below it.
@@ -2752,6 +2752,7 @@ function GuildOS:CreateManagementPanel(parent, _mainFrame)
         A.chips = {}
         local function chipOk(k)
             if k == "quick" then return canQuick() end
+            if k == "problems" then return GuildOS.Problems and GuildOS.Problems:IsStaff() or false end
             if k == "office" then return canOffice() end
             if k == "chatlookup" then return (GuildOS.ChatLookup and GuildOS.ChatLookup:CanUse()) and parent.subPanels.chatlookup ~= nil or false end
             return parent.subPanels[k == "deskfull" and "desk" or k] ~= nil
@@ -2775,7 +2776,10 @@ function GuildOS:CreateManagementPanel(parent, _mainFrame)
                     local b = A.chips[c[1]]
                     if not b then
                         b = btn(A.host, 150, 40, "ld_btn_dark", c[2], 17); b:Fit(120)
-                        b:SetScript("OnClick", function() A.sel[group] = c[1]; H.paintChips(group, c[1]); showSub(c[1]) end)
+                        b:SetScript("OnClick", function()
+                            if c[1] == "problems" then GuildOS.Problems:Open("inbox") return end   -- its own window
+                            A.sel[group] = c[1]; H.paintChips(group, c[1]); showSub(c[1])
+                        end)
                         A.chips[c[1]] = b
                     end
                     if c[1] == "ready" then
@@ -2784,6 +2788,10 @@ function GuildOS:CreateManagementPanel(parent, _mainFrame)
                     end
                     if c[1] == "reports" then
                         local n = (GuildOS.Reports and GuildOS.Reports.NewCount and GuildOS.Reports:NewCount()) or 0
+                        b.label:SetText(c[2] .. (n > 0 and ("  (" .. n .. " new)") or "")); b:Fit(120)
+                    end
+                    if c[1] == "problems" then
+                        local n = GuildOS.Problems:NewCount()
                         b.label:SetText(c[2] .. (n > 0 and ("  (" .. n .. " new)") or "")); b:Fit(120)
                     end
                     if c[1] == "leave" then
@@ -2969,7 +2977,7 @@ function GuildOS:CreateManagementPanel(parent, _mainFrame)
         ------------------------------------------------------------ paint
         function H.paint()
             local off = officer()
-            for _, t in ipairs(A.postTiles) do t.edit:SetOn(t.def.canEdit and t.def.canEdit() and true or false) end
+            for _, t in ipairs(A.postTiles) do t.edit:SetOn(t.def.canEdit and t.def.canEdit() and true or false); UI:Why(t.edit, "Only officers can change this one.") end
             A.annBtn:SetShown(GuildOS.Announcements and GuildOS.Announcements.CanPost() and true or false)
             -- addon health
             local users, current = 0, 0
@@ -3042,7 +3050,7 @@ function GuildOS:CreateManagementPanel(parent, _mainFrame)
             for i = 1, 3 do A.audL[i]:SetText(A.audL[i].base or "") end
             A.audView:SetShown(off)
             -- quick tools
-            for _, b in ipairs(A.qtBtns) do b:SetOn(not b.can or b.can()) end
+            for _, b in ipairs(A.qtBtns) do b:SetOn(not b.can or b.can()); UI:Why(b, "Your rank cannot use this one.") end
             A.viewBtns.office:SetShown(canOffice())
         end
 

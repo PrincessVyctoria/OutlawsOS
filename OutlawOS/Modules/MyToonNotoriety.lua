@@ -60,7 +60,7 @@ local function breakdown(E, name, level)
     { "Raffle wins", { "5 points for each Bounty Board raffle you win (one a week). Wins are counted from when OutlawOS sees the draw." } },
     { "Recruits who made it", { "5 points for each trial you sponsored that was approved after Dec 6." } },
     { "Movie nights", { "2 points for each guild movie night you attended." } },
-    { "Mentoring", { "Points a Mentor earns on Gilded Feather > Mentorship: 1 for each level a mentee gains, 2 for each session logged (3 a day at most for one mentee), 1 for each checklist item ticked, and 10 when a mentee graduates.",
+    { "Mentoring", { "Points a Mentor earns on the Mentorship tab: 1 for each level a mentee gains, 2 for each session logged (3 a day at most for one mentee), 1 for each checklist item ticked, and 10 when a mentee graduates.",
         "The number in the middle is how many mentees you have had." } },
   }
   return score, s, tips, {

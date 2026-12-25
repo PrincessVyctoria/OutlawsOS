@@ -2669,6 +2669,8 @@ local function BuildManage(panel)
         -- Enable/Disable rather than SetEnabled: both exist on Button and
         -- EditBox in this client, these two are the ones guaranteed to.
         local isOwner = ally:Get().owner == ally:MyGuildName()
+        local ownerOnly = "Only the guild that founded the alliance can do this."
+        UI:Why(removeBtn, ownerOnly); UI:Why(codeNewBtn, ownerOnly)
         if isOwner then
             removeBtn:Enable()
             removeBox:Enable()
@@ -2808,7 +2810,7 @@ local function BuildSetup(panel)
                 guildsBox:SetText(table.concat(parsed.order, "; "))
             end
         end
-        if link:Config() then removeBtn:Enable() else removeBtn:Disable() end
+        UI:SetOn(removeBtn, link:Config() ~= nil and link:Config() ~= false, "No alliance code is set here, so there is nothing to remove.")
     end
     return refresh
 end
@@ -2820,7 +2822,7 @@ local function registerPopups()
     if GuildOS.Dialogs["GUILDOS_ALLY_REMOVE"] then return end
 
     GuildOS.Dialogs["GUILDOS_ALLY_REMOVE"] = {
-        text = "%s", button1 = L["Remove"], button2 = L["Cancel"],
+        text = "%s", button1 = L["Remove"], button2 = L["Cancel"], twice = true, sure = "Every member of that guild loses the alliance. Are you sure?",
         OnAccept = function(self)
             local d = self and self.data
             if not d then return end
@@ -2843,7 +2845,7 @@ local function registerPopups()
     }
 
     GuildOS.Dialogs["GUILDOS_ALLY_LEAVE"] = {
-        text = "%s", button1 = L["Leave"], button2 = L["Cancel"],
+        text = "%s", button1 = L["Leave"], button2 = L["Cancel"], twice = true, sure = "The whole guild leaves the alliance, not just you. Are you sure?",
         OnAccept = function(self)
             local ok, err = GuildOS.Alliance:Leave()
             if not ok and err then GuildOS:Print(err) end
@@ -2871,8 +2873,8 @@ local SUBTABS = {
     { key = "raids",    label = "Raids",       needsPact = true, plus = true },
     { key = "tools",    label = "Tools",       needsPact = true, plus = true },
     { key = "overview", label = L["Overview"] },
-    { key = "setup",    label = L["Setup"] },
-    { key = "manage",   label = L["Manage"] },
+    { key = "setup",    label = L["Setup"],    staff = true },
+    { key = "manage",   label = L["Manage"],   staff = true },
 }
 
 function GuildOS:CreateAlliancePanel(parent, _mainFrame)
@@ -2913,6 +2915,9 @@ function GuildOS:CreateAlliancePanel(parent, _mainFrame)
         return (A and A.IsMyAmbassador and A:IsMyAmbassador()) and true or false
     end
 
+    -- Manage and Setup: for those who can use them (officers and ambassadors), 2.32.00.
+    local function mayManage() return GuildOS:IsOfficer() or isAmbassador() end
+
     local hasPactNow = false
     local function layoutTabs(hasPact)
         hasPactNow = hasPact
@@ -2920,6 +2925,7 @@ function GuildOS:CreateAlliancePanel(parent, _mainFrame)
         for _, t in ipairs(SUBTABS) do
             local btn = btns[t.key]
             local show = (hasPact or not t.needsPact) and (not t.needsAmbassador or isAmbassador())
+                and (not t.staff or mayManage())
                 and (not t.plus or parent.subPanels[t.key] ~= nil)
             setShown(btn, show)
             if show then
@@ -3167,7 +3173,12 @@ function GuildOS:CreateAlliancePanel(parent, _mainFrame)
         A.viewBtns = {}
         function H.setView(key, sub)
             local hasPact = ALLYx() and ALLYx():Get() ~= nil
-            if key == "chat" and not hasPact then key = "home" end
+            if key == "chat" and not hasPact or key == "manage" and not mayManage() then key = "home" end
+            if A.viewBtns.manage then A.viewBtns.manage:SetShown(mayManage()) end
+            if A.discord then
+                A.discord:ClearAllPoints()
+                A.discord:SetPoint("TOPLEFT", 12, -186 - (#VIEWS - (mayManage() and 0 or 1)) * 58)
+            end
             A.view = key
             A.home:SetShown(key == "home"); A.mgr:SetShown(key == "manage"); A.full:SetShown(key == "full" or PLUSVIEW[key] ~= nil)
             A.back:SetShown(key == "full")

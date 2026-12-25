@@ -105,7 +105,7 @@ end
 
 local function newForm(content, opts)
     opts = opts or {}
-    return setmetatable({ content = content, rows = {}, syncs = {}, opts = opts, art = opts.art, narrow = opts.narrow }, Form)
+    return setmetatable({ content = content, rows = {}, syncs = {}, checks = {}, opts = opts, art = opts.art, narrow = opts.narrow }, Form)
 end
 
 local function num(v, fallback)
@@ -451,9 +451,12 @@ function Form:Note(text, opts)
     return self:Row(fs, { gap = opts.gap or 2, indent = opts.indent, wide = true, shown = opts.shown, anchor = opts.anchor })
 end
 
+local LOCKED_WHY = "This part is for members of Eastern Kingdoms Outlaws."
+
 -- A checkbox, its explanation under the label. `set` gets true or false; the page re-syncs after it,
 -- so a sub-option greys out with its parent. opts: indent, enabled (a function), shown.
 function Form:Check(label, desc, get, set, opts)
+    self.checks[label] = set
     self:Index(label, desc)
     opts = opts or {}
     local indent = opts.indent or 0
@@ -495,7 +498,7 @@ function Form:Buttons(list, opts)
         if spec.variant then UI:SetButtonVariant(b, spec.variant) end
         if self.art then artButton(b, 32, 0, spec.variant == "danger" and "ld_btn_dark" or nil) end
         b:SetScript("OnClick", spec[2])
-        if self.locked then b:Disable() end
+        if self.locked then b:Disable(); UI:Why(b, LOCKED_WHY) end
         btns[#btns + 1] = b
     end
     holder.buttons = btns
@@ -524,7 +527,7 @@ function Form:Action(label, desc, onClick)
     local b = UI:CreateButton(holder, label, 200, 26)
     b:SetPoint("LEFT", 0, 0)
     b:SetScript("OnClick", onClick)
-    if self.locked then b:Disable() end
+    if self.locked then b:Disable(); UI:Why(b, LOCKED_WHY) end
     local d = UI:CreateText(holder, desc, 11, C.textSoft.r, C.textSoft.g, C.textSoft.b)
     d:SetPoint("LEFT", b, "RIGHT", 10, 0)
     d:SetPoint("RIGHT", holder, "RIGHT", 0, 0)
@@ -874,6 +877,13 @@ PAGES.profile = function(F)
             function(checked) local d = GuildOS.EKO:DB(); if d then d.noZonePrompt = not checked or nil end end)
     end
 
+    if GuildOS.PageTips then
+        F:Check("Tips on new pages", "The first times you open a page, one line at the top says what it is for.",
+            function() return GuildOS.PageTips:On() end,
+            function(checked) GuildOS.PageTips:Set(checked) end)
+        F:Buttons({ { "Show all tips again", function() GuildOS.PageTips:Again() end, w = 170 } }, { indent = NOTE_INDENT })
+    end
+
     -- WoW: Forever's guild feed on guildos.me (issue #205): the member's own choice.
     if GuildOS.Journal then
         F:Section(L["Privacy"])
@@ -892,28 +902,79 @@ PAGES.profile = function(F)
     F:Note(L["Replay the first-run intro"], { gap = 6 })
 end
 
--- The Interface page's form, refreshed after a reset.
-local interfaceForm
-
--- Back to the defaults: the scale, the font, the guild lines on tooltips, the guild bank options and
--- the footer. The language stays: it is a choice of its own.
-GuildOS.Dialogs["GUILDOS_RESET_INTERFACE"] = {
-    text = L["Reset the interface settings to their defaults? Your language stays."],
-    button1 = L["Reset"], button2 = L["Cancel"],
-    OnAccept = function()
-        GuildOS:SetSetting("uiScale", 1)
-        UI:ApplyScale()
-        GuildOSDB.font = nil
-        GuildOS:SetSetting("itemTooltip", "always")
-        GuildOS:SetSetting("gbankTooltip", true)
-        GuildOS:SetSetting("gbankBar", true)
-        GuildOS:SetSetting("hideFooter", false)
-        markReload("font", boot.font == true)
-        markReload("footer", boot.footer == true)
-        if interfaceForm then interfaceForm:Refresh() end
+----------------------------------------------------------------------
+-- Reset one page (2.32.00): every switch listed here back to how OutlawOS ships it. A switch not listed is
+-- left alone (the raid roles, the privacy choice, the Guild Master's guild-wide ones). Names are the switches'
+-- own labels, so what a reset does is what clicking them would do.
+----------------------------------------------------------------------
+local RESET = {
+    profile = {
+        on = { L["Show login digest"], "AFK screen", "Matriarch's arrival banner", "Festival music", "Festival effects", "Festival sounds", "Snowball splats",
+            "Guild crate openings", "Warn me when a banned player is in my group", "Automatic memory cleanup", "Saved data size warning", "OutlawOS music",
+            "Snow on the Now tab", "Matriarch's entrance: sound and kneel", "New-zone recruiting prompt", "Tips on new pages" },
+        off = { "Quiet mode (raiders)", "Quiet mode", "Reduce motion", "Faster guild crate pop-ups", "Rarity letters", "OutlawOS sounds follow the Sound Effects volume" },
+        keeps = "Your raid roles and the privacy choice stay.",
+    },
+    interface = {
+        on = { L["Show minimap button"], L["Show guildmates in your zone on the minimap"], L["Guild button opens OutlawOS"] },
+        off = { L["Profession icons in the roster"] },
+        also = function()
+            GuildOS:SetSetting("uiScale", 1); GuildOS:SetSetting("compactBefore", nil)
+            UI:ApplyScale()
+            GuildOSDB.font = nil
+            GuildOS:SetSetting("itemTooltip", "always")
+            GuildOS:SetSetting("gbankTooltip", true)
+            GuildOS:SetSetting("gbankBar", true)
+            GuildOS:SetSetting("hideFooter", false)
+            markReload("font", boot.font == true)
+            markReload("footer", boot.footer == true)
+        end,
+        keeps = "Your language and style stay.",
+    },
+    chat = {
+        on = { L["Show a small notice when a guildmate forms a group for my level"], L["Play a soft sound with the group notice"] },
+        also = function()
+            for name, mod in pairs({ chatTweaks = GuildOS.ChatTweaks, mentions = GuildOS.Mentions }) do
+                local d = GuildOS.db[name]
+                for k, v in pairs(d and mod and mod.DEFAULTS or {}) do if type(v) ~= "table" then d[k] = v end end
+            end
+        end,
+        keeps = "Your watch-words stay.",
+    },
+    modules = {
+        also = function()
+            for _, def in ipairs(UI:AllFeatures(nil)) do
+                if not def.core and not GuildOS:IsFeatureEnabled(def.id) then
+                    GuildOS:SetFeatureEnabled(def.id, true)
+                    if def.id == "lootMaster" and GuildOS.LootMaster and GuildOS.LootMaster.SetEnabled then GuildOS.LootMaster:SetEnabled(true) end
+                    if def.restart or (def.module and not def.tab) then markReload("module:" .. def.id, boot.modules[def.id] == false) end
+                end
+            end
+        end,
+        keeps = "Every page and part of OutlawOS is switched on again.",
+    },
+}
+GuildOS.Dialogs["OUTLAWOS_RESET_PAGE"] = {
+    text = "Put this page back to how OutlawOS comes?\n\n%s", button1 = L["Reset"], button2 = L["Cancel"],
+    OnAccept = function(_, F)
+        local r = RESET[F.opts.key]
+        for _, name in ipairs(r.on or {}) do if F.checks[name] then GuildOS:SafeCall(F.checks[name], true) end end
+        for _, name in ipairs(r.off or {}) do if F.checks[name] then GuildOS:SafeCall(F.checks[name], false) end end
+        if r.also then GuildOS:SafeCall(r.also) end
+        F:Refresh()
+        GuildOS:Print("That page is back to its defaults.")
     end,
     timeout = 0, whileDead = true, hideOnEscape = true,
 }
+local function resetRow(F)
+    local r = RESET[F.opts.key]
+    if not r then return end
+    F:Subhead(L["Reset"], { gap = 14 })
+    F:Action("Reset this page", "Only this page. " .. r.keeps, function() GuildOS:ShowDialog("OUTLAWOS_RESET_PAGE", r.keeps, nil, F) end)
+end
+
+-- The Interface page's form, refreshed after a language pick.
+local interfaceForm
 
 PAGES.interface = function(F)
     interfaceForm = F
@@ -1053,7 +1114,7 @@ PAGES.interface = function(F)
     end
     local langBtns = F:Buttons(langList, { gap = 6 })
     for i, lang in ipairs(LANGUAGES) do
-        if lang[1] == GuildOS.Locale then langBtns[i]:Disable() end
+        if lang[1] == GuildOS.Locale then langBtns[i]:Disable(); UI:Why(langBtns[i], "This is the language in use.") end
     end
 
     -- The footer: the motto and the site link along the bottom of the window (UI/Window.lua).
@@ -1112,10 +1173,6 @@ PAGES.interface = function(F)
             { enabled = bankOpen })
     end
 
-    F:Subhead(L["Reset"], { gap = 14 })
-    F:Action(L["Reset interface settings"], L["Scale, font, tooltips, guild bank and footer."], function()
-        GuildOS:ShowDialog("GUILDOS_RESET_INTERFACE")
-    end)
 end
 
 -- Chat and alerts: personal display and alert settings, never synced (Modules/ChatTweaks.lua, Modules/Mentions.lua).
@@ -2090,6 +2147,21 @@ PAGES.data = function(F, isOfficer)
         F:Action(L["Sync everyone now"], L["Every OutlawOS client refreshes who is online and sends its member data. Only you see this button."], function() GuildOS.CommSystem:SyncEveryone() end)
     end
 
+    if GuildOS.Problems then
+        F:Section("Report a Problem")
+        F:Action("Report a problem", "The bug icon in the window's corner opens the same thing.", function() GuildOS.Problems:Open("report") end)
+        if GuildOS.Problems:IsGM() then
+            F:Field("Who helps with reports:", { w = 200, max = 40, hint = "One guildmate. They read and answer reports with you. Empty: only you.",
+                get = function() return GuildOS.Problems:Helper() or "" end,
+                save = function(box)
+                    local ok, why = GuildOS.Problems:SetHelper(strtrim(box:GetText()))
+                    if not ok then GuildOS:Print(why); box:SetText(GuildOS.Problems:Helper() or "") return end
+                    local n = GuildOS.Problems:Helper()
+                    GuildOS:Print(n and (n .. " now reads problem reports with you.") or "Only you read problem reports now.")
+                end })
+        end
+    end
+
     -- What /outlawos scan, errors, selftest, probe, probe chat and style preview do (#142).
     F:Section(L["Diagnostics"])
     F:Buttons({
@@ -2118,7 +2190,7 @@ PAGES.data = function(F, isOfficer)
 
     if isOfficer then
         F:Section(L["Test functions"])
-        F:Note(L["All the tests now live in Toolkit > Tests."], { gap = 6 })
+        F:Note(L["All the tests now live in Inner Circle > Admin > Toolkit > Tests."], { gap = 6 })
         F:Buttons({ { L["Open Tests"], function()
             if UI.OpenWindow then UI:OpenWindow("management", "tk:tests") end
         end, w = 140 } }, { gap = 6 })
@@ -2148,7 +2220,7 @@ PAGES.data = function(F, isOfficer)
     F:Buttons({ { L["Erase guild data"], function()
         GuildOS.Dialogs["GUILDOS_ERASE_GUILD"] = GuildOS.Dialogs["GUILDOS_ERASE_GUILD"] or {
             text = L["Erase all OutlawOS data for this guild and reload the interface? This cannot be undone."],
-            button1 = L["Erase guild data"], button2 = L["Cancel"],
+            button1 = L["Erase guild data"], button2 = L["Cancel"], twice = true,
             OnAccept = function() GuildOS:EraseGuildData() end,
             timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
         }
@@ -2191,6 +2263,7 @@ function GuildOS:RefreshSettingsPanel(content, key)
         if F and F.cards then for _, c in ipairs(F.cards) do c:Hide() end end
         F = newForm(content, { bright = key == "rules", key = key, art = content.__art, narrow = GuildOS:NarrowMode() == "pact" })
         PAGES[key](F, isOfficer)
+        resetRow(F)
         content.__settingsForm, content.__settingsShape = F, shape
     end
     F:Refresh()
@@ -2226,6 +2299,10 @@ local function buildWebPage(content, mainFrame)
     if C_Timer and C_Timer.After then C_Timer.After(0.1, function() panel:Relayout() end) end
 end
 
+-- Pages that are the officers' to change are not offered to anyone else (2.32.00).
+local OFFICER_PAGES = { rules = true, web = true }
+local function pageOk(key) return not OFFICER_PAGES[key] or GuildOS:IsOfficer() end
+
 local function buildSettingsArt(parent)
     local Art = GuildOS.Art
     parent.subPanels = {}
@@ -2235,7 +2312,7 @@ local function buildSettingsArt(parent)
         chat = "Interface\\Icons\\INV_Letter_15", modules = "Interface\\Icons\\INV_Misc_EngGizmos_01",
         rules = "Interface\\Icons\\INV_Scroll_03", data = "Interface\\Icons\\INV_Misc_Bag_10",
         web = "Interface\\Icons\\INV_Misc_Map_01" }
-    local NAMES = { chat = L["Chat & Alerts"], rules = L["Guild Rules"], data = L["Data"] }
+    local NAMES = {}   -- the pages' own names, as every hint in the addon spells them
 
     local rail = Art.Ornate(parent, 24)
     rail:SetPoint("TOPLEFT", 10, -8); rail:SetPoint("BOTTOMLEFT", 10, 10); rail:SetWidth(RAIL_W)
@@ -2280,7 +2357,7 @@ local function buildSettingsArt(parent)
         end
         local found = {}
         for _, s2 in ipairs(SUBS) do
-            for _, line in ipairs(INDEX[s2.key] or {}) do
+            for _, line in ipairs(pageOk(s2.key) and INDEX[s2.key] or {}) do
                 if line:lower():find(text, 1, true) then
                     found[#found + 1] = { key = s2.key, text = line }
                     if #found >= RESULTS_MAX then break end
@@ -2348,7 +2425,7 @@ local function buildSettingsArt(parent)
     local tabs = {}
     function selectSub(key)
         key = OLD_KEYS[key] or key
-        if not parent.subPanels[key] then key = "profile" end
+        if not parent.subPanels[key] or not pageOk(key) then key = "profile" end
         parent.activeSub = key
         for k, info in pairs(parent.subPanels) do info.scroll:SetShown(k == key) end
         for k, t in pairs(tabs) do
@@ -2379,7 +2456,16 @@ local function buildSettingsArt(parent)
         parent.subPanels[s.key] = info
     end
 
-    parent:SetScript("OnShow", function() selectSub(parent.activeSub) end)
+    -- Checked at each opening: the rank may not be known yet when the page is built.
+    local function placeTabs()
+        local n = 0
+        for _, s2 in ipairs(SUBS) do
+            local t = tabs[s2.key]
+            t:SetShown(pageOk(s2.key))
+            if t:IsShown() then t:SetPoint("TOPLEFT", 12, -66 - n * 62); n = n + 1 end
+        end
+    end
+    parent:SetScript("OnShow", function() placeTabs(); selectSub(parent.activeSub) end)
     UI:MakeResponsive(parent, function()
         local info = parent.subPanels[parent.activeSub]
         if info and info.form then info.form:Layout(info.content:GetWidth()) end
@@ -2501,7 +2587,7 @@ function GuildOS:CreateSettingsPanel(parent, _mainFrame)
 
     function selectSub(key)
         key = OLD_KEYS[key] or key
-        if not parent.subPanels[key] then key = "profile" end
+        if not parent.subPanels[key] or not pageOk(key) then key = "profile" end
         parent.activeSub = key
         for k, info in pairs(parent.subPanels) do info.scroll:SetShown(k == key) end
         for k, t in pairs(tabs) do t:SetActive(k == key) end
@@ -2525,12 +2611,17 @@ function GuildOS:CreateSettingsPanel(parent, _mainFrame)
         scroll:Hide()
         parent.subPanels[s.key] = info
     end
-    UI:FlowBar(bar, tabList, { gap = 4, rowGap = 4, rowH = TAB_H })
+    local function flow()
+        local on = {}
+        for _, s2 in ipairs(SUBS) do local t = tabs[s2.key]; t:SetShown(pageOk(s2.key)); if t:IsShown() then on[#on + 1] = t end end
+        UI:FlowBar(bar, on, { gap = 4, rowGap = 4, rowH = TAB_H })
+    end
+    flow()
 
-    parent:SetScript("OnShow", function() selectSub(parent.activeSub) end)
+    parent:SetScript("OnShow", function() flow(); selectSub(parent.activeSub) end)
     UI:MakeResponsive(parent, function(_, w)
         bar:SetWidth(math.max(TAB_MIN, w - 20 - SEARCH_W - 8))
-        UI:FlowBar(bar, tabList, { gap = 4, rowGap = 4, rowH = TAB_H })
+        flow()
         local info = parent.subPanels[parent.activeSub]
         if info and info.form then info.form:Layout(info.content:GetWidth()) end
     end)

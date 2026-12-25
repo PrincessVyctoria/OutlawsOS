@@ -657,6 +657,7 @@ function WE.Build(panel, parent)
     local shareBtns, shareToggles = {}, {}
     local rosterBtn = UI:CreateButton(ex, L["Roster: always"], 110, BTN_H)
     rosterBtn:Disable()
+    UI:Why(rosterBtn, "The roster is always on the site: everything else there hangs from it.")
     shareBtns[#shareBtns + 1] = rosterBtn
     for _, spec in ipairs(SHARE_ITEMS) do
         local key, label = spec[1], spec[2]

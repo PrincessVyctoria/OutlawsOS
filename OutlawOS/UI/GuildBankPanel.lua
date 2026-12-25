@@ -643,6 +643,7 @@ local function buildTabs(p)
             stop:Hide()
             progress:Hide()
             organize:SetEnabled(can and moves > 0)
+            UI:Why(organize, function() return note:GetText() end)
             if full and moves == 0 then note:SetText(L["This tab is full: free one slot and it can be put in order."])
             elseif moves == 0 then note:SetText(L["This tab is already in order."])
             elseif can then note:SetText(L["Merges stacks and sorts by category, quality and name, one move at a time."])
@@ -2090,12 +2091,13 @@ function GuildOS:CreateGuildBankPanel(container, _mainFrame)
     local active
     local api = {}
 
+    local function officerOk(key) return key ~= "cleanup" or GuildOS:IsOfficer() end
     local function select(key)
         local ok = false
-        for _, s in ipairs(SUBS) do if s.key == key and not s.absent then ok = true end end
+        for _, s in ipairs(SUBS) do if s.key == key and not s.absent and officerOk(key) then ok = true end end
         if not ok then key = "inventory" end
         active = key
-        for _, t in ipairs(tabs) do t:SetActive(t.key == key) end
+        for _, t in ipairs(tabs) do t:SetShown(officerOk(t.key)); t:SetActive(t.key == key) end
         for k, p in pairs(panels) do if k ~= key then p:Hide() end end
         local p = panels[key]
         if not built[key] then
@@ -2137,7 +2139,7 @@ function GuildOS:CreateGuildBankPanel(container, _mainFrame)
         end)
     end
 
-    container:SetScript("OnShow", function() if not active then select("inventory") end end)
+    container:SetScript("OnShow", function() select(active or "inventory") end)
     select("inventory")
     container.SelectSub = select
     container.ActiveSub = function() return active end

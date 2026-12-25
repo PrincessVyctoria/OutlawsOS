@@ -377,7 +377,7 @@ end
 GuildOS.Dialogs["OUTLAWOS_OFFICE_CONFIRM"] = {
     text = "%s",
     button1 = L["Yes"] or "Yes",
-    button2 = L["Cancel"],
+    button2 = L["Cancel"], twice = true,
     OnAccept = function(_, data) if data and data.run then GuildOS:SafeCall(data.run) end end,
     timeout = 0, whileDead = true, hideOnEscape = true, showAlert = true, preferredIndex = 3,
 }

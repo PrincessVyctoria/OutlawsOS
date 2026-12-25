@@ -121,10 +121,16 @@ function Backup:ShowRestore()
         restoreBtn:SetPoint("BOTTOM", 0, 14)
         restoreBtn:SetBaseColor(C.red.r * 0.30, C.red.g * 0.30, C.red.b * 0.30, 0.9)
         restoreBtn:SetScript("OnClick", function()
-            local ok, err = GuildOS.Backup:Import(box:GetText())
-            if not ok then
-                GuildOS:Print(L["|cffFF4444Restore failed:|r "] .. tostring(err))
-            end
+            GuildOS.Dialogs["OUTLAWOS_RESTORE_TEXT"] = GuildOS.Dialogs["OUTLAWOS_RESTORE_TEXT"] or {
+                text = "Replace all of this guild's OutlawOS data on this computer with the backup you pasted?",
+                button1 = "Restore and reload", button2 = L["Cancel"], twice = true, sure = "What is here now is gone after this. Are you sure?",
+                OnAccept = function()
+                    local ok, err = GuildOS.Backup:Import(box:GetText())
+                    if not ok then GuildOS:Print(L["|cffFF4444Restore failed:|r "] .. tostring(err)) end
+                end,
+                timeout = 0, whileDead = true, hideOnEscape = true,
+            }
+            GuildOS:ShowDialog("OUTLAWOS_RESTORE_TEXT")
         end)
 
         self.restoreFrame = f

@@ -3431,7 +3431,7 @@ function LootMaster:BuildLootTable()
         if de ~= "" then
             GameTooltip:AddLine(de, 0.3, 1, 0.3)
         else
-            GameTooltip:AddLine(L["No disenchanter set: Loot, Rule tab."], 1, 0.3, 0.3)
+            GameTooltip:AddLine("No disenchanter set: pick one in Raids > Spoils, on the Rule page.", 1, 0.3, 0.3)
         end
         GameTooltip:Show()
     end)

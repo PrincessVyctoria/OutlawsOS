@@ -1,3 +1,16 @@
+## 2.32.00 (24 Dec 2026) — [Feature] Report a Problem, and an addon that is easier to use
+
+- **Report a Problem.** A small bug icon sits in the bottom right corner of every page. A member picks what kind of problem it is, writes a sentence or two and presses Send. The page, version, character, screen, recent OutlawOS errors and other addons are added, "It's laggy" adds the performance report, and "What gets sent" shows all of it first. Known problems on the page are listed with a **Me too** button, and an older version is asked to update first.
+- **Only the Guild Master and one helper read them** (Settings > Data and support). Reports go by private addon message to whoever of them is online and wait when nobody is. Reports of the same thing sit in one line with a count. Statuses: New, Looking into it, Need more info, Fixed, Won't fix. **Ask them** sends a question back, **Copy** makes one clean text, **Same as...** joins two. Marking one Fixed tells everyone who sent it, and asks them to update if they are behind. `/outlawos bug` opens it.
+- **Text boxes scroll.** The event description ran down over the buttons past two lines. It now stays in its field, scrolls with the wheel or the cursor, and counts its letters. Every other multi-line field of the same kind does too.
+- **Grayed-out buttons say why** when hovered.
+- **Pages only officers can change are hidden from members:** Settings > Guild rules and Web, Alliance > Manage and Setup, and the Bank's Cleanup.
+- **Reset this page** at the end of Settings > Profile, Interface, Chat and alerts, and Modules. Raid roles, privacy, language, style and watch-words stay.
+- **Tips on new pages:** one line under the tabs, for the first three visits or until "Got it". Off, or shown again, in Settings > Profile.
+- **The same name everywhere:** hints that pointed at pages by old names (Groups tab, Gazette tab, Marks > Inventory, Leadership) use the names on the tabs.
+- **Big actions ask twice:** erasing or restoring the guild's data, clearing the audit log, deleting a core, removing a guild or leaving the alliance, and the cleanup of people who left. Drawing the raffle from its own page and approving every ready trial now ask first.
+- **Do this:** quit WoW fully and start it again: there are new files.
+
 ## 2.31.00 (24 Dec 2026) — [Feature] Lighter guild sync and logins, and a performance report that explains itself
 
 Brings together 2.30.01, 2.30.02 and 2.30.03 below.

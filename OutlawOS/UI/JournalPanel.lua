@@ -448,7 +448,7 @@ function GuildOS:CreateJournalPanelArt(parent)
     ------------------------------------------------------------------ the Bounty Board
     W.bounty = H.card(L["Bounty Board"] .. "  \194\183  " .. L["This Week"])
     W.setB = H.btn(W.bounty, 120, 28, "ld_btn_dark", L["Set Bounties"], 14); W.setB:Fit(100); W.setB:SetPoint("TOPRIGHT", -14, -12)
-    W.clrB = H.btn(W.bounty, 160, 28, "ld_btn_dark", L["Set verified clears"], 14); W.clrB:Fit(140); W.clrB:SetPoint("RIGHT", W.setB, "LEFT", -6, 0)
+    W.clrB = H.btn(W.bounty, 160, 28, "ld_btn_dark", "Set Verified Clears", 14); W.clrB:Fit(140); W.clrB:SetPoint("RIGHT", W.setB, "LEFT", -6, 0)
     W.setB:SetScript("OnClick", function()
         local EKO = GuildOS.EKO
         if not EKO then return end

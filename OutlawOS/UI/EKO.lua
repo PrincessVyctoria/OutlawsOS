@@ -747,6 +747,14 @@ GuildOS.Dialogs["EKO_CONFIRM_DRAW"] = {
     timeout = 0, whileDead = true, hideOnEscape = true,
 }
 
+-- The Raffle page's own draw button asks too (2.32.00): the winner shows on every screen, so no stray click.
+function EKO:AskDraw(place, r)
+    local prize = r and r.prizes and r.prizes[place]
+    if not prize then return end
+    GuildOS:ShowDialog("EKO_CONFIRM_DRAW", string.format("Roll for place %d (%sg)? Every ticket still in the draw goes into one /roll, the winner pops up on everyone's screen, and it is saved.",
+        place, tostring(prize)))
+end
+
 -- Inner Circle: confirming a leader whose oath is not ticked asks first.
 GuildOS.Dialogs["EKO_CONFIRM_NOOATH"] = {
     text = "%s",
@@ -3303,10 +3311,19 @@ function EKO:BuildSuggestSub(panel)
             local all = UI:CreateButton(hdr, string.format("Approve the %d who meet the rules", meetCount), 230, 20)
             all:SetPoint("TOPRIGHT", 0, 2)
             all:SetScript("OnClick", function()
-                local n = 0
-                for _, s in ipairs(d.soon) do if s.meets and setTrial(s.key, "approved") then n = n + 1 end end
-                GuildOS:Print(string.format("EKO: approved %d trial(s). Promote them in Ready for Review.", n))
-                refresh()
+                GuildOS.Dialogs["EKO_APPROVE_ALL"] = GuildOS.Dialogs["EKO_APPROVE_ALL"] or {
+                    text = "%s", button1 = "Approve them", button2 = "Not yet",
+                    OnAccept = function(_, data) if data and data.run then data.run() end end,
+                    timeout = 0, whileDead = true, hideOnEscape = true,
+                }
+                local names = {}
+                for _, s in ipairs(d.soon) do if s.meets then names[#names + 1] = s.m and s.m.name or s.key end end
+                GuildOS:ShowDialog("EKO_APPROVE_ALL", string.format("Approve %d trials at once?\n\n%s", #names, table.concat(names, ", ")), nil, { run = function()
+                    local n = 0
+                    for _, s in ipairs(d.soon) do if s.meets and setTrial(s.key, "approved") then n = n + 1 end end
+                    GuildOS:Print(string.format("EKO: approved %d trial(s). Promote them in Ready for Review.", n))
+                    refresh()
+                end })
             end)
         end
         y = y + 24
@@ -4191,13 +4208,13 @@ function EKO:JournalBlock(key, content, y, width)
         local list = bt and self:ParseBounties(bt.text) or {}
         title:SetText("BOUNTY BOARD  ·  this week")
         if GuildOS:IsOfficer() then
-            local set = UI:CreateButton(b, "Set bounties", 100, 20)
+            local set = UI:CreateButton(b, "Set Bounties", 100, 20)
             set:SetPoint("TOPRIGHT", 0, 2)
             set:SetScript("OnClick", function()
                 EKO:TextPopup("This week's Bounty Board", "One dungeon per line. Start with Low:, Mid:, High: or Max: (50+) for its tier, e.g.  Low: The Hall of Thanes",
                     bt and bt.text or "Low: \nLow: \nMid: \nMid: \nHigh: \nHigh: \nMax: \nMax: ", function(t) EKO:SaveBounties(t) end)
             end)
-            local sc = UI:CreateButton(b, "Set verified clears", 130, 20)
+            local sc = UI:CreateButton(b, "Set Verified Clears", 140, 20)
             sc:SetPoint("TOPRIGHT", -106, 2)
             sc:SetScript("OnClick", function()
                 local cs = shared("bountyclears")
@@ -6967,7 +6984,7 @@ function EKO:BuildWantedSub(panel)
                 total, dungeons, dungeons == 1 and "" or "s"))
             local rr = shared("raffle")
             if type(rr) == "table" and type(rr.text) == "string" and rr.text ~= "" and EKO:SameWeek(rr.week) then
-                GuildOS:Print("The raffle is showing a list pasted this week, so it does not count these clears. Clear that list on the Raffle tab and it counts from the clears again.")
+                GuildOS:Print("The raffle is showing a list pasted this week, so it does not count these clears. Clear that list on Gilded Feather > Raffle and it counts from the clears again.")
             end
         end
     end
@@ -6987,7 +7004,7 @@ function EKO:BuildWantedSub(panel)
         local width = math.max(600, (pc:GetWidth() or 0) > 1 and pc:GetWidth() or 900)
         local y = 4
         if #list == 0 then
-            txt(pc, "No bounties posted this week yet. Officers post them in Journal > Set bounties.", 0, y, width, 12, C.textSoft)
+            txt(pc, "No bounties posted this week yet. Officers post them in Gilded Feather > Journal > Set Bounties.", 0, y, width, 12, C.textSoft)
             pc:SetHeight(40) return
         end
         formSync(EKO:WeekStart())
@@ -7170,7 +7187,7 @@ function EKO:BuildWantedSub(panel)
             t:SetVertexColor(c[1], c[2], c[3])
         end
         if #list == 0 then
-            local e = T(child, "No bounties posted this week yet. Officers post them in Journal > Set bounties.", S(18), "plex", SOFT)
+            local e = T(child, "No bounties posted this week yet. Officers post them in Gilded Feather > Journal > Set Bounties.", S(18), "plex", SOFT)
             e:SetPoint("TOPLEFT", S(20), -(y2 + V(20)))
         end
         local placed = {}
@@ -7543,7 +7560,7 @@ function EKO:BuildWantedSub(panel)
         end
         y = y + 26
         if #list == 0 then
-            txt(child, "No bounties posted this week yet. Officers post them in Journal > Set bounties.", 0, y, width, 12, C.textSoft)
+            txt(child, "No bounties posted this week yet. Officers post them in Gilded Feather > Journal > Set Bounties.", 0, y, width, 12, C.textSoft)
             y = y + 22
         else
             local cols = math.max(1, math.min(4, math.floor((width + 12) / 240)))
@@ -7697,7 +7714,7 @@ function EKO:BuildWantedSub(panel)
                         total, dungeons, dungeons == 1 and "" or "s"))
                     local rr = shared("raffle")
                     if type(rr) == "table" and type(rr.text) == "string" and rr.text ~= "" and EKO:SameWeek(rr.week) then
-                        GuildOS:Print("The raffle is showing a list pasted this week, so it does not count these clears. Clear that list on the Raffle tab and it counts from the clears again.")
+                        GuildOS:Print("The raffle is showing a list pasted this week, so it does not count these clears. Clear that list on Gilded Feather > Raffle and it counts from the clears again.")
                     end
                 end
             end)
@@ -8459,7 +8476,7 @@ function EKO:BuildRaffleSub(panel)
         end
         -- Under the list: your own place when you have none, and where a missing clear comes from.
         local fy = V(12)
-        local hintF = T(ent, "Missing a clear? Ones in the tracker count here once an officer pastes them (Wanted > Verified Clears).", S(13), "plex", SOFT)
+        local hintF = T(ent, "Missing a clear? Ones in the tracker count here once an officer pastes them (Gilded Feather > Wanted > Verified Clears).", S(13), "plex", SOFT)
         hintF:SetPoint("BOTTOMLEFT", S(22), fy); hintF:SetWidth(EW - S(60)); hintF:SetWordWrap(false)
         if youMissing then
             local yf = T(ent, "|cfffacc6bYou have no entries yet.|r Clear a dungeon on this week's Bounty Board with 3+ Outlaws to get one.", S(15), "plex", IVORY)
@@ -8476,7 +8493,7 @@ function EKO:BuildRaffleSub(panel)
                 or (nextPlace > open and string.format("%s not open yet", PLACE_WORD[nextPlace] or (nextPlace .. "th")))
                 or string.format("Draw %s (%s)", PLACE_WORD[nextPlace] or (nextPlace .. "th"), prizeText(r.prizes[nextPlace] or 0))
             local defs = {
-                { drawLabel, "rf_ic_draw", "rf_btn_gold", function() EKO:DrawRaffle() end, "Draw the next place",
+                { drawLabel, "rf_ic_draw", "rf_btn_gold", function() EKO:AskDraw(nextPlace, r) end, "Draw the next place",
                     "Does one /roll over every ticket still in the draw. The winner pops up on everyone's screen with OutlawOS.", nextPlace > #r.prizes },
                 { "Edit entries", "rf_ic_edit", "rf_btn_dark", function() EKO:EditRaffleEntries() end,
                     "Edit entries", "Type in the entries by hand for this week. Saving resets the winners. Clear the box to go back to the counted ones." },
@@ -8507,7 +8524,7 @@ function EKO:BuildRaffleSub(panel)
                 lb:SetShadowOffset(1, -1); lb:SetShadowColor(0, 0, 0, 1)
                 b.label = lb
                 tip(b, df[5], df[6])
-                if df[7] then b:Disable(); b:SetAlpha(0.6) end
+                if df[7] then b:Disable(); b:SetAlpha(0.6); GuildOS.UI:Why(b, "Every place has been drawn. Reset winners starts over.") end
                 if df[4] then b:SetScript("OnClick", df[4])
                 else
                     b:SetScript("OnClick", function()
@@ -8710,9 +8727,9 @@ function EKO:BuildRaffleSub(panel)
             local drawLabel
             if nextPlace > #r.prizes then drawLabel = "All places drawn"
             else drawLabel = string.format("Draw %s place  (%s)", PLACE_WORD[nextPlace] or (nextPlace .. "th"), prizeText(r.prizes[nextPlace] or 0)) end
-            local drawBtn = hb(drawLabel, 190, function() EKO:DrawRaffle() end, "primary", "Draw the next place",
+            local drawBtn = hb(drawLabel, 190, function() EKO:AskDraw(nextPlace, r) end, "primary", "Draw the next place",
                 "Does one /roll over every ticket still in the draw. The winner pops up on everyone's screen with OutlawOS and is saved to the winners list below.")
-            if nextPlace > #r.prizes then drawBtn:Disable() end
+            GuildOS.UI:SetOn(drawBtn, nextPlace <= #r.prizes, "Every place has been drawn. Reset winners starts over.")
             hb("Edit entries", 90, function() EKO:EditRaffleEntries() end, nil, "Edit entries",
                 "Type in the entries by hand for this week. Saving resets the winners. Clear the box to go back to the counted ones.")
             hb("Edit prizes", 90, function() EKO:EditRafflePrizes() end, nil, "Edit prizes", "Set the gold paid for each place.")
@@ -9812,7 +9829,7 @@ function EKO:BuildLeadershipSub(panel)
                         end
                     end)
                     b:SetPoint("TOPRIGHT", -16, -16)
-                    if not open then b:Disable(); b:SetAlpha(0.5) end
+                    if not open then b:Disable(); b:SetAlpha(0.5); GuildOS.UI:Why(b, "Applications for this role are closed for now.") end
                 end
                 local line = card:CreateTexture(nil, "ARTWORK")
                 line:SetColorTexture(0.72, 0.55, 0.25, 0.35)
@@ -9878,7 +9895,7 @@ function EKO:BuildLeadershipSub(panel)
                     end
                 end)
                 b:SetPoint("TOPLEFT", x + jw - 84, -82)
-                if not open then b:Disable(); b:SetAlpha(0.5) end
+                if not open then b:Disable(); b:SetAlpha(0.5); GuildOS.UI:Why(b, "Applications for this role are closed for now.") end
             end
         end
         jc:SetHeight(128)
@@ -10373,7 +10390,7 @@ function EKO:BuildQuickSub(panel)
                 local w = math.max(90, (bt.label and bt.label:GetStringWidth() or 0) + 26)
                 bt:SetWidth(w)
                 if it.tip then tip(bt, it.label, it.tip) end
-                if it.enabled and not it.enabled() then bt:Disable() end
+                if it.enabled and not it.enabled() then bt:Disable(); GuildOS.UI:Why(bt, it.why) end
                 if x > 0 and x + w > width then x = 0; rowY = rowY + 26 end
                 bt:SetPoint("TOPLEFT", x, -rowY)
                 x = x + w + 6
@@ -10408,7 +10425,7 @@ function EKO:BuildQuickSub(panel)
             tip(crownBtn, "Crown", "Makes the name in the box the Bounty Hunter for last month's win. It shows through this month. Enter does the same. Crowning again replaces the one showing.")
             local clr = btn(child, "Clear", 60, function() EKO:ClearHunter(); refresh() end)
             clr:SetPoint("LEFT", crownBtn, "RIGHT", 6, 0)
-            if not current then clr:Disable() end
+            GuildOS.UI:SetOn(clr, current ~= nil and current ~= false, "Nobody is crowned right now.")
             tip(clr, "Clear", "Removes the Bounty Hunter showing this month. Past crowns stay in the history.")
             local ht = txt(child, currentText, 0, 0, 260, 11)
             ht:ClearAllPoints(); ht:SetPoint("LEFT", clr, "RIGHT", 10, 0)
@@ -10467,7 +10484,7 @@ function EKO:BuildQuickSub(panel)
             { label = "Edit prizes", when = function() return officer end, fn = function() EKO:EditRafflePrizes() end,
               tip = "The gold paid for each place." },
             { label = drawLabel, when = function() return officer end, variant = "primary",
-              enabled = function() return nextPlace <= #r.prizes end,
+              enabled = function() return nextPlace <= #r.prizes end, why = "Every place has been drawn. Reset winners starts over.",
               fn = function()
                   local n = nextPlace
                   GuildOS:ShowDialog("EKO_CONFIRM_DRAW", string.format("Roll for the %s place (%s)? Every ticket still in the draw goes into one /roll, and the winner is saved.",
@@ -10475,7 +10492,7 @@ function EKO:BuildQuickSub(panel)
               end,
               tip = "Does one /roll over every ticket still in the draw. Asks you to confirm first." },
             { label = "Announce winners", when = function() return officer end,
-              enabled = function() return #winners > 0 end,
+              enabled = function() return #winners > 0 end, why = "Nobody has been drawn yet.",
               fn = function()
                   local a = EKO:RaffleAnnouncement()
                   if a then ChatFrame_OpenChat("/g " .. a) end
@@ -10483,7 +10500,7 @@ function EKO:BuildQuickSub(panel)
               tip = "Opens guild chat with the winners and their prizes typed in, ready to send." },
             { label = resetArmed and "Click again to reset" or "Reset winners", when = function() return officer end,
               variant = resetArmed and "danger" or nil,
-              enabled = function() return #winners > 0 end,
+              enabled = function() return #winners > 0 end, why = "Nobody has been drawn yet.",
               fn = function()
                   if not resetArmed then
                       resetArmed = true
@@ -10525,7 +10542,7 @@ function EKO:BuildQuickSub(panel)
         y = y + 20
         local postBank = btn(child, "Post to guild chat", 130, function() ChatFrame_OpenChat("/g " .. bankMsg) end)
         postBank:SetPoint("TOPLEFT", 0, -y)
-        if not bankMsg then postBank:Disable() end
+        GuildOS.UI:SetOn(postBank, bankMsg ~= nil and bankMsg ~= false, "Open the guild bank once so OutlawOS can read its gold.")
         tip(postBank, "Post to guild chat", "Opens guild chat with a line about the goal, ready to send. Goal milestones at 25, 50, 75 and 100% also offer this.")
         local editBank = btn(child, "Edit goal", 90, function()
             EKO:TextPopup("Guild bank goal", "The gold, then the goal's name, e.g.  250 Raid consumables",
@@ -10921,7 +10938,7 @@ local function buildDeskArt(panel)
     end
     local linkBtns = {
         abtn(links, L["Guild Settings"], 130, 32, false, function() openTab("settings") end, L["Opens the Settings tab."]),
-        abtn(links, L["Officer Roles"], 130, 32, false, function() if EKO.openSub then EKO.openSub("circle") end end, L["Opens People > Inner Circle, where leadership roles are assigned."]),
+        abtn(links, L["Officer Roles"], 130, 32, false, function() if EKO.openSub then EKO.openSub("circle") end end, L["Opens Inner Circle > People > Inner Circle, where leadership roles are assigned."]),
         abtn(links, L["Rank Permissions"], 140, 32, false, function() if EKO.openSub then EKO.openSub("office") end end, L["Opens The Office, where the officer ranks and trials are set (Guild Master, GM Alt and Co-GM)."]),
         abtn(links, L["Addon Setup"], 120, 32, false, function() openTab("settings") end, L["Opens the Settings tab."]),
         abtn(links, L["Export Data"], 120, 32, false, function() openTab("web") end, L["Opens the Web tab, where the guild's data goes to guildos.me."]),
@@ -12622,10 +12639,10 @@ ev:SetScript("OnEvent", function()
                 end
                 if open > 0 then
                     if t <= EKO.TRIAL_END then
-                        GuildOS:Print(string.format("|cffE8C266Leadership trials end Dec 7: %d days left.|r %d leader(s) to confirm in Leadership > Inner Circle.",
+                        GuildOS:Print(string.format("|cffE8C266Leadership trials end Dec 7: %d days left.|r %d leader(s) to confirm in Inner Circle > People > Inner Circle.",
                             math.max(0, math.ceil((EKO.TRIAL_END - t) / DAY)), open))
                     else
-                        GuildOS:Print(string.format("|cffE8C266Leadership trials are over.|r %d leader(s) still to confirm in Leadership > Inner Circle.", open))
+                        GuildOS:Print(string.format("|cffE8C266Leadership trials are over.|r %d leader(s) still to confirm in Inner Circle > People > Inner Circle.", open))
                     end
                 end
             end

@@ -70,7 +70,7 @@ end
 GuildOS.Dialogs = GuildOS.Dialogs or {}
 GuildOS.Dialogs["OUTLAWOS_RESTORE_SNAPSHOT"] = {
     text = "Restore the snapshot from %s?\nThis replaces ALL of this guild's OutlawOS data and reloads. What is here now is kept as a snapshot first.",
-    button1 = "Restore and reload", button2 = CANCEL,
+    button1 = "Restore and reload", button2 = CANCEL, twice = true, sure = "Everything OutlawOS holds for this guild on this computer is replaced. Are you sure?",
     OnAccept = function(self, data)
         local ok, why = GuildOS.Backup:RestoreSnapshot(data.index)
         if not ok then GuildOS:Print("Restore failed: " .. tostring(why)) end
@@ -179,7 +179,7 @@ function GuildOS:CreateToolkitPanel(parent, opts)
             b:SetPoint("TOPLEFT", x, -y)
             b:SetScript("OnClick", it.fn)
             UI:SetSelected(b, it.selected and true or false)
-            if it.disabled then b:Disable() else b:Enable() end
+            UI:SetOn(b, not it.disabled, it.why or false)
             x = x + b:GetWidth() + 6
         end
         y = y + 22 + GAP
@@ -290,7 +290,7 @@ function GuildOS:CreateToolkitPanel(parent, opts)
             end)
             b:SetScript("OnLeave", function() GameTooltip:Hide() end)
             UI:SetSelected(b, def.selected and true or false)
-            if def.disabled then b:Disable() else b:Enable() end
+            UI:SetOn(b, not def.disabled, def.why or false)
             b:Show()
             x = x - b:GetWidth() - 4
         end
@@ -307,7 +307,7 @@ function GuildOS:CreateToolkitPanel(parent, opts)
         toolbar({
             { text = L["Copy all names"], fn = function()
                 copyText(L["Ready for promotion"], TK():NamesText(list, L["Promotions"]), 180)
-            end, disabled = #list == 0 },
+            end, disabled = #list == 0, why = "Nobody is on this list right now." },
             { text = L["Copy wave post"], fn = function()
                 local text = GuildOS.EKO and GuildOS.EKO.WaveText and GuildOS.EKO:WaveText()
                 if text then copyText(L["Promotion wave"], text, 360) else GuildOS:Print(L["Promote someone first: the wave post lists who was promoted."]) end
@@ -364,7 +364,7 @@ function GuildOS:CreateToolkitPanel(parent, opts)
             end },
             { text = L["Copy names"], fn = function()
                 copyText(L["Inactive members"], TK():NamesText(list, string.format(L["Off %d+ days"], T.inactiveDays)), 240)
-            end, disabled = #list == 0 },
+            end, disabled = #list == 0, why = "Nobody is on this list right now." },
         })
         -- Leave requests (always approved): the members who asked for time away, with Acknowledge for the new ones.
         local reqs = GuildOS.Leave and GuildOS.Leave.List() or {}
@@ -412,7 +412,7 @@ function GuildOS:CreateToolkitPanel(parent, opts)
         local shout = TK():MilestoneText(list)
         line(L["Who reaches a month, three months, six months or a year in the guild: the last three days and the next week. The date is the join the roster log or their trial recorded."])
         toolbar({
-            { text = L["Copy shoutout"], fn = function() copyText(L["Guild chat shoutout"], shout, 160) end, disabled = shout == nil },
+            { text = L["Copy shoutout"], fn = function() copyText(L["Guild chat shoutout"], shout, 160) end, disabled = shout == nil, why = "No milestones to shout about today." },
             { text = L["Guild goals"], fn = function() if GuildOS.EKO then GuildOS.EKO:EditGoals() end end,
               tip = L["Set a target for Outlaws online and raffle entries. The AFK screen and the login banner show the progress."] },
         })
@@ -448,9 +448,9 @@ function GuildOS:CreateToolkitPanel(parent, opts)
         end
         local post, chatLine = T:WinnersPost()
         toolbar({
-            { text = L["Winners post (Discord)"], fn = function() copyText(L["Winners post"], post, 330) end, disabled = post == nil },
-            { text = L["Winners line (chat)"], fn = function() copyText(L["Winners line"], chatLine, 170) end, disabled = chatLine == nil },
-            { text = L["Edit spots"], fn = function() if E and E.EditLotw then E:EditLotw() end end, disabled = not officer },
+            { text = L["Winners post (Discord)"], fn = function() copyText(L["Winners post"], post, 330) end, disabled = post == nil, why = "No checked winners yet this week." },
+            { text = L["Winners line (chat)"], fn = function() copyText(L["Winners line"], chatLine, 170) end, disabled = chatLine == nil, why = "No checked winners yet this week." },
+            { text = L["Edit spots"], fn = function() if E and E.EditLotw then E:EditLotw() end end, disabled = not officer, why = "Only officers can do this." },
         })
 
         if l then
@@ -466,13 +466,13 @@ function GuildOS:CreateToolkitPanel(parent, opts)
                     local buttons = {}
                     for _, c in ipairs(T.CHECKS) do
                         local flag, name = c[1], c[2]
-                        buttons[#buttons + 1] = { text = name:sub(1, 1), w = 24, selected = e[flag], disabled = not officer,
+                        buttons[#buttons + 1] = { text = name:sub(1, 1), w = 24, selected = e[flag], disabled = not officer, why = "Only officers can do this.",
                             tip = (e[flag] and L["Checked: "] or L["Tick when checked: "]) .. name,
                             fn = function() T:SetFlag(e.key, flag, not e[flag]); paint() end }
                     end
                     buttons[#buttons + 1] = { text = e.mailed and L["Mailed"] or L["Mail"], w = 62, selected = e.mailed,
                         tip = L["Mark the prize as mailed, so it leaves the list of prizes still to mail."],
-                        disabled = not officer or e.prize == "",
+                        disabled = not officer or e.prize == "", why = officer and "This entry has no prize to mail." or "Only officers can do this.",
                         fn = function() T:SetFlag(e.key, "mailed", not e.mailed); paint() end }
                     tableRow(cols, { e.name, e.tier:sub(1, 1):upper() .. e.tier:sub(2), tostring(e.place), e.prize,
                         #missing == 0 and ("|cff66dd66" .. L["complete"] .. "|r") or ("|cffFFB347" .. table.concat(missing, ", ") .. "|r") }, buttons)
@@ -491,7 +491,7 @@ function GuildOS:CreateToolkitPanel(parent, opts)
             for i, e in ipairs(unmailed) do
                 if i > ROWS_MAX then break end
                 tableRow(cols, { date("%b %d", e.week), e.name, e.tier:sub(1, 1):upper() .. e.tier:sub(2), e.prize }, {
-                    { text = L["Mailed"], disabled = not officer, fn = function() T:SetFlag(e.key, "mailed", true); paint() end },
+                    { text = L["Mailed"], disabled = not officer, why = "Only officers can do this.", fn = function() T:SetFlag(e.key, "mailed", true); paint() end },
                 })
             end
         end
@@ -574,7 +574,7 @@ function GuildOS:CreateToolkitPanel(parent, opts)
             toolbar({
                 { text = L["Copy names of those behind"], fn = function()
                     copyText(L["Guildmates on an older OutlawOS"], table.concat(behindNames, ", ") .. "\n\n" .. reminder, 200)
-                end, disabled = #behindNames == 0 },
+                end, disabled = #behindNames == 0, why = "Everyone we have heard from is up to date." },
             })
             local cols = { { L["Name"], 140 }, { L["Version"], 80 }, { L["Status"], 120 }, { L["Role"], 80 } }
             tableHead(cols)
@@ -722,7 +722,7 @@ function GuildOS:CreateToolkitPanel(parent, opts)
                     paint()
                 end, false, function() paint() end)
                 paint()
-            end, disabled = CL:IsBackfilling(),
+            end, disabled = CL:IsBackfilling(), why = "Already reading older chat. Give it a moment.",
               tip = L["Asks the server for older guild chat and keeps it, so lines said while no officer was online are in the log."] },
         })
         line(CL:BackfillStatus())
@@ -776,8 +776,8 @@ function GuildOS:CreateToolkitPanel(parent, opts)
         toolbar({
             { text = L["Copy log"], fn = function()
                 copyText(string.format(L["Guild chat from %s"], selected), CL:Text(selected, lines), 330)
-            end, disabled = #lines == 0 },
-            { text = L["Whisper"], fn = function() whisperTo(selected) end, disabled = not row },
+            end, disabled = #lines == 0, why = "No saved lines for this member." },
+            { text = L["Whisper"], fn = function() whisperTo(selected) end, disabled = not row, why = "This member is not on the guild roster." },
             { text = chatState.timeline and L["Chat lines"] or L["Timeline"], fn = function()
                 chatState.timeline = not chatState.timeline
                 paint()
@@ -1001,12 +1001,12 @@ function GuildOS:CreateToolkitPanel(parent, opts)
                 local parts = {}
                 for i = 1, math.min(10, #rows) do parts[#parts + 1] = string.format("%d. %s (L%d)", i, rows[i].name, rows[i].level) end
                 copyText(L["Notoriety top 10"], fitLine("Top Notoriety in the guild: ", parts, ". Keep climbing, Outlaws!"), 120)
-            end, disabled = #rows == 0 },
+            end, disabled = #rows == 0, why = "No Notoriety to show yet." },
             { text = L["Copy level-ups"], fn = function()
                 local parts = {}
                 for _, u in ipairs(ups) do parts[#parts + 1] = string.format("%s to level %d", u.name, u.level) end
                 copyText(L["Notoriety level-ups"], fitLine("New Notoriety levels this week: ", parts, ". Nicely done!"), 120)
-            end, disabled = #ups == 0 },
+            end, disabled = #ups == 0, why = "Nobody has leveled up this week yet." },
         })
 
         head(L["Latest level-ups"], tostring(#ups))

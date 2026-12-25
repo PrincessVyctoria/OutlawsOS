@@ -1604,8 +1604,9 @@ local function BuildCallToArmsSub(panel)
             for id, b in pairs(chips) do UI:SetSelected(b, id == selected) end
             local t = CTA:Template(selected)
             local own = t and not t.builtin
-            setEnabled(renameBtn, own)
-            setEnabled(deleteBtn, own)
+            setEnabled(renameBtn, own); setEnabled(deleteBtn, own)
+            UI:Why(renameBtn, "The built-in messages stay as they are. Save one of your own to rename it.")
+            UI:Why(deleteBtn, "The built-in messages stay as they are. You can only delete your own.")
             reflow()
         end
         paintMeets = function()

@@ -736,7 +736,7 @@ function M:BuildTab(panel)
         for i = #buttons, 1, -1 do
             local b = buttons[i]
             local bt = btn(row, b.text, b.w, rx, 14, b.fn, true)
-            if b.disabled then bt:Disable(); bt:SetAlpha(0.45) end
+            if b.disabled then bt:Disable(); bt:SetAlpha(0.45); GuildOS.UI:Why(bt, b.why) end
             rx = rx - b.w - 6
         end
         return cy + rh + 6
@@ -931,7 +931,7 @@ function M:BuildTab(panel)
             end or nil
             local rbtns = {
                 { text = "Whisper", w = 78, fn = function() whisper(r.mentee) end },
-                { text = "Take On", w = 84, disabled = not canTake, fn = function()
+                { text = "Take On", w = 84, disabled = not canTake, why = "Only Mentors can take a mentee on.", fn = function()
                     local ok, why = M:Accept(r.mentee)
                     if not ok then GuildOS:Print(why) end
                     refresh()

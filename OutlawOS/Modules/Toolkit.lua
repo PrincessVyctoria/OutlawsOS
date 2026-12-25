@@ -159,7 +159,7 @@ function Toolkit:AnnounceMilestones()
     for _, e in ipairs(self:Milestones(0, 0)) do today[#today + 1] = e.name .. " (" .. e.label .. ")" end
     t.said.day = day
     if #today > 0 then
-        GuildOS:Print(string.format(L["Guild milestones today: %s. See Toolkit > Milestones."], table.concat(today, ", ")))
+        GuildOS:Print(string.format(L["Guild milestones today: %s. See Inner Circle > Admin > Toolkit > Milestones."], table.concat(today, ", ")))
     end
 end
 
@@ -182,7 +182,7 @@ function Toolkit:AnnounceBehind()
     for _, p in ipairs(self:SyncReport().people or {}) do if p.behind then behind = behind + 1 end end
     t.said.behindDay = day
     if behind > 0 then
-        GuildOS:Print(string.format(L["%d guildmates run an older OutlawOS. Toolkit > Health lists them with a whisper button."], behind))
+        GuildOS:Print(string.format(L["%d guildmates run an older OutlawOS. Inner Circle > Admin > Toolkit > Health lists them with a whisper button."], behind))
     end
 end
 

@@ -984,7 +984,7 @@ local function buildLists(panel)
         -- The site's sheet is the night's: importing over it or clearing it would change nothing tonight.
         local fromSite = GuildOS.SiteLoot and GuildOS.SiteLoot:Reserves() ~= nil
         for _, b in ipairs({ srImportBtn, srClearBtn }) do
-            if fromSite then b:Disable() else b:Enable() end
+            UI:SetOn(b, not fromSite, "Tonight's sheet comes from guildos.me, so importing or clearing here would change nothing.")
         end
         srFromSite:SetShown(fromSite)
         if ownOnly then

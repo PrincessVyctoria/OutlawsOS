@@ -20,7 +20,7 @@ local STEPS = {
       tab = "recruitment", sub = "trials" },
     { title = L["Groups"], text = L["Who is forming a group, and Form a group to list yours. The Again button lists your last group in one click."],
       tab = "groups" },
-    { title = L["Health and backups"], text = L["Toolkit > Health shows whether officer sync is flowing and who runs an older version. It also keeps daily snapshots of the guild's data you can restore."],
+    { title = L["Health and backups"], text = L["Inner Circle > Admin > Toolkit > Health shows whether officer sync is flowing and who runs an older version. It also keeps daily snapshots of the guild's data you can restore."],
       tab = "management", sub = "tk:health" },
     { title = L["Keys and settings"], text = L["Ctrl+Right and Ctrl+Left move between tabs, Ctrl+F searches the Ledger, Escape closes popups. Settings has a search box and Compact mode."],
       tab = "settings" },
@@ -29,7 +29,7 @@ local STEPS = {
 -- What a regular member has: a shorter walk, offered once to anyone who is not an officer.
 local MEMBER_STEPS = {
     { title = L["Now"], text = L["Your home page: guild chat, who is online, this week's Bounty Board and what is happening in the guild."], tab = "home" },
-    { title = L["Gilded Feather"], text = L["The guild calendar, the journal of what the guild has done and the achievements. Sign up for events here."], tab = "guild" },
+    { title = L["Gilded Feather"], text = L["The journal of what the guild has done, the achievements, polls, movies, the raffle and the Wanted board."], tab = "guild" },
     { title = L["Raids"], text = L["Raid signups and your attendance."], tab = "raids" },
     { title = L["Spoils"], text = L["The loot lists and your wishlist, so officers can see what you are after."], tab = "loot" },
     { title = L["Crafts"], text = L["Who in the guild makes what. Find a crafter or post a request."], tab = "recipes" },
@@ -64,8 +64,8 @@ local ROLE_TOURS = {
     ["Event Organizer"] = {
         name = L["Event Organizer tour"],
         steps = {
-            { title = L["Welcome, Event Organizer"], text = L["As Event Organizer you plan the guild's events: movie nights, contests, game nights and community days, and you remind everyone when they are on. This tour shows the OutlawOS screens for that."], tab = "guild", sub = "calendar" },
-            { title = L["The calendar"], text = L["Gilded Feather > Calendar is the guild's schedule. Add your events here so members can see them and sign up."], tab = "guild", sub = "calendar" },
+            { title = L["Welcome, Event Organizer"], text = L["As Event Organizer you plan the guild's events: movie nights, contests, game nights and community days, and you remind everyone when they are on. This tour shows the OutlawOS screens for that."], tab = "calendar" },
+            { title = L["The calendar"], text = L["The Calendar tab is the guild's schedule. Add your events here so members can see them and sign up."], tab = "calendar" },
             { title = L["Movies"], text = L["Movies is the Movie Night page: suggestions, votes and what is showing next."], tab = "guild", sub = "movies" },
             { title = L["Bulletin and Polls"], text = L["Bulletin is for announcements, and Polls lets the guild vote on what to run next, dates included."], tab = "guild", sub = "polls" },
             { title = L["Raffle and Wanted"], text = L["The Raffle and Wanted pages are the guild's prize draw and its bounty board. They are good for event rewards and for getting people to take part."], tab = "guild", sub = "raffle" },

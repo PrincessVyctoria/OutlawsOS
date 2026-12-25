@@ -528,9 +528,9 @@ function CraftOrders:Notify(act, o, by)
     local msg
     if act == "new" then
         if o.to == me then
-            msg = string.format(L["%s asks you to craft %s. See the Orders tab."], who, what)
+            msg = string.format(L["%s asks you to craft %s. See the Crafts tab."], who, what)
         elseif not o.to and self:CanCraft(o.item) then
-            msg = string.format(L["%s asks the guild's crafters for %s. See the Orders tab."], who, what)
+            msg = string.format(L["%s asks the guild's crafters for %s. See the Crafts tab."], who, what)
         end
     elseif o.who == me then
         if act == "acc" and o.cr == by then msg = string.format(L["%s accepted your order for %s."], who, what)

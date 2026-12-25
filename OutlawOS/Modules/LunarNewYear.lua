@@ -644,7 +644,7 @@ function LN:ScheduleOmen(day, hour)
     end
     if self.demo then return true, when end
     local e = Cal:Create(self.OMEN_TITLE, when, 40,
-        "Omen in Moonglade for the Lunar Festival. Level 60s. Loot is free-roll for everyone who sent a red envelope (Festivals > Lunar New Year).",
+        "Omen in Moonglade for the Lunar Festival. Level 60s. Loot is free-roll for everyone who sent a red envelope (on the Lunar New Year tab).",
         "RAID", false, { location = "Moonglade", level = 60 })
     if not e then return false, "The calendar refused that time." end
     changed()

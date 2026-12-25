@@ -769,8 +769,8 @@ local function buildComposer()
             st:SetShown(not seek)
             st.value:SetText(tostring(f.need[letter] or 0))
             -- + greys out at the room a group has, and - at none, rather than doing nothing when pressed
-            if total < room then st.plus:Enable() else st.plus:Disable() end
-            if (f.need[letter] or 0) > 0 then st.minus:Enable() else st.minus:Disable() end
+            UI:SetOn(st.plus, total < room, "The group is full.")
+            UI:SetOn(st.minus, (f.need[letter] or 0) > 0, "You are not looking for any.")
         end
         anyBtn:SetShown(seek)
         UI:SetSelected(anyBtn, any)
@@ -922,7 +922,7 @@ local function buildComposer()
             or (seek and string.format(L["Publish for %s"], dur) or string.format(L["Publish for %s, %s"], dur, when)))
         publish:SetWidth(math.max(110, math.ceil(publish.label:GetStringWidth() or 0) + 28))
         down:SetShown(listed)
-        if reason then publish:Disable() else publish:Enable() end
+        UI:SetOn(publish, not reason, reason or false)
     end
 
     function f:SetMode(mode)
@@ -1354,7 +1354,7 @@ local function buildToast()
         end
         local note = n.note or (g and g.note)
         if note and note ~= "" then GameTooltip:AddLine(note, 1, 1, 1, true) end
-        GameTooltip:AddLine(L["Click to open the Groups tab"], 0.6, 0.6, 0.6)
+        GameTooltip:AddLine(L["Click to open Group Up"], 0.6, 0.6, 0.6)
         GameTooltip:Show()
     end)
     t:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -2158,7 +2158,7 @@ function GuildOS:CreateGroupsPanel(parent)
         local wait = B:GuildLineWait(now, "lastGroupLine")
         fit(card.post, wait > 0 and (L["Post in chat"] .. " (" .. string.format(L["in %dm"], math.ceil(wait / 60)) .. ")")
             or L["Post in chat"])
-        if wait > 0 then card.post:Disable() else card.post:Enable() end
+        UI:SetOn(card.post, wait <= 0, "One line about a group every few minutes, so guild chat stays readable.")
         local buttons = { card.down, card.edit, card.extend, card.post }
         if G:CanReadyCheck() then
             card.ready:Show()
@@ -2279,7 +2279,7 @@ function GuildOS:CreateGroupsPanel(parent)
                     b:SetScript("OnClick", function() G:RequestSpot(key, letter) end)
                     -- My own roles lead: the one I would take is marked, the ones I do not play greyed.
                     local plays = myRoles == "" or myRoles:find(letter, 1, true) ~= nil
-                    if plays then b:Enable() else b:Disable() end
+                    UI:SetOn(b, plays, "This is not one of your raid roles. Change them in Settings > Profile.")
                     UI:SetSelected(b, letter == best and myRoles ~= "")
                     buttons[#buttons + 1] = b
                 end

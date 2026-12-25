@@ -1421,7 +1421,7 @@ end
 function GC:Lines()
     local mb = addonMB()
     return {
-        string.format("Automatic memory cleanup: %s.", gcOn() and "on" or "off (Settings > Automatic memory cleanup)"),
+        string.format("Automatic memory cleanup: %s.", gcOn() and "on" or "off (Settings > Profile > Automatic memory cleanup)"),
         string.format("All addons' Lua memory now: %.0f MB, usual floor about %.0f MB.", collectgarbage("count") / 1024, (self.floor or 0) / 1024),
         mb and string.format("OutlawOS now: %.0f MB, garbage included.", mb) or "OutlawOS's own memory: this client does not say.",
         string.format("Small steps this session: %d. Whole cleanups: %d%s%s.", self.steps, self.fulls,

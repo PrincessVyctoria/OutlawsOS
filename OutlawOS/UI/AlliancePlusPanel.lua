@@ -348,7 +348,7 @@ function X.BuildMembers(panel)
             local r = pool[i]
             r.sel:SetShown(r:IsShown() and r.d ~= nil and F.sel == keyOf(r.d))
         end
-        if F.sel then view:Enable() else view:Disable() end
+        UI:SetOn(view, F.sel ~= nil and F.sel ~= false, "Pick someone in the list first.")
     end
     local function openCard(d, anchor)
         if not (d and GuildOS.ShowAllyCard) then return end
@@ -412,8 +412,8 @@ function X.BuildMembers(panel)
             or string.format("|cff5fd35f%d online|r  |  %d members%s   |cff8a8472Online for other guilds is a floor: only OutlawOS users report presence.|r",
                 online, #rows, pages > 1 and string.format("  |  page %d of %d", F.page, pages) or ""))
         pageFS:SetText(string.format("%d / %d", F.page, pages))
-        if F.page > 1 then prevB:Enable() else prevB:Disable() end
-        if F.page < pages then nextB:Enable() else nextB:Disable() end
+        UI:SetOn(prevB, F.page > 1, "This is the first page.")
+        UI:SetOn(nextB, F.page < pages, "This is the last page.")
         X.cardList = {}
         for i = 1, math.min(#rows, 2000) do X.cardList[i] = { name = rows[i].name, guild = rows[i].guild } end
         shown = {}
@@ -1111,7 +1111,7 @@ function X.BuildRaids(panel)
         for i, cb in ipairs(timeBtns) do cb.checkbox:SetChecked(bit(F.times, i)) end
         everyDay.checkbox:SetChecked(F.days == ALL_DAYS)
         local entry = ar:Entry()
-        if entry then withdraw:Enable() else withdraw:Disable() end
+        UI:SetOn(withdraw, entry ~= nil and entry ~= false, "You are not signed up, so there is nothing to take back.")
         if send.label then send.label:SetText(entry and "Update" or "Sign up") end
         local lines = {}
         if entry then

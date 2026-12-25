@@ -750,7 +750,7 @@ local function createWindow()
     version:SetTextColor(C.gold.r, C.gold.g, C.gold.b)
     version:SetAlpha(0.8)
     version:SetText("OutlawOS v" .. tostring(GuildOS.VERSION or ""))
-    version:SetPoint("RIGHT", foot, "RIGHT", -(FOOT_PAD + GRIP), 0)   -- the grip keeps the corner
+    version:SetPoint("RIGHT", foot, "RIGHT", -(FOOT_PAD + GRIP + 28), 0)   -- the grip keeps the corner
     f.versionText = version
     -- The reference's footer carries only the motto plate; the version shows on the update card.
     if GuildOS.Art and GuildOS.Art.Active() then version:Hide() end
@@ -777,6 +777,7 @@ local function createWindow()
         f:Settle()
     end)
     f.grip = grip
+    if GuildOS.Problems then f.bugIcon = GuildOS.Problems:AttachIcon(f) end
 
     ------------------------------------------------------------------
     -- Tabs
@@ -806,6 +807,7 @@ local function createWindow()
         for _, tab in ipairs(self.tabs) do tab:SetActive(tab.key == key) end
         for k, p in pairs(self.tabPanels) do p:SetShown(k == key) end
         self:LayoutTabs()
+        if GuildOS.PageTips then GuildOS:SafeCall(GuildOS.PageTips.Opened, GuildOS.PageTips, self, key) end
         return true
     end
 
@@ -948,7 +950,7 @@ local function createWindow()
             link:SetWidth(math.ceil(link.label:GetStringWidth()) + 2 * LINK_PAD)
             spec[#spec + 1] = { key = item.key, min = link:GetWidth(), weight = 0, priority = item.priority }
         end
-        local room = w - 2 * FOOT_PAD + LINK_PAD - GRIP - math.ceil(version:GetStringWidth()) - FOOT_GAP
+        local room = w - 2 * FOOT_PAD + LINK_PAD - GRIP - 28 - math.ceil(version:GetStringWidth()) - FOOT_GAP
         for _, col in ipairs(UI:ResolveColumns(spec, room, FOOT_GAP)) do
             -- The reference's footer carries only the motto plate: no link row in the Outlaw art.
             if col.shown and not (GuildOS.Art and GuildOS.Art.Active()) then
@@ -1534,13 +1536,17 @@ local function createWindow()
 
         rule:SetShown(not isBar)
         content:SetShown(not isBar)
+        if self.bugIcon then self.bugIcon:SetShown(not isBar and GuildOS:InEKO()) end
         foot:SetShown(not isBar and not footHidden)
         rule:ClearAllPoints()
         rule:SetHeight(ruleH)
         rule:SetPoint("TOPLEFT", 0, -(top + titleH))
         rule:SetPoint("TOPRIGHT", 0, -(top + titleH))
         content:ClearAllPoints()
-        content:SetPoint("TOPLEFT", pad, -(top + titleH + ruleH + pad))
+        local tips = GuildOS.PageTips
+        local tipH = tips and not isBar and not isWatch and tips:Height() or 0
+        if tips then tips:Place(pad, -(top + titleH + ruleH + pad), -pad) end
+        content:SetPoint("TOPLEFT", pad, -(top + titleH + ruleH + pad + tipH))
         -- With the footer hidden, the Outlaw window's ornate bottom corners (36 px) and edge used to sit over the bottom of the
         -- pages and chop their menus (Celestria, Dec 16). Keep room for them; a flat window needs none.
         local cornerRoom = 0

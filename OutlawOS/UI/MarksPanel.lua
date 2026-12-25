@@ -153,7 +153,11 @@ local function mkBtn(parent, label, w, h, style, size)
         b.label:SetPoint("LEFT", 8, b.down and -1 or 0)
     end
     b.Look = look
-    b:SetScript("OnEnter", function() b.over = true; look(); if b.tipText and GameTooltip then GameTooltip:SetOwner(b, "ANCHOR_RIGHT"); GameTooltip:ClearLines(); GameTooltip:AddLine(b.tipText, 1, 1, 1, true); GameTooltip:Show() end end)
+    if b.SetMotionScriptsWhileDisabled then b:SetMotionScriptsWhileDisabled(true) end
+    -- Off: its own tip, else why. "Pricey" is the look of a button you cannot afford yet.
+    b:SetScript("OnEnter", function() b.over = true; look()
+        if not b.on and not b.tipText and b.pricey and GameTooltip then GameTooltip:SetOwner(b, "ANCHOR_RIGHT"); GameTooltip:ClearLines(); GameTooltip:AddLine("Not enough Marks yet. Shop > Earn shows how to get more.", 1, 0.78, 0.4, true); GameTooltip:Show() end
+        if b.tipText and GameTooltip then GameTooltip:SetOwner(b, "ANCHOR_RIGHT"); GameTooltip:ClearLines(); GameTooltip:AddLine(b.tipText, 1, 1, 1, true); GameTooltip:Show() end end)
     b:SetScript("OnLeave", function() b.over = false; b.down = false; look(); if GameTooltip then GameTooltip:Hide() end end)
     b:SetScript("OnMouseDown", function() if b.on then b.down = true; look() end end)
     b:SetScript("OnMouseUp", function() b.down = false; look() end)

@@ -2601,7 +2601,7 @@ function M:Announce(f, c)
         GuildOS:Print("|cff" .. HXf() .. "Marks:|r " .. who .. " wrapped a keepsake for you" .. (kc and (": " .. kc.name) or "") .. (c.note and (" - " .. c.note) or "") .. ". It is in your collection.")
     elseif c.k == "cdrop" and c.at <= now() + 1 and f ~= self:MyFam() and (c.to == "*" or self:Fam(c.to) == self:MyFam()) then
         local S2, G = self:Calc().staffSets()
-        if G[f] or S2[f] then GuildOS:Print("|cff" .. HXf() .. "Marks:|r " .. who .. " sent you " .. #tostring(c.arg or "") .. " free crate" .. (#tostring(c.arg or "") == 1 and "" or "s") .. (c.note and (": " .. c.note) or "") .. "! Open " .. (#tostring(c.arg or "") == 1 and "it" or "them") .. " in Marks > Inventory.") end
+        if G[f] or S2[f] then GuildOS:Print("|cff" .. HXf() .. "Marks:|r " .. who .. " sent you " .. #tostring(c.arg or "") .. " free crate" .. (#tostring(c.arg or "") == 1 and "" or "s") .. (c.note and (": " .. c.note) or "") .. "! Open " .. (#tostring(c.arg or "") == 1 and "it" or "them") .. " in Shop > Inventory.") end
     elseif c.k == "shout" and c.text then
         GuildOS:Print("|cff" .. HXf() .. "Marks shout-out from " .. who .. ":|r " .. c.text)
     elseif c.k == "bounty" and c.dg then
@@ -4062,7 +4062,7 @@ function M:DungeonCheck()
     local ok = self:Append({ k = "claim", c = "dgn", amt = 0, arg = day })
     if ok then
         self:Dirty()
-        if GuildOS.Print then GuildOS:Print("Marks: a free extra Lucky Draw spin for running a dungeon with your guildmates! Open Marks > Earn.") end
+        if GuildOS.Print then GuildOS:Print("Marks: a free extra Lucky Draw spin for running a dungeon with your guildmates! Open Shop > Earn.") end
     end
 end
 

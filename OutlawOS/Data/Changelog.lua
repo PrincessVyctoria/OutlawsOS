@@ -5,14 +5,13 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "2.31.00",
-    text = [[- NEW: Raids > Raid Night. One-click and weekly sign-up, automatic standby, boss notes, key check, jobs, a raid report, and 25 Marks for signing up early and showing up.
+    version = "2.32.00",
+    text = [[- NEW: Report a Problem. Click the bug icon in the window's corner to report a bug, lag or an idea. You hear back when it is fixed.
+- Text boxes scroll, grayed-out buttons say why, pages you can't use are hidden, Settings has Reset this page, new pages show a one-line tip.
+- NEW: Raids > Raid Night. One-click and weekly sign-up, automatic standby, boss notes, key check, jobs, a raid report, and 25 Marks for signing up early and showing up.
 - Far fewer guild crate pop-ups: only a Legendary or a 10g+ voucher, one a minute at most.
 - Fewer freezes, much lighter sync and logins, smaller download, Marks go past 500 entries. Update, then fully restart WoW.
 - /outlawos perf: a report to copy if you lag.
-- The new crate rules and new Marks earning start 17 Dec at 07:15 UTC (2:15 AM Eastern): 25 a day for logging in, bigger streak bonuses (50, 125, 250, 500), and better pay for recruits, mentoring, craft orders, bank gifts, cheers, the season ladder and Style sets.
-- New in the Shop's Style tab: portrait effects, Notoriety bar skins, card entrances, parting gifts, edge glow, name sparkle, secret handshake, page scenes, mascots, card textures, wanted poster, gold-edged bio, "currently doing" and quiet card music.
-- New: free daily Plain crate, Lucky Draw every 12 hours, crates for Bounty Board clears (from 21 Dec), raffle entries and anniversaries. NEW Shop tab: Challenges (10 daily, 5 weekly, 3 monthly, 1 guild; 3 re-rolls each).
-- Winter Veil: 3 free crates each. Grand has no Commons; Kingpin and Festival crates have no Commons or Uncommons (from 08:30 UTC on 17 Dec).
-- New: animated Frames, Shop icons and crates, 3D keepsakes. Home: Activity % shows only at 70%+; OutlawOS % counts mains. The recruiting popup is for officers and Recruiters only.]],
+- Since 17 Dec: 25 Marks a day for logging in, bigger streak bonuses, a free daily Plain crate, and Challenges in the Shop.
+- Winter Veil: 3 free crates each. Grand has no Commons; Kingpin and Festival crates have no Commons or Uncommons (from 08:30 UTC on 17 Dec).]],
 }

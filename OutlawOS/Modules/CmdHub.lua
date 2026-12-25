@@ -31,14 +31,14 @@ H.VERBS = { "alliance", "ally", "analytics", "attune", "avail", "backup", "ban",
     "cal", "calendar", "changelog", "cleanup", "commands", "companion", "cons", "craft", "cta", "debug", "digest",
     "discord", "dkp", "errors", "event", "export", "find", "gc", "guildmap", "help", "keepsakes", "lfg", "lm", "lotw",
     "map", "market", "marks", "mem", "memory", "mentions", "menu", "minimap", "myalts", "note", "offer", "open", "order",
-    "perf", "points", "poll", "polls", "probe", "pug", "quiet", "raffle", "recruit", "reset", "restore", "roster",
+    "perf", "bug", "problem", "points", "poll", "polls", "probe", "pug", "quiet", "raffle", "recruit", "reset", "restore", "roster",
     "scan", "scout", "search", "selftest", "senddiag", "settings", "signup", "size", "specs", "stats", "style", "sync",
     "tempban", "template", "loadtimes", "roadmap", "sub", "subs", "tour", "trial", "unban", "unsignup", "web", "whatsnew", "wish" }
 
 -- The menu. { command, what it does, officer-only, needs-more-typing }
 H.MENU = {
     { "Everyday", {
-        { "/outlawos", "Open the guild roster" },
+        { "/outlawos", "Open the Ledger, the guild roster" },
         { "/outlawos marks", "Marks: shop, crates, gifts, your profile, history" },
         { "/outlawos marks report", "Crate history, your last 7 days, the guild crate board" },
         { "/outlawos marks shards", "Shard shop: everything Shards can buy, with sort and filter" },
@@ -53,6 +53,7 @@ H.MENU = {
         { "/holiday", "Open the festival that is running" },
         { "/timeaway", "Tell the guild you will be away" },
         { "/outlawos whatsnew", "What changed in this version" },
+        { "/outlawos bug", "Report a problem or an idea" },
         { "/outlawos roadmap", "What's coming in OutlawOS" },
         { "/outlawos sub", "List yourself as a raid substitute (sub off to stop, subs to see who)", false, true },
         { "/outlawos capsule", "A note to your future self, opened on its date" },

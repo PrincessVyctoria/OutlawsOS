@@ -319,9 +319,10 @@ end
 
 -- A multi-line field. A multi-line EditBox takes the height of its text, so given 56px and left empty
 -- it shrinks to one line (the poll's options box and the MOTD did, #371). The field is a frame of the
--- asked size, flat in every style, with the EditBox inside; a click anywhere on it starts typing, and
--- text past its bottom is clipped. Place and size the area; read, write and script `area.edit`.
--- opts: max, placeholder.
+-- asked size, flat in every style, with the EditBox inside; a click anywhere on it starts typing.
+-- Longer text scrolls inside the field (2.32.00): the wheel moves it, the line being typed stays in view,
+-- and a thin gold mark on the right shows there is more. Place and size the area; read, write and script
+-- `area.edit`. opts: max, placeholder, counter (shows "120 / 500" above the field's right corner).
 function Helpers:CreateTextArea(parent, width, height, opts)
     opts = opts or {}
     local area = CreateFrame("Button", nil, parent, "BackdropTemplate")
@@ -330,9 +331,13 @@ function Helpers:CreateTextArea(parent, width, height, opts)
     area:SetBackdropColor(C.well.r, C.well.g, C.well.b, 1)
     area:SetBackdropBorderColor(C.lineHi.r, C.lineHi.g, C.lineHi.b, 1)
     if area.SetClipsChildren then area:SetClipsChildren(true) end
-    local edit = CreateFrame("EditBox", nil, area)
-    edit:SetPoint("TOPLEFT", 6, -4)
-    edit:SetPoint("TOPRIGHT", -6, -4)
+    local view = CreateFrame("ScrollFrame", nil, area)
+    view:SetPoint("TOPLEFT", 6, -4)
+    view:SetPoint("BOTTOMRIGHT", -8, 4)
+    local edit = CreateFrame("EditBox", nil, view)
+    edit:SetPoint("TOPLEFT")
+    edit:SetSize(math.max(20, (width or 160) - 14), math.max(12, (height or 56) - 8))
+    view:SetScrollChild(edit)
     edit:SetMultiLine(true)
     edit:SetAutoFocus(false)
     GuildOS:ApplyFont(edit, 12)
@@ -342,6 +347,51 @@ function Helpers:CreateTextArea(parent, width, height, opts)
     edit:HookScript("OnEditFocusGained", function() area:SetBackdropBorderColor(C.gold.r, C.gold.g, C.gold.b, 1) end)
     edit:HookScript("OnEditFocusLost", function() area:SetBackdropBorderColor(C.lineHi.r, C.lineHi.g, C.lineHi.b, 1) end)
     area:SetScript("OnClick", function() if edit:IsEnabled() then edit:SetFocus() end end)
+
+    local mark = area:CreateTexture(nil, "OVERLAY")
+    mark:SetColorTexture(C.gold.r, C.gold.g, C.gold.b, 0.85)
+    mark:SetWidth(3)
+    mark:Hide()
+    local function room() return math.max(0, (edit:GetHeight() or 0) - (view:GetHeight() or 0)) end
+    local function paintMark()
+        local more, seen = room(), view:GetHeight() or 0
+        mark:SetShown(more > 1 and seen > 8)
+        if more <= 1 or seen <= 8 then return end
+        local h = math.max(8, seen * seen / (seen + more))
+        mark:SetHeight(h)
+        mark:SetPoint("TOPRIGHT", area, "TOPRIGHT", -2, -4 - (seen - h) * math.min(1, (view:GetVerticalScroll() or 0) / more))
+    end
+    local function scrollTo(v)
+        view:SetVerticalScroll(math.max(0, math.min(room(), v)))
+        paintMark()
+    end
+    view:SetScript("OnSizeChanged", function(_, w) if w and w > 20 then edit:SetWidth(w) end; scrollTo(view:GetVerticalScroll() or 0) end)
+    edit:HookScript("OnSizeChanged", function() scrollTo(view:GetVerticalScroll() or 0) end)
+    edit:SetScript("OnCursorChanged", function(self, _, y, _, h)
+        if not self:HasFocus() then return end
+        local top, seen = view:GetVerticalScroll() or 0, view:GetHeight() or 0
+        y, h = -(y or 0), h or 12
+        if y < top then scrollTo(y) elseif y + h > top + seen then view:SetVerticalScroll(y + h - seen); paintMark() end
+    end)
+    area:EnableMouseWheel(true)
+    area:SetScript("OnMouseWheel", function(_, d) if room() > 1 then scrollTo((view:GetVerticalScroll() or 0) - d * 18) end end)
+    -- Text put in by the addon (an event opened, a template) shows from its first line.
+    hooksecurefunc(edit, "SetText", function(self) if not self:HasFocus() then scrollTo(0) end end)
+
+    if opts.counter and opts.max then
+        local count = newText(area:GetParent(), 10)
+        count:SetTextColor(C.textSoft.r, C.textSoft.g, C.textSoft.b)
+        count:SetPoint("BOTTOMRIGHT", area, "TOPRIGHT", 0, 3)
+        area.counter = count
+        local function tally()
+            local n = GuildOS:Utf8Len(edit:GetText() or "")
+            count:SetText(n .. " / " .. opts.max)
+            local c = n >= opts.max and C.danger or (n >= opts.max * 0.9 and C.warn) or C.textSoft
+            count:SetTextColor(c.r, c.g, c.b)
+        end
+        edit:HookScript("OnTextChanged", tally)
+        tally()
+    end
     if opts.placeholder then
         local ph = newText(area, 12)
         ph:SetTextColor(C.textSoft.r, C.textSoft.g, C.textSoft.b)
@@ -354,7 +404,7 @@ function Helpers:CreateTextArea(parent, width, height, opts)
         sync()
         area.placeholder = ph
     end
-    area.edit = edit
+    area.edit, area.view = edit, view
     return area
 end
 
@@ -465,10 +515,50 @@ function Helpers:CreateButton(parent, text, width, height)
     btn:HookScript("OnDisable", function(self) Helpers:_ButtonState(self, "disabled") end)
     btn:HookScript("OnEnable", function(self) Helpers:_ButtonState(self, "rest") end)
 
+    -- A grayed-out button still answers the mouse, so its tooltip and its reason (Helpers:Why) show.
+    if btn.SetMotionScriptsWhileDisabled then btn:SetMotionScriptsWhileDisabled(true) end
+
     -- Flat in every style; only a primary button takes the game's art (SetButtonVariant, #148).
     self:_ButtonState(btn, "rest")
     if GuildOS.Art then GuildOS.Art.Button(btn) end   -- the Outlaws art, on the outlaw theme only
     return btn
+end
+
+-- Why a button is grayed out (2.32.00): hovering it while it is off says `reason`, under the tooltip it
+-- already has or in one of its own. A string, or a function read on hover (nil: nothing to say). Set it
+-- once or as often as the reason changes; the button stays silent about it while it is on.
+local function sayWhy(self)
+    local why = self.whyOff
+    if not why or self:IsEnabled() then return end
+    if type(why) == "function" then why = why(self) end
+    if type(why) ~= "string" or why == "" then return end
+    if not (GameTooltip:IsShown() and GameTooltip:IsOwned(self)) then
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:ClearLines()
+    end
+    GameTooltip:AddLine(why, C.warn.r, C.warn.g, C.warn.b, true)
+    GameTooltip:Show()
+    self.whySaid = true
+end
+function Helpers:Why(btn, reason)
+    if not btn then return btn end
+    btn.whyOff = reason
+    if not btn.whyHooked and btn.HookScript then
+        btn.whyHooked = true
+        if btn.SetMotionScriptsWhileDisabled then btn:SetMotionScriptsWhileDisabled(true) end
+        btn:HookScript("OnEnter", sayWhy)
+        btn:HookScript("OnLeave", function(self)
+            if self.whySaid then self.whySaid = nil; if GameTooltip:IsOwned(self) then GameTooltip:Hide() end end
+        end)
+    end
+    return btn
+end
+
+-- On, or off with the reason: the pair nearly every page needs.
+function Helpers:SetOn(btn, on, reason)
+    if not btn then return end
+    if on then btn:Enable() else btn:Disable() end
+    if reason ~= nil then self:Why(btn, reason) end
 end
 
 -- Mark a button as the chosen one of a set (a filter, a mode, a model): gold border and gold label,
@@ -1299,14 +1389,27 @@ end
 -- tainted. WoW: Forever's gamepad UI reads a field written there (`gamepadShown`) and has its
 -- protected calls blocked from then on. A definition keeps StaticPopup's names: text, button1,
 -- button2, OnAccept, OnCancel, OnShow, OnHide, hasEditBox, maxLetters, EditBoxOnEnterPressed,
--- EditBoxOnEscapePressed, timeout. Closing any way but button1 is a cancel.
+-- EditBoxOnEscapePressed, timeout. Closing any way but button1 is a cancel. `twice` and `sure`: below.
 ----------------------------------------------------------------------
 local DIALOG_WIDTH = 360
 local dialogFrames = {}
 
+-- `twice = true` in a definition (2.32.00) is for what reaches everyone or cannot be undone: the first
+-- press only arms the button, which sleeps a second and then asks to be pressed again. `sure` is the line
+-- shown with it.
 local function acceptDialog(f)
     local def = f.def
     if not def then return end
+    if def.twice and not f.armed then
+        f.armed = true
+        local showing = f.showing
+        f.text:SetText((f.text:GetText() or "") .. "\n\n|cffffb347" .. (def.sure or "This cannot be undone. Are you sure?") .. "|r")
+        f:SetHeight(f.text:GetStringHeight() + (def.hasEditBox and 104 or 72))
+        f.button1.label:SetText("Yes, I'm sure")
+        f.button1:Disable()
+        C_Timer.After(1, function() if f.showing == showing and f.armed then f.button1:Enable() end end)
+        return
+    end
     f.answered = true
     if def.OnAccept then GuildOS:SafeCall(def.OnAccept, f, f.data, f.data2) end
     f:Hide()
@@ -1409,6 +1512,8 @@ function GuildOS:ShowDialog(which, textArg1, textArg2, data)
     f = f or newDialog(#dialogFrames + 1)
 
     f.which, f.def, f.data, f.data2, f.answered = which, def, data, nil, false
+    f.armed = nil
+    f.button1:Enable()
     f.showing = (f.showing or 0) + 1
     local showing = f.showing
     local body = string.format(def.text or "%s", textArg1 or "", textArg2 or "")

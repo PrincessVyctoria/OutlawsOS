@@ -984,7 +984,7 @@ function N:TellAppNews(r)
     elseif r.st == "recommended" then
         GuildOS:Print("Newsroom: the Editor recommended you for the Gazette team. An officer will add you shortly.")
     else
-        GuildOS:Print("Newsroom: your Gazette application was accepted! Welcome to the team. Open the Gazette tab > Story Desk to pitch your first story. You start with a " .. N.TRIAL_DAYS .. "-day trial.")
+        GuildOS:Print("Newsroom: your Gazette application was accepted! Welcome to the team. Open Newsroom > Story Desk to pitch your first story. You start with a " .. N.TRIAL_DAYS .. "-day trial.")
     end
 end
 -- At login, after the sync: an answer they missed, and for the Editor and Guild Master the applications waiting.
@@ -993,7 +993,7 @@ function N:CheckAppNews()
     if mine then self:TellAppNews(mine) end
     if self:CanReviewApps() then
         local n = #self:Applications("open")
-        if n > 0 then GuildOS:Print("Newsroom: " .. n .. " Gazette application" .. (n == 1 and " is" or "s are") .. " waiting (Gazette > Applications).") end
+        if n > 0 then GuildOS:Print("Newsroom: " .. n .. " Gazette application" .. (n == 1 and " is" or "s are") .. " waiting (Newsroom > Applications).") end
     end
 end
 

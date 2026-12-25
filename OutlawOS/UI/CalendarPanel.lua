@@ -335,7 +335,9 @@ local function artifyEditor(f, R)
     R.titleBox:SetWidth(R.titleBox:GetWidth())
     if R.dungeonBtn then face(R.dungeonBtn, 13); at(R.dungeonBtn, 400, -228, 104, 30) end
     field(R.locBox, 46, -294, 458, 31)
-    field(R.descBox, 46, -360, 458, 39, 39)
+    field(R.descArea, 46, -360, 458, 39)
+    Art.SetSerif(R.descBox, 16, "", "serif"); R.descBox:SetTextColor(CREAM[1], CREAM[2], CREAM[3])
+    if R.descArea.counter then Art.SetSerif(R.descArea.counter, 13, "", "serif") end
     field(R.leadBox, 46, -440, 227, 28)
     field(R.coBox, 291, -440, 213, 28)
 
@@ -561,7 +563,7 @@ local function buildEditor()
     local function refreshKinds()
         for _, p in ipairs(kindPills) do
             -- A kind this rank may not create (#308) stays in its place, dimmed and not clickable.
-            if CAL():MayCreateKind(p.kind) then p:Enable() else p:Disable() end
+            UI:SetOn(p, CAL():MayCreateKind(p.kind) and true or false, "Your rank can't make this kind of event. An officer can open it up in Settings > Guild rules.")
             UI:SetSelected(p, p.kind == f.kind)
         end
         if refreshDungeon then refreshDungeon() end
@@ -656,7 +658,14 @@ local function buildEditor()
     end
 
     local locBox  = fieldBox(14, -172, 332, L["Location"], false, 48)
-    local descBox = fieldBox(14, -216, 332, L["Description (optional)"], true, 500, 56)
+    -- The description scrolls inside its field, with a count of the letters left (2.32.00: past two lines it ran
+    -- down over the buttons). `descBox` is the text box itself; the field round it is `descArea`.
+    local descLbl = UI:CreateText(f, L["Description (optional)"], 11)
+    descLbl:SetPoint("TOPLEFT", 14, -216)
+    local descArea = UI:CreateTextArea(f, 332, 56, { max = 500, counter = true })
+    descArea:SetPoint("TOPLEFT", 14, -230)
+    descArea.__lbl = descLbl
+    local descBox = descArea.edit
     local leadBox = fieldBox(14,  -296, 162, L["Lead"],    false, 32)
     local coBox   = fieldBox(184, -296, 162, L["Co-host"], false, 80)
     -- Names as you type, from the guild roster (the same list the festival name boxes use); you can pick yourself.
@@ -1197,7 +1206,7 @@ local function buildEditor()
             close = close, titleFS = titleFS,
             dateBox = dateBox, timeBox = timeBox, sizeLbl = sizeLbl, sizeBtn = sizeBtn,
             kindLbl = kindLbl, kindPills = kindPills, titleBox = titleBox, dungeonBtn = dungeonBtn,
-            locBox = locBox, discordCb = discordCb, descBox = descBox, leadBox = leadBox, coBox = coBox,
+            locBox = locBox, discordCb = discordCb, descArea = descArea, descBox = descBox, leadBox = leadBox, coBox = coBox,
             colorLbl = colorLbl, swatches = swatches,
             quickLbl = quickLbl, quickBtns = quickBtns, repLbl = repLbl, repBtn = repBtn, laterCb = laterCb,
             shareCb = shareCb, onlyCb = onlyCb, shareHint = shareHint, levelBox = levelBox,

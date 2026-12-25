@@ -253,7 +253,7 @@ end
 -- A box: the shared field (#371), with its hint shown while it is empty.
 -- Deleting a core asks first. The panel's own work runs on accept, from the data it passes.
 GuildOS.Dialogs["GUILDOS_CORE_DELETE"] = {
-    text = "%s", button1 = L["Delete"], button2 = L["Cancel"],
+    text = "%s", button1 = L["Delete"], button2 = L["Cancel"], twice = true, sure = "The core goes for every officer, with its members and rules. Are you sure?",
     OnAccept = function(self)
         local d = self and self.data
         if d and d.run then d.run() end
