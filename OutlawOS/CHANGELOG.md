@@ -1,3 +1,12 @@
+## 2.34.00 (24 Dec 2026) — [Feature] Attunement board, thank-you notes and help for raid leaders
+
+- **Attunement board** (Raids > Audit > Attunement): who still needs the Drakefire Amulet and which of the eleven steps they are on, with who is online, so a group can be made for it. Copy for Discord included. Each member's game reports its own step; it fills up as people update.
+- **First-timers are marked by themselves:** a raid your character has no kill or report of starts with "My first time" ticked. Unticking it once is remembered for that raid.
+- **No-shows, for raid leaders only:** a click on a name (or pointing at it) says how many of the raids they signed up for they missed, from the raid reports of the last 90 days. An alt who came counts as them, and a leader can excuse the latest one. It is worked out on the leader's own computer and never sent.
+- **Bounty Board claims fill themselves in:** after a board clear with three or more Outlaws, the group leader is offered the claim with the dungeon, tier, day and names, ready to paste in Discord. `/outlawos claim` shows the last one.
+- **Thank-you notes:** the Thanks button on a member's card holds up to eight short notes from guildmates. Free, three a day, one a day to the same person. You can take notes off your own card; so can officers.
+- **Do this:** quit WoW fully and start it again: there are new files.
+
 ## 2.33.00 (24 Dec 2026) — [Feature] Lighter and faster: boss fights, low frames, logins and old data
 
 - **Logging in sends only what changed, now for events, bans and the audit log too.** A client says what it holds, and officers send the rest, or nothing. In a test with the guild's own data, a login that lacked nothing went from about 7.3 KB of events and bans to none, for about 1 KB more in the question itself. Older versions are still answered in full.

@@ -1868,6 +1868,8 @@ local function buildArtDetail()
         btn(f, 124, 36, "ld_btn_dark", L["Promote"], 15, "Interface\\Icons\\INV_Crown_01"),
         btn(f, 124, 36, "ld_btn_dark", L["Note"], 15, "Interface\\Icons\\INV_Feather_05"),
     }
+    f.thanks = btn(f, 124, 36, "ld_btn_dark", "Thanks", 15, "Interface\\Icons\\INV_Misc_Note_01")   -- thank-you notes (Modules/ThankYou.lua)
+    f.thanks:SetPoint("RIGHT", f.actions[1], "LEFT", -8, 0)
     f.actions[2]:SetPoint("TOPRIGHT", -20, -64); f.actions[1]:SetPoint("RIGHT", f.actions[2], "LEFT", -8, 0)
     f.actions[4]:SetPoint("TOPLEFT", f.actions[2], "BOTTOMLEFT", 0, -8); f.actions[3]:SetPoint("RIGHT", f.actions[4], "LEFT", -8, 0)
 
@@ -2378,6 +2380,14 @@ local function populateArt(data)
         if c.sep then if x - c:GetWidth() - 12 == 0 then c.sep:Hide() else c.sep:Show() end end
     end
     -- actions
+    if f.thanks and GuildOS.ThankYou then
+        local TY = GuildOS.ThankYou
+        local function count() local n = #TY:For(f.thanks.who); f.thanks.label:SetText(n > 0 and "Thanks (" .. n .. ")" or "Thanks") end
+        f.thanks.who = data.name
+        f.thanks:SetScript("OnClick", function() TY:Open(f.thanks.who) end)
+        TY.onCard = function() if f:IsShown() then count() end end
+        count()
+    end
     f.actions[1]:SetScript("OnClick", function() ChatFrame_OpenChat("/w " .. (GuildOS.WhisperTarget and GuildOS:WhisperTarget(data.name) or data.name) .. " ") end)
     f.actions[2]:SetScript("OnClick", function() pcall(GuildOS.Compat.InviteUnit, data.name) end)
     f.actions[3]:SetScript("OnClick", function()

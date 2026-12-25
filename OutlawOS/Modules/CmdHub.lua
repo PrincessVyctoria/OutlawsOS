@@ -31,7 +31,7 @@ H.VERBS = { "alliance", "ally", "analytics", "attune", "avail", "backup", "ban",
     "cal", "calendar", "changelog", "cleanup", "commands", "companion", "cons", "craft", "cta", "debug", "digest",
     "discord", "dkp", "errors", "event", "export", "find", "gc", "guildmap", "help", "keepsakes", "lfg", "lm", "lotw",
     "map", "market", "marks", "mem", "memory", "mentions", "menu", "minimap", "myalts", "note", "offer", "open", "order",
-    "perf", "bug", "problem", "points", "poll", "polls", "probe", "pug", "quiet", "raffle", "recruit", "reset", "restore", "roster",
+    "perf", "bug", "claim", "problem", "points", "poll", "polls", "probe", "pug", "quiet", "raffle", "recruit", "reset", "restore", "roster",
     "scan", "scout", "search", "selftest", "senddiag", "settings", "signup", "size", "specs", "stats", "style", "sync",
     "tempban", "template", "loadtimes", "roadmap", "sub", "subs", "tour", "trial", "unban", "unsignup", "web", "whatsnew", "wish" }
 
@@ -54,6 +54,7 @@ H.MENU = {
         { "/timeaway", "Tell the guild you will be away" },
         { "/outlawos whatsnew", "What changed in this version" },
         { "/outlawos bug", "Report a problem or an idea" },
+        { "/outlawos claim", "Your last Bounty Board clear, ready to paste in Discord" },
         { "/outlawos roadmap", "What's coming in OutlawOS" },
         { "/outlawos sub", "List yourself as a raid substitute (sub off to stop, subs to see who)", false, true },
         { "/outlawos capsule", "A note to your future self, opened on its date" },

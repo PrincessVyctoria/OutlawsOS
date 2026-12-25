@@ -183,6 +183,7 @@ local function writeClear(run, wing)
     })
     run.entry = e and e.id
     if onBoard and e and GuildOS.Marks and GuildOS.Marks.BoardCrates then pcall(GuildOS.Marks.BoardCrates, GuildOS.Marks) end   -- the crate for a board clear, right away
+    if onBoard and e and outlaws >= 3 and GuildOS.BountyClaim then pcall(GuildOS.BountyClaim.Cleared, GuildOS.BountyClaim, dname, outlaws) end
     if e and GuildOS.Challenges and GuildOS.Challenges.Tick then pcall(GuildOS.Challenges.Tick, GuildOS.Challenges) end   -- and any challenge it finishes
     local tally = GuildOS.db.dungeonTally or {}
     GuildOS.db.dungeonTally = tally

@@ -198,7 +198,7 @@ function RN:RunWeekly()
         local role = want[weeklyKey(e)]
         if role and (e.when or 0) > now and (e.when or 0) - now <= WEEKLY_AHEAD and not cal():MyRsvp(e)
             and not cal():IsWebEvent(e) and not cal():SignupBlock(e) then
-            cal():Rsvp(e.id, "yes", role)
+            self:Answer(e, "yes", role, nil, nil, self.LooksFirst and self:LooksFirst(e) or nil)
             GuildOS:Print(string.format("You are signed up for %s on %s, as you asked for every week. Change it in Raids > Raid Night.",
                 tostring(e.title or "the raid"), date("%A", e.when)))
         end

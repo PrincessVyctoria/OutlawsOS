@@ -656,7 +656,7 @@ end
 local RX_FIELD_TYPE = {
     name = "string", realm = "string", class = "string", race = "string", raceToken = "string",
     guildRank = "string", addonVersion = "string",
-    level = "number", sex = "number", avgIlvl = "number", lastUpdate = "number",
+    level = "number", sex = "number", drake = "number", avgIlvl = "number", lastUpdate = "number",
     recipes = "table", gear = "table", professions = "table", stats = "table", spec = "table", resistances = "table",
     attunements = "table", absent = "table", mplus = "table", vault = "table",
 }
@@ -846,6 +846,9 @@ function DataCollector:GetBroadcastData()
     if GuildOS.Journal then
         clean.feedOptOut = GuildOS.Journal:IsOptedOut()
     end
+
+    -- How far this character is with the Drakefire Amulet (Modules/RaidCare.lua): one number.
+    if GuildOS.Drake then local ok, s = pcall(GuildOS.Drake.Step, GuildOS.Drake); clean.drake = ok and s or nil; myData.drake = clean.drake end
 
     clean.leave = (GuildOS.Leave and GuildOS.Leave.Mine()) or false
 

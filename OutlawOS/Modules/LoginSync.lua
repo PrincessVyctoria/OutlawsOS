@@ -8,6 +8,7 @@
 -- and since 2.33.00:
 --   n = { sums }            the ban list: a sum over each of FEW groups of entries, by revision
 --   l = { [hash] = 1 }      the last lines of the audit log, by id
+--   k = { sums }            the thank-you notes, as the ban list (2.34.00)
 --   e = { [hash] = sum }    the coming events: what each holds (revision, answers, lock, report)
 -- An officer answers after a random wait with what is missing; whoever is first covers it, the others stay quiet.
 -- A client before 2.30.02 sends no "have" and still gets everything; an officer before it ignores "have" and still
@@ -70,6 +71,7 @@ function LoginSync:Mine()
     if GuildOS.BanList then out.n = GuildOS.BanList:Digest() end
     if GuildOS.RosterLog and GuildOS.RosterLog.Digest then out.l = GuildOS.RosterLog:Digest() end
     if GuildOS.Calendar then out.e = GuildOS.Calendar:Digest() end
+    if GuildOS.ThankYou then out.k = GuildOS.ThankYou:Digest() end
     return out
 end
 
@@ -130,7 +132,7 @@ function LoginSync:OnHave(sender, have)
         if GuildOS.CommSystem then GuildOS.CommSystem:BroadcastAltLinks(t, have.a or {}) end
     end)
     if self.heardMore[sender] then
-        for _, name in ipairs({ "BanList", "RosterLog", "Calendar" }) do
+        for _, name in ipairs({ "BanList", "RosterLog", "Calendar", "ThankYou" }) do
             local mod = GuildOS[name]
             if mod and mod.Backfill then
                 GuildOS.Compat.After(self.WAIT + math.random() * self.SPREAD, function() GuildOS:SafeCall(mod.Backfill, mod, t, have) end)

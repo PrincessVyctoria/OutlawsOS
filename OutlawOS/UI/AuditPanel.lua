@@ -13,6 +13,7 @@ local SUBTABS = {
     { key = "ready",   label = L["Readiness"] },
     { key = "attune",  label = L["Attunements"], tbc = true },  -- TBC content (ADR-0014)
     { key = "resist",  label = L["Resistances"], tbc = true },  -- targets are TBC fights
+    { key = "drake",   label = "Attunement", forever = true },   -- the Drakefire Amulet, step by step (Modules/RaidCare.lua)
     { key = "enchant", label = L["Enchants"] },
     { key = "sync",    label = L["Sync"] },
 }
@@ -85,6 +86,49 @@ local function SectionTitle(content, text, yOff)
     local t = UI:CreateSectionTitle(content, text, first)
     t:SetPoint("TOPLEFT", 0, -yOff)
     return yOff + HEAD_H
+end
+
+----------------------------------------------------------------------
+-- ATTUNEMENT sub-panel (2.34.00): who still needs the Drakefire Amulet, grouped by the step they are on, so a group
+-- can be made for it.
+----------------------------------------------------------------------
+local function BuildDrakeSub(panel)
+    local D = GuildOS.Drake
+    local summary = UI:CreateText(panel, "", 12, C.text.r, C.text.g, C.text.b); summary:SetPoint("TOPLEFT", 0, -4)
+    local copy = UI:CreateButton(panel, "Copy for Discord", 140, 20); copy:SetPoint("TOPRIGHT", -GAP, -2)
+    copy:SetScript("OnClick", function() GuildOS:ShowExportPopup("Drakefire Amulet", D:Text(), 330) end)
+    local _, content = MakeScrollList(panel, "GuildOSDrakeScroll", 30)
+    local function names(list)
+        local out = {}
+        for _, r in ipairs(list) do
+            out[#out + 1] = "|cff" .. (r.online and (r.class and GuildOS:GetClassColorHex(r.class) or "ffffff") or "8a8a90") .. r.name .. "|r"
+        end
+        return table.concat(out, ", ")
+    end
+    return function()
+        ClearContent(content)
+        local b = D:Board()
+        local on, y = 0, 0
+        for i = 1, #D.STEPS do for _, r in ipairs(b[i]) do if r.online then on = on + 1 end end end
+        summary:SetText(string.format("|cff66dd66%d have the Drakefire Amulet|r, |cffffb347%d still need it|r (%d of them online)", #b.have + #b.bank, b.n, on))
+        UI:SetOn(copy, b.n > 0, "Everyone we know of has it.")
+        local w = math.max(300, (content:GetWidth() or 0) - 20)
+        local function part(title, note, list)
+            if #list == 0 then return end
+            y = SectionTitle(content, string.format("%s  (%d)", title, #list), y)
+            if note then
+                local n = UI:CreateText(content, note, 11, C.textSoft.r, C.textSoft.g, C.textSoft.b); n:SetPoint("TOPLEFT", 0, -y); y = y + LINE_H
+            end
+            local t = UI:CreateText(content, names(list), 12, C.text.r, C.text.g, C.text.b)
+            t:SetPoint("TOPLEFT", 0, -y); t:SetWidth(w); t:SetJustifyH("LEFT"); t:SetWordWrap(true)
+            y = y + math.ceil(t:GetStringHeight() or 14) + 6
+        end
+        for i = #D.STEPS, 1, -1 do part(i .. ". " .. D.STEPS[i][1], D.STEPS[i].where, b[i]) end
+        part("Has it, but in the bank", "It has to be in the bags to walk in.", b.bank)
+        part("Level 60, not known yet", "They have not logged in with OutlawOS 2.34.00 or newer.", b.unknown)
+        part("Has it", nil, b.have)
+        content:SetHeight(y + 10)
+    end
 end
 
 ----------------------------------------------------------------------
@@ -823,7 +867,7 @@ function GuildOS:CreateAuditPanel(parent, _mainFrame)
 
     local subtabs = {}
     for _, t in ipairs(SUBTABS) do
-        if not t.tbc or GuildOS.Client.isAnniversary then subtabs[#subtabs + 1] = t end
+        if (not t.tbc or GuildOS.Client.isAnniversary) and (not t.forever or (GuildOS.Drake and not GuildOS.Client.isAnniversary and not GuildOS.Client.isRetail)) then subtabs[#subtabs + 1] = t end
     end
 
     -- Flush with the Raids sub-tab bar's left edge and GAP under it, as every screen (#371).
@@ -867,7 +911,7 @@ function GuildOS:CreateAuditPanel(parent, _mainFrame)
     end
 
     local builders = { ready = BuildReadySub, attune = BuildAttuneSub, resist = BuildResistSub,
-        enchant = BuildEnchantSub, sync = BuildSyncSub }
+        enchant = BuildEnchantSub, sync = BuildSyncSub, drake = BuildDrakeSub }
     for _, t in ipairs(subtabs) do
         local p = makeSubPanel()
         parent.subPanels[t.key] = { panel = p, refresh = builders[t.key](p) }

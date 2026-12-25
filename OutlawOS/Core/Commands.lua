@@ -48,6 +48,7 @@ local function printHelp()
     helpLine("/outlawos sub [role] [note] | sub off | subs", "List yourself as a substitute for raids, or see who is")
     helpLine("/outlawos bosslog [days]", "Your boss kills and wipes (this computer only)")
     helpLine("/outlawos roadmap", "What's coming in OutlawOS")
+    helpLine("/outlawos claim", "Your last Bounty Board clear, filled in and ready to paste in Discord")
     helpLine("/outlawos bug", "Report a problem or an idea (the bug icon in the window's corner)")
     helpLine("/outlawos errors report", "One box to copy with everything needed to find a problem")
     helpLine("/outlawos loadtimes", "Which parts of OutlawOS were slowest to start")
@@ -278,6 +279,8 @@ local function handleCommand(msg)
         end
     elseif msg == "cleanup" then
         if GuildOS.OldData then GuildOS.OldData:Show() end
+    elseif msg == "claim" then
+        if GuildOS.BountyClaim then GuildOS.BountyClaim:Open() end
     elseif msg == "problem" or msg == "bug" or msg == "problem inbox" then
         if GuildOS.Problems then GuildOS.Problems:Open(msg == "problem inbox" and "inbox" or "report") end
     elseif msg == "perf" then

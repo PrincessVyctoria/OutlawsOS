@@ -14,6 +14,13 @@ function B:Store()
     return GuildOS.db.bossLog
 end
 
+-- The bosses in the log that went down, by name in lower case; nil when there are none.
+function B:Kills()
+    local out
+    for _, e in ipairs(self:Store() or {}) do if type(e) == "table" and e.kill and e.name then out = out or {}; out[tostring(e.name):lower()] = true end end
+    return out
+end
+
 function B:Add(name, id, kill, size)
     local st = self:Store()
     if not st or not name or name == "" then return end

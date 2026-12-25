@@ -238,6 +238,15 @@ local function buildMenu(P)
     for i, x in ipairs({ { "TANK", "Tank" }, { "HEALER", "Healer" }, { "DPS", "Damage" }, { "wait", "Standby" } }) do
         b(118, 34 + (i - 1) * 125, -190, x[2], function() P.Place(f.key, f.name, x[1]) end, true, function() return f.at == x[1] end)
     end
+    f.miss = CreateFrame("Button", nil, f); f.miss:SetSize(360, 28); f.miss:SetPoint("TOPRIGHT", -38, -158)
+    f.miss.fs = T(f.miss, 22, { 1, 0.60, 0.33 }, nil, "RIGHT"); f.miss.fs:SetPoint("RIGHT")
+    tip(f.miss, function() return "No-shows", "Counted on your computer from the raid reports, and shown to raid leaders only. Click to excuse the latest one." end)
+    f.miss:SetScript("OnClick", function() GuildOS.RaidNight:Excuse(f.name); f:Missed() end)
+    function f:Missed()
+        local n, miss, last = GuildOS.RaidNight:Shows(self.name)
+        self.miss:SetShown(self.leads and miss > 0)
+        if miss > 0 then self.miss.fs:SetText(string.format("Missed %d of %d raids, last %s", miss, n, date("%b %d", last.when))) end
+    end
     f.l2 = T(f, 26, SOFT); f.l2:SetPoint("TOPLEFT", 36, -256); f.l2:SetText("Job (click again to clear)")
     for i, code in ipairs(JOB_ORDER) do
         local col, line = (i - 1) % 2, math.floor((i - 1) / 2)
@@ -259,6 +268,8 @@ local function buildMenu(P)
             k:Off(false)
             local c = k.isOn and k.isOn() and GOLD or CREAM; k.label:SetTextColor(c[1], c[2], c[3])
         end
+        self.leads = P.event and GuildOS.Calendar:MaySeat(P.event) or false
+        self:Missed()
         self.l1:SetShown(lead); self.l2:SetShown(lead); self:SetHeight(lead and 572 or 240)
         local close = all[#all]; close:ClearAllPoints(); close:SetPoint("BOTTOMRIGHT", -34, 22)
         self:Show()
@@ -463,6 +474,7 @@ function GuildOS:CreateRaidNightPage(host)
         if not P.event or fi.off then return end
         local mine = Cal:MyRsvp(P.event)
         P.first = not (mine and mine.first or (not mine and P.first)) and true or false
+        if not P.first and RN.NotFirst then RN:NotFirst(P.event) end
         if mine and mine.status ~= "no" then RN:Answer(P.event, mine.status == "tentative" and "tentative" or "yes", mine.role, mine.late, nil, P.first) end
         draw()
     end)
@@ -592,6 +604,10 @@ function GuildOS:CreateRaidNightPage(host)
         if a.late then t[#t + 1] = "Coming late." end
         local info = RN.Info(e.title)
         if info and info.item and not (info.one and not a.key) then t[#t + 1] = a.key and ("Has the " .. info.has .. ".") or a.key == false and ("Doesn't have the " .. info.has .. " yet.") or nil end
+        if RN.Shows and Cal:MaySeat(e) then
+            local n, miss = RN:Shows(r.name)
+            if miss > 0 then t[#t + 1] = string.format("|cffff9a55Missed %d of the last %d raids they signed up for.|r Only raid leaders see this.", miss, n) end
+        end
         if a.by then t[#t + 1] = "Placed by " .. short(a.by) .. "." end
         if not P.past then t[#t + 1] = Cal:MaySeat(e) and "Click for more. Drag to another role or to standby." or "Click to whisper or invite." end
         return r.name, table.concat(t, "\n")
@@ -698,6 +714,8 @@ function GuildOS:CreateRaidNightPage(host)
         end
         P.week:ClearAllPoints(); P.week:SetPoint("TOPLEFT", 40, -444)
         P.firstB:ClearAllPoints(); P.firstB:SetPoint("TOPRIGHT", -24, -444)
+        -- Ticked by itself where this character has no kill or report of that raid; a click changes it.
+        if P.first == nil and not mine and e and RN.LooksFirst then P.first = RN:LooksFirst(e) end
         P.firstB.off = web; P.firstB:SetAlpha(web and 0.45 or 1)
         P.firstB.box:SetTexture(DIR .. ((mine and mine.first or not mine and P.first) and "check1" or "check0"))
         P.week.off = web or not mine and block and true or false; P.week:SetAlpha(P.week.off and 0.45 or 1)
