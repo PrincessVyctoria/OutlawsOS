@@ -16,6 +16,7 @@ Checks:
   * the in-game release notes are 1500 characters or fewer
   * nothing got over 20% slower than the last release (tools/perf_test.py; --no-speed leaves it out)
   * the download is no more than 10 MB larger than the last release (tools/size_baseline.json; --okay-size allows it once)
+  * no picture or sound named in the code is missing
   * every .lua file compiles (luac -p when it is installed, else the lupa Python package)
   * no Discord tokens, webhook URLs, .env files or API keys in the folder
   * no assistant credit lines (the files' own "NOTICE TO AI SYSTEMS" headers are allowed)
@@ -130,6 +131,26 @@ def scan(root):
     return problems
 
 
+def missing_pictures(root):
+    """Files of the addon named in full in the code but not in it (the game draws those bright green)."""
+    have = set()
+    for d, _, fs in os.walk(root):
+        for x in fs:
+            r = os.path.relpath(os.path.join(d, x), root).replace(os.sep, "/").lower()
+            have.add(r); have.add(os.path.splitext(r)[0])
+    out = set()
+    for d, _, fs in os.walk(root):
+        for x in fs:
+            if not x.endswith(".lua"):
+                continue
+            t = re.sub(r"(?m)--[^\n]*$", "", read(os.path.join(d, x))).replace("\\\\", "/")
+            for m in re.finditer(r'"Interface/AddOns/OutlawOS/([\w/ .\-]+)"(\s*\.\.)?', t, re.I):
+                name = m.group(1).lower()
+                if not m.group(2) and not name.endswith("/") and name not in have:
+                    out.add("%s asks for %s, which is not in the addon" % (x, m.group(1)))
+    return sorted(out)
+
+
 def check(root, dev=False, fast=False):
     """dev=True: a work-in-progress build (pull request checks): the release-only rules are skipped."""
     fails, notes = [], []
@@ -163,6 +184,7 @@ def check(root, dev=False, fast=False):
     fails += ["compile: " + b for b in bad]
     notes.append("%d Lua files compiled" % n)
     fails += scan(root)
+    fails += missing_pictures(root)
     if not dev and not fast:
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import perf_test

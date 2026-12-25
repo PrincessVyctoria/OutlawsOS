@@ -1,3 +1,8 @@
+## 2.43.03 (25 Dec 2026) — Green spots on Challenges
+
+- The Shop's Challenges tab: the coin and the progress bar's background asked for pictures under names that do not exist, which the game draws bright green.
+- The release check now stops a version that names a picture it does not ship.
+
 ## 2.43.02 (25 Dec 2026) — Dungeon music
 
 - Dungeon music: OutlawOS now lets go of the game's music before the loading screen instead of after it, so a dungeon can start its own music as you arrive.
