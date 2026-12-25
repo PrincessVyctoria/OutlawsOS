@@ -1,3 +1,9 @@
+## 2.41.00 (24 Dec 2026) — The Now tab by rank
+
+- The Now tab puts what matters to your rank first. Recruits see how to find a Mentor, Mentors who is asking for one, Raid Marshals the next raid and waiting core sign-ups, Recruiters their applicants, Event Organizers their events, and leadership the to-dos of their role. Nothing is hidden: the rest of the page moves down.
+- Two roles share the top. The interests you picked in the welcome tour add up to two more lines.
+- "Showing: ..." under the list switches to another of your views. Leadership can look at every rank's view.
+
 ## 2.40.00 (24 Dec 2026) — [Performance] Much smaller download and less video memory
 
 - The addon takes under 100 MB on disk, down from over 500. Nearly all pictures use the game's own compressed format, so they also take much less video memory.

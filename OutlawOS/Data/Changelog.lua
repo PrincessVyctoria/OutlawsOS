@@ -5,8 +5,9 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "2.40.00",
-    text = [[Much smaller: under 100 MB on disk instead of over 500. Delete your old OutlawOS folder before you put this one in, then fully restart WoW.
+    version = "2.41.00",
+    text = [[The Now tab puts what matters to your rank first. Leadership can click "Showing" to see it as any rank.
+Much smaller: under 100 MB on disk instead of over 500. Delete your old OutlawOS folder before you put this one in, then fully restart WoW.
 Officers: the weekly backup no longer freezes the game after login.
 Smaller saved data. The cleanup window (Settings > Data and support) finds more old data, and opens by itself when a lot has gathered. Nothing goes unless you say so.
 Faster login and smoother play: less loaded at login, officers no longer repeat each other, pop-ups wait for combat to end. New: /outlawos speed shows how your game ran each month.

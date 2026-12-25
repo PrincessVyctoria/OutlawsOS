@@ -2597,6 +2597,13 @@ function GuildOS:CreateDashboardPanel(panel)
                 table.insert(stacks[centre[card] and 1 or 2], card)
             end
         end
+        -- The card that matters most to the player's rank leads the right column (UI/NowView.lua).
+        local lead = stacks[2] and GuildOS.NowView and ({ events = cEvents, chat = cChat })[GuildOS.NowView:CardFirst() or ""]
+        if lead then
+            for i, card in ipairs(stacks[2]) do
+                if card == lead then table.insert(stacks[2], 1, table.remove(stacks[2], i)) break end
+            end
+        end
         local used, firstCh = 0, nil
         for c, stack in ipairs(stacks) do
             local n = #stack

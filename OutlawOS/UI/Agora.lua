@@ -14,6 +14,7 @@ local C  = GuildOS.Colors
 local L  = GuildOS.L
 
 local Agora = {}
+GuildOS.Agora = Agora
 UI.Agora = Agora
 
 local WHITE         = "Interface\\Buttons\\WHITE8x8"
@@ -33,6 +34,7 @@ local STACKED_FEED  = 5          -- activity rows while the cards follow the col
 local RECENT        = 48 * 3600  -- how far back the activity goes
 local ANSWER_WITHIN = 7 * 86400  -- a raid this close asks for an answer
 local MAX_NEEDS     = 5
+local DEFAULT_ORDER = { "needs", "up", "raffle", "feed" }
 local MAX_FEED      = 12
 local UPCOMING_SHOWN = 2         -- two, each with your answer (three left Activity only two rows)
 
@@ -204,13 +206,26 @@ function Agora.Short(dt)
     return string.format("%dm", math.max(1, m))
 end
 
+-- Replies to the recruiter's whispers newer than the last look at the inbox: counting every one ever stored, the row
+-- never went away (issue #311).
+function Agora:ApplicantsWaiting()
+    local rs, n = GuildOS.RecruitScanner, 0
+    if not (rs and rs.GetInbox) then return 0 end
+    local readAt = tonumber(GuildOS.db and GuildOS.db.recruitScanner and GuildOS.db.recruitScanner.inboxReadAt) or 0
+    for _, e in ipairs(rs:GetInbox()) do
+        if type(e) == "table" and (tonumber(e.ts) or 0) > readAt then n = n + 1 end
+    end
+    return n
+end
+
 -- What needs this player, urgent first: { text, urgent, id, sub, filter } each. Only
 -- items whose screen this player can open, so every row is a way in.
 function Agora:NeedsMe()
     local urgent, normal = {}, {}
-    local function add(list, text, id, sub, filter)
+    -- `tag` names the kind of to-do, for the order of each rank (UI/NowView.lua).
+    local function add(list, text, id, sub, filter, tag)
         if allowed(id) then
-            list[#list + 1] = { text = text, urgent = list == urgent, id = id, sub = sub, filter = filter }
+            list[#list + 1] = { text = text, urgent = list == urgent, id = id, sub = sub, filter = filter, tag = tag }
         end
     end
 
@@ -220,7 +235,7 @@ function Agora:NeedsMe()
     if inGame and cal.MyRsvp and not cal:MyRsvp(raid) and raid.when - now() <= ANSWER_WITHIN then
         local title = raid.title or "?"   -- a member's or the site's text (#377)
         add(urgent, string.format(L["You have not answered: %s"],
-            GuildOS.SanitizeUserText and GuildOS:SanitizeUserText(title) or title), "guild", "calendar", raid.when)
+            GuildOS.SanitizeUserText and GuildOS:SanitizeUserText(title) or title), "guild", "calendar", raid.when, "answer")
     end
 
     if GuildOS:IsOfficer() then
@@ -230,7 +245,7 @@ function Agora:NeedsMe()
             local n = tt:CountReady()
             if n > 0 then
                 -- The reference's wording: "Trials ready to review", the count at the right.
-                add(urgent, n == 1 and "1 trial ready to review" or string.format("%d trials ready to review", n), "trials")
+                add(urgent, n == 1 and "1 trial ready to review" or string.format("%d trials ready to review", n), "trials", nil, nil, "trials")
             end
         end
 
@@ -240,21 +255,21 @@ function Agora:NeedsMe()
             -- Goes over the whole guild; a few minutes old is fine for a reminder.
             if not self._idleAt or GetTime() - self._idleAt > 300 then self._idleN, self._idleAt = #gm:GetInactiveMembers(days), GetTime() end
             local n = self._idleN
-            if n > 0 then add(normal, string.format(L["%d inactive over %dd"], n, days), "management", "tk:inactive") end
+            if n > 0 then add(normal, string.format(L["%d inactive over %dd"], n, days), "management", "tk:inactive", nil, "inactive") end
         end
         -- EKO patch: the Suggestions page's to-dos (UI/EKO.lua), in place of raid-attendance promotions.
         local eko = GuildOS.EKO and GuildOS.EKO.SuggestCached and GuildOS.EKO:SuggestCached()
         if eko then
-            if (eko.joinOpen or 0) > 0 then add(urgent, string.format("%d open join request(s)", eko.joinOpen), "management", "suggest") end
+            if (eko.joinOpen or 0) > 0 then add(urgent, string.format("%d open join request(s)", eko.joinOpen), "management", "suggest", nil, "joins") end
             local soon = #(eko.soon or {}) - (eko.ready or 0)
             -- Trials about to run out are the most urgent thing here: they go to the top.
             if soon > 0 then
-                add(urgent, string.format("%d trial(s) ending in the next %d days", soon, GuildOS.EKO.SOON_DAYS), "management", "suggest")
+                add(urgent, string.format("%d trial(s) ending in the next %d days", soon, GuildOS.EKO.SOON_DAYS), "management", "suggest", nil, "soon")
                 local last = table.remove(urgent)
                 if last then table.insert(urgent, 1, last) end
             end
             if #(eko.candidates or {}) > 0 then add(normal, string.format("%d Recruit(s) ready for Outlaw", #eko.candidates), "management", "ready") end
-            if #(eko.leadersAway or {}) > 0 then add(normal, string.format("%d leader(s) not seen in %d+ days", #eko.leadersAway, GuildOS.EKO.LEADER_AWAY_DAYS), "management", "suggest") end
+            if #(eko.leadersAway or {}) > 0 then add(normal, string.format("%d leader(s) not seen in %d+ days", #eko.leadersAway, GuildOS.EKO.LEADER_AWAY_DAYS), "management", "suggest", nil, "away") end
             if #(eko.cleanup or {}) > 0 then add(normal, string.format("%d Recruit(s) to clean up", #eko.cleanup), "management", "suggest") end
         end
         if not eko and gm and gm.GetSuggestions then
@@ -264,28 +279,18 @@ function Agora:NeedsMe()
             if n > 0 then add(normal, string.format(L["%d promotions to review"], n), "management", "suggest") end
         end
 
-        local rs = GuildOS.RecruitScanner
-        if rs and rs.GetInbox then
-            -- Only replies newer than the last look at the inbox are waiting: counting every one
-            -- ever stored, the row never went away (issue #311).
-            local readAt = tonumber(GuildOS.db and GuildOS.db.recruitScanner
-                and GuildOS.db.recruitScanner.inboxReadAt) or 0
-            local n = 0
-            for _, e in ipairs(rs:GetInbox()) do
-                if type(e) == "table" and (tonumber(e.ts) or 0) > readAt then n = n + 1 end
-            end
-            if n > 0 then add(normal, string.format(L["%d applicants waiting"], n), "recruitment", "scanner") end
-        end
+        local n = self:ApplicantsWaiting()
+        if n > 0 then add(normal, string.format(L["%d applicants waiting"], n), "recruitment", "scanner", nil, "applicants") end
     end
 
     -- 1.51.28: Mentorship, for whoever can act on it.
     local MS = GuildOS.Mentorship
     if MS then
         local okA, apps = pcall(MS.OpenApplications, MS)
-        if okA and MS:IsGM() and #apps > 0 then add(normal, string.format("%d Mentor application(s) waiting", #apps), "mentorship") end
+        if okA and MS:IsGM() and #apps > 0 then add(normal, string.format("%d Mentor application(s) waiting", #apps), "mentorship", nil, nil, "mentorapp") end
         local okR, reqs = pcall(MS.OpenRequests, MS)
         local meN = UnitName("player")
-        if okR and MS:IsMentor(meN) and #reqs > 0 then add(normal, string.format("%d asking for a Mentor", #reqs), "mentorship") end
+        if okR and MS:IsMentor(meN) and #reqs > 0 then add(normal, string.format("%d asking for a Mentor", #reqs), "mentorship", nil, nil, "mentee") end
     end
 
     for _, item in ipairs(normal) do urgent[#urgent + 1] = item end
@@ -874,6 +879,7 @@ function GuildOS:CreateNowPanel(panel, win)
     -- Data is fetched on show, on the ticker and on roster events. A resize
     -- only repaints what was fetched: officer work walks the whole roster.
     local needs, feed, loading = {}, {}, false
+    local roleLines, extraLines = {}, {}   -- UI/NowView.lua
 
     -- The identity band and the update notice, laid out in their own functions so the paint pass
     -- stays under Lua's upvalue limit. Each returns the y it leaves off at.
@@ -1070,6 +1076,222 @@ function GuildOS:CreateNowPanel(panel, win)
         f:Show()
     end
 
+    -- The left column's sections (2.41.00): each draws itself from `y` down and returns where it ends. paint() calls them
+    -- in the order of the player's rank.
+    local sections = {}
+    function sections.needs(y, art)
+        local t3 = y
+        y = y + SECTION_GAP + RULE_GAP + (art and 4 or 0)
+        place(needsTitle, y)
+        -- The pending chip: the first row's count (the trials to review, as the reference shows), else the row total.
+        local total = needs[1] and tonumber(tostring(needs[1].text):match("^(%d+)")) or 0
+        if total == 0 then total = #needs end
+        local chipOn = art and not loading and total > 0
+        needsChip:SetShown(chipOn)
+        needsChipText:SetShown(chipOn)
+        if chipOn then
+            if not panel.needsNum then
+                panel.needsNum = newText(column, 12, "caption", C.text)
+                GuildOS.Art.RefFont(panel.needsNum, 12)
+                panel.needsPlate = column:CreateTexture(nil, "OVERLAY")
+                panel.needsPlate:SetColorTexture(0.60, 0.35, 0.10, 1)
+            end
+            needsChipText:SetText("pending"); needsChipText:SetTextColor(0.91, 0.76, 0.50)
+            needsChipText:SetWidth(math.ceil(needsChipText:GetStringWidth() or 50) + 2)
+            panel.needsNum:SetText(tostring(total)); panel.needsNum:SetTextColor(1, 0.95, 0.85)
+            local nw = math.ceil(panel.needsNum:GetStringWidth() or 12) + 10
+            local pw = nw + (needsChipText:GetWidth() or 50) + 16
+            needsChip:SetSize(pw, 22)
+            needsChip:ClearAllPoints(); needsChip:SetPoint("TOPRIGHT", column, "TOPRIGHT", -2, -(y - 2))
+            panel.needsPlate:SetSize(nw, 16)
+            panel.needsPlate:ClearAllPoints(); panel.needsPlate:SetPoint("LEFT", needsChip, "LEFT", 4, 0)
+            panel.needsNum:ClearAllPoints(); panel.needsNum:SetPoint("CENTER", panel.needsPlate, "CENTER", 0, 0)
+            needsChipText:ClearAllPoints(); needsChipText:SetPoint("LEFT", panel.needsPlate, "RIGHT", 5, 0)
+            panel.needsNum:Show(); panel.needsPlate:Show()
+        elseif panel.needsNum then
+            panel.needsNum:Hide(); panel.needsPlate:Hide()
+        end
+        y = y + lineH(needsTitle, 14) + (art and 8 or TITLE_GAP)
+        local rows = {}
+        if loading then
+            for _, bw in ipairs(LOADING_BARS) do rows[#rows + 1] = { "loading", bw } end
+        else
+            for _, item in ipairs(roleLines) do rows[#rows + 1] = { "need", item } end
+            for i, item in ipairs(needs) do
+                if i > MAX_NEEDS then break end
+                rows[#rows + 1] = { "need", item }
+            end
+            for _, item in ipairs(extraLines) do rows[#rows + 1] = { "need", item } end
+            if #rows == 0 then rows[1] = { "empty", L["All caught up"] } end
+        end
+        fill(needsList, rows)
+        place(needsList, y, true)
+        y = y + needsList:GetHeight()
+        -- Officers: work the two big queues from here, one at a time.
+        if not panel.queueBtns then
+            local b1 = UI:CreateButton(column, "Promote next", 120, 22)
+            b1:SetScript("OnClick", function() promoteNext() end)
+            b1:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Promote next", 1, 0.82, 0.2)
+                GameTooltip:AddLine("The next Recruit ready for Outlaw: opens the guild panel on them and adds them to this week's promotion wave. The game only lets its own panel change ranks, so it is one click there each.", 1, 1, 1, true); GameTooltip:Show() end)
+            b1:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            local b2 = UI:CreateButton(column, "Review trials", 120, 22)
+            b2:SetScript("OnClick", function() UI:OpenWindow("recruitment", "trials") end)
+            panel.queueBtns = { b1, b2 }
+        end
+        local showQ = GuildOS:IsOfficer() and not loading
+        for _, b in ipairs(panel.queueBtns) do b:SetShown(showQ) end
+        if showQ then
+            y = y + 6
+            panel.queueBtns[1]:ClearAllPoints(); panel.queueBtns[1]:SetPoint("TOPLEFT", column, "TOPLEFT", 0, -y)
+            panel.queueBtns[2]:ClearAllPoints(); panel.queueBtns[2]:SetPoint("LEFT", panel.queueBtns[1], "RIGHT", 8, 0)
+            y = y + 24
+        end
+        -- The switch: whose view this is, and a click for the next.
+        local V = GuildOS.NowView
+        if not panel.viewBtn then
+            local vb = CreateFrame("Button", nil, column); vb:SetHeight(16)
+            vb.t = newText(vb, 11, "caption", C.label); vb.t:SetPoint("LEFT"); vb.t:SetPoint("RIGHT"); vb.t:SetJustifyH("LEFT")
+            if GuildOS.Art and GuildOS.Art.Active() then GuildOS.Art.RefFont(vb.t, 12) end
+            vb:SetScript("OnClick", function()
+                V:Next()
+                if panel.Refresh then panel.Refresh() end
+                if GuildOS.DashboardRefresh then GuildOS.DashboardRefresh() end
+            end)
+            vb:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Your view", 1, 0.82, 0.2)
+                GameTooltip:AddLine("This page puts what matters to your rank first. Click to look at it another way; it goes round to your own again.", 1, 1, 1, true); GameTooltip:Show() end)
+            vb:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            panel.viewBtn = vb
+        end
+        local showV = V ~= nil and not loading and #V:Choices() > 0
+        panel.viewBtn:SetShown(showV)
+        if showV then
+            y = y + 6
+            panel.viewBtn.t:SetText("Showing: " .. V:Label() .. "  >")
+            panel.viewBtn:ClearAllPoints()
+            panel.viewBtn:SetPoint("TOPLEFT", column, "TOPLEFT", 0, -y); panel.viewBtn:SetPoint("TOPRIGHT", column, "TOPRIGHT", -2, -y)
+            y = y + 18
+        end
+        LC.box(3, t3 + 8, y + 4, art)
+
+        return y
+    end
+    function sections.up(y, art)
+        -- Upcoming: the next few calendar items; a row opens the calendar on that day.
+        local t4 = y
+        y = y + SECTION_GAP + RULE_GAP + (art and 4 or 0)
+        place(upTitle, y)
+        y = y + lineH(upTitle, 14) + (art and 8 or TITLE_GAP)
+        local rows = {}
+        local upcoming = GuildOS.Calendar and GuildOS.Calendar:GetUpcoming(false) or {}
+        for i, e in ipairs(upcoming) do
+            if i > UPCOMING_SHOWN then break end
+            local when = GuildOS:LocalDate("%a %d", e.when)
+            if art then
+                -- The reference's "Fri 04   6:00 PM", the clock without a leading zero.
+                when = when .. "  " .. (GuildOS:LocalDate("%I:%M %p", e.when):gsub("^0", ""))
+            end
+            local st = GuildOS.Calendar.MyRsvp and GuildOS.Calendar:MyRsvp(e)
+            st = type(st) == "table" and st.status or nil
+            local mark = (st == "yes" and "  |cff66dd66going|r") or (st == "tentative" and "  |cffffbb44maybe|r") or (st == "no" and "  |cff8f8a80no|r") or "  |cffd0b070answer?|r"
+            local raid = GuildOS.Calendar.IsRaid(e) and not GuildOS.Calendar:IsWebEvent(e)   -- 2.30.00: a raid opens Raid Night
+            rows[#rows + 1] = { "feed", {
+                text = (GuildOS.SanitizeUserText and GuildOS:SanitizeUserText(e.title or "?") or (e.title or "?")) .. mark,
+                label = when, id = raid and "raids" or "guild", sub = raid and "raidnight" or "calendar", filter = raid and e.id or e.when, arrow = art or nil,
+            } }
+        end
+        if #rows == 0 then rows[1] = { "empty", L["No upcoming events scheduled."] } end
+        fill(upList, rows)
+        place(upList, y, true)
+        y = y + upList:GetHeight()
+        if art then y = y + 6 end
+        LC.box(4, t4 + 8, y + 4, art)
+
+        return y
+    end
+    function sections.raffle(y, art)
+        -- Raffle leaders (EKO): the most tickets this week; a row opens the Gilded Feather raffle.
+        local eko = GuildOS.EKO
+        raffleTitle:SetShown(eko ~= nil)
+        raffleList:SetShown(eko ~= nil)
+        if eko then
+            local t5 = y
+            y = y + SECTION_GAP + RULE_GAP + (art and 4 or 0)
+            place(raffleTitle, y)
+            y = y + lineH(raffleTitle, 14) + (art and 8 or TITLE_GAP)
+            local entries = eko:ParseRaffle(eko:Raffle().text)
+            table.sort(entries, function(a, b)
+                if a.n ~= b.n then return a.n > b.n end
+                return a.name < b.name
+            end)
+            local rows = {}
+            local tot = 0
+            for _, e in ipairs(entries) do tot = tot + e.n end
+            if #entries > 0 then
+                rows[1] = { "feed", { text = string.format("%d entr%s  \194\183  %d Outlaw%s", tot, tot == 1 and "y" or "ies", #entries, #entries == 1 and "" or "s"),
+                    label = (eko.NextDrawAt and eko.Until) and (eko.Until(eko:NextDrawAt()):gsub(" %d+h$", "")) or "", id = "guild", sub = "raffle" } }
+            end
+            for i, e in ipairs(entries) do
+                if i > RAFFLE_SHOWN - 1 then break end
+                rows[#rows + 1] = { "feed", { text = e.name, label = tostring(e.n), id = "guild", sub = "raffle",
+                    num = string.format("%02d", i), classFile = classOf(e.name) } }
+            end
+            if #rows == 0 then rows[1] = { "empty", L["No raffle entries yet"] } end
+            fill(raffleList, rows)
+            place(raffleList, y, true)
+            y = y + raffleList:GetHeight()
+            -- The reference leaves room under the last place (05) for the panel's bottom ornament.
+            if art then y = y + 8 end
+            LC.box(5, t5 + 8, y + 10, art)
+        end
+
+        return y
+    end
+    function sections.feed(y, art, fills)
+        local t6 = y
+        y = y + SECTION_GAP + RULE_GAP + (art and 4 or 0)
+        place(feedTitle, y)
+        local feedY = y
+        y = y + lineH(feedTitle, 14) + (art and 8 or TITLE_GAP)
+        -- Beside the cards, activity runs to the bottom of the tab; under them, a few rows.
+        local fit = fills and math.max(1, UI:ResolveRows(height - y - (art and 24 or 0), feedList.rowH or ROW_H, 0)) or STACKED_FEED
+        local rows = {}
+        for i, item in ipairs(feed) do
+            if i > math.min(fit, MAX_FEED) then break end
+            local row = {}
+            for k, v in pairs(item) do row[k] = v end
+            local m = item.key and GuildOS.db and GuildOS.db.members and GuildOS.db.members[item.key]
+            row.classFile = (m and m.class) or (item.who and classOf(item.who)) or nil
+            rows[#rows + 1] = { "feed", row }
+        end
+        if #rows == 0 then rows[1] = { "empty", L["Nothing in the last 48 hours."] } end
+        -- The filter: All, Members (joins, leaves, ranks) or Progress (levels, loot, raids).
+        if not panel.feedFilterBtn then
+            local fb = CreateFrame("Button", nil, column); fb:SetSize(110, 16)
+            fb.t = newText(fb, 11, "caption", C.label); fb.t:SetPoint("RIGHT"); fb.t:SetJustifyH("RIGHT")
+            if GuildOS.Art and GuildOS.Art.Active() then GuildOS.Art.RefFont(fb.t, 12) end
+            fb:SetScript("OnClick", function()
+                local cur = GuildOS.db.nowFeedFilter
+                GuildOS.db.nowFeedFilter = (cur == nil and "members") or (cur == "members" and "progress") or nil
+                if panel.Refresh then panel.Refresh() end
+            end)
+            fb:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Activity filter", 1, 0.82, 0.2)
+                GameTooltip:AddLine("Click to show all, members only (joins, leaves, ranks) or progress (levels, loot, raids).", 1, 1, 1, true); GameTooltip:Show() end)
+            fb:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            panel.feedFilterBtn = fb
+        end
+        do
+            local cur = GuildOS.db and GuildOS.db.nowFeedFilter
+            panel.feedFilterBtn.t:SetText("Show: " .. ((cur == "members" and "Members") or (cur == "progress" and "Progress") or "All") .. "  >")
+            panel.feedFilterBtn:ClearAllPoints()
+            panel.feedFilterBtn:SetPoint("TOPRIGHT", column, "TOPRIGHT", -2, -feedY)
+        end
+        fill(feedList, rows)
+        place(feedList, y, true)
+        y = y + feedList:GetHeight()
+        LC.box(6, t6 + 8, y + 4, art)
+        return y
+    end
+
     local function paint()
         if width < 1 then return end
         -- Both read the tab's own width, as the ladder does: the scroll child is a gutter narrower.
@@ -1174,179 +1396,10 @@ function GuildOS:CreateNowPanel(panel, win)
             y = y + discordCopy:GetHeight()
         end
 
-        local t3 = y
-        y = y + SECTION_GAP + RULE_GAP + (art and 4 or 0)
-        place(needsTitle, y)
-        -- The pending chip: the first row's count (the trials to review, as the reference shows), else the row total.
-        local total = needs[1] and tonumber(tostring(needs[1].text):match("^(%d+)")) or 0
-        if total == 0 then total = #needs end
-        local chipOn = art and not loading and total > 0
-        needsChip:SetShown(chipOn)
-        needsChipText:SetShown(chipOn)
-        if chipOn then
-            if not panel.needsNum then
-                panel.needsNum = newText(column, 12, "caption", C.text)
-                GuildOS.Art.RefFont(panel.needsNum, 12)
-                panel.needsPlate = column:CreateTexture(nil, "OVERLAY")
-                panel.needsPlate:SetColorTexture(0.60, 0.35, 0.10, 1)
-            end
-            needsChipText:SetText("pending"); needsChipText:SetTextColor(0.91, 0.76, 0.50)
-            needsChipText:SetWidth(math.ceil(needsChipText:GetStringWidth() or 50) + 2)
-            panel.needsNum:SetText(tostring(total)); panel.needsNum:SetTextColor(1, 0.95, 0.85)
-            local nw = math.ceil(panel.needsNum:GetStringWidth() or 12) + 10
-            local pw = nw + (needsChipText:GetWidth() or 50) + 16
-            needsChip:SetSize(pw, 22)
-            needsChip:ClearAllPoints(); needsChip:SetPoint("TOPRIGHT", column, "TOPRIGHT", -2, -(y - 2))
-            panel.needsPlate:SetSize(nw, 16)
-            panel.needsPlate:ClearAllPoints(); panel.needsPlate:SetPoint("LEFT", needsChip, "LEFT", 4, 0)
-            panel.needsNum:ClearAllPoints(); panel.needsNum:SetPoint("CENTER", panel.needsPlate, "CENTER", 0, 0)
-            needsChipText:ClearAllPoints(); needsChipText:SetPoint("LEFT", panel.needsPlate, "RIGHT", 5, 0)
-            panel.needsNum:Show(); panel.needsPlate:Show()
-        elseif panel.needsNum then
-            panel.needsNum:Hide(); panel.needsPlate:Hide()
-        end
-        y = y + lineH(needsTitle, 14) + (art and 8 or TITLE_GAP)
-        local rows = {}
-        if loading then
-            for _, bw in ipairs(LOADING_BARS) do rows[#rows + 1] = { "loading", bw } end
-        else
-            for i, item in ipairs(needs) do
-                if i > MAX_NEEDS then break end
-                rows[#rows + 1] = { "need", item }
-            end
-            if #rows == 0 then rows[1] = { "empty", L["All caught up"] } end
-        end
-        fill(needsList, rows)
-        place(needsList, y, true)
-        y = y + needsList:GetHeight()
-        -- Officers: work the two big queues from here, one at a time.
-        if not panel.queueBtns then
-            local b1 = UI:CreateButton(column, "Promote next", 120, 22)
-            b1:SetScript("OnClick", function() promoteNext() end)
-            b1:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Promote next", 1, 0.82, 0.2)
-                GameTooltip:AddLine("The next Recruit ready for Outlaw: opens the guild panel on them and adds them to this week's promotion wave. The game only lets its own panel change ranks, so it is one click there each.", 1, 1, 1, true); GameTooltip:Show() end)
-            b1:SetScript("OnLeave", function() GameTooltip:Hide() end)
-            local b2 = UI:CreateButton(column, "Review trials", 120, 22)
-            b2:SetScript("OnClick", function() UI:OpenWindow("recruitment", "trials") end)
-            panel.queueBtns = { b1, b2 }
-        end
-        local showQ = GuildOS:IsOfficer() and not loading
-        for _, b in ipairs(panel.queueBtns) do b:SetShown(showQ) end
-        if showQ then
-            y = y + 6
-            panel.queueBtns[1]:ClearAllPoints(); panel.queueBtns[1]:SetPoint("TOPLEFT", column, "TOPLEFT", 0, -y)
-            panel.queueBtns[2]:ClearAllPoints(); panel.queueBtns[2]:SetPoint("LEFT", panel.queueBtns[1], "RIGHT", 8, 0)
-            y = y + 24
-        end
-        LC.box(3, t3 + 8, y + 4, art)
-
-        -- Upcoming: the next few calendar items; a row opens the calendar on that day.
-        local t4 = y
-        y = y + SECTION_GAP + RULE_GAP + (art and 4 or 0)
-        place(upTitle, y)
-        y = y + lineH(upTitle, 14) + (art and 8 or TITLE_GAP)
-        rows = {}
-        local upcoming = GuildOS.Calendar and GuildOS.Calendar:GetUpcoming(false) or {}
-        for i, e in ipairs(upcoming) do
-            if i > UPCOMING_SHOWN then break end
-            local when = GuildOS:LocalDate("%a %d", e.when)
-            if art then
-                -- The reference's "Fri 04   6:00 PM", the clock without a leading zero.
-                when = when .. "  " .. (GuildOS:LocalDate("%I:%M %p", e.when):gsub("^0", ""))
-            end
-            local st = GuildOS.Calendar.MyRsvp and GuildOS.Calendar:MyRsvp(e)
-            st = type(st) == "table" and st.status or nil
-            local mark = (st == "yes" and "  |cff66dd66going|r") or (st == "tentative" and "  |cffffbb44maybe|r") or (st == "no" and "  |cff8f8a80no|r") or "  |cffd0b070answer?|r"
-            local raid = GuildOS.Calendar.IsRaid(e) and not GuildOS.Calendar:IsWebEvent(e)   -- 2.30.00: a raid opens Raid Night
-            rows[#rows + 1] = { "feed", {
-                text = (GuildOS.SanitizeUserText and GuildOS:SanitizeUserText(e.title or "?") or (e.title or "?")) .. mark,
-                label = when, id = raid and "raids" or "guild", sub = raid and "raidnight" or "calendar", filter = raid and e.id or e.when, arrow = art or nil,
-            } }
-        end
-        if #rows == 0 then rows[1] = { "empty", L["No upcoming events scheduled."] } end
-        fill(upList, rows)
-        place(upList, y, true)
-        y = y + upList:GetHeight()
-        if art then y = y + 6 end
-        LC.box(4, t4 + 8, y + 4, art)
-
-        -- Raffle leaders (EKO): the most tickets this week; a row opens the Gilded Feather raffle.
-        local eko = GuildOS.EKO
-        raffleTitle:SetShown(eko ~= nil)
-        raffleList:SetShown(eko ~= nil)
-        if eko then
-            local t5 = y
-            y = y + SECTION_GAP + RULE_GAP + (art and 4 or 0)
-            place(raffleTitle, y)
-            y = y + lineH(raffleTitle, 14) + (art and 8 or TITLE_GAP)
-            local entries = eko:ParseRaffle(eko:Raffle().text)
-            table.sort(entries, function(a, b)
-                if a.n ~= b.n then return a.n > b.n end
-                return a.name < b.name
-            end)
-            rows = {}
-            local tot = 0
-            for _, e in ipairs(entries) do tot = tot + e.n end
-            if #entries > 0 then
-                rows[1] = { "feed", { text = string.format("%d entr%s  \194\183  %d Outlaw%s", tot, tot == 1 and "y" or "ies", #entries, #entries == 1 and "" or "s"),
-                    label = (eko.NextDrawAt and eko.Until) and (eko.Until(eko:NextDrawAt()):gsub(" %d+h$", "")) or "", id = "guild", sub = "raffle" } }
-            end
-            for i, e in ipairs(entries) do
-                if i > RAFFLE_SHOWN - 1 then break end
-                rows[#rows + 1] = { "feed", { text = e.name, label = tostring(e.n), id = "guild", sub = "raffle",
-                    num = string.format("%02d", i), classFile = classOf(e.name) } }
-            end
-            if #rows == 0 then rows[1] = { "empty", L["No raffle entries yet"] } end
-            fill(raffleList, rows)
-            place(raffleList, y, true)
-            y = y + raffleList:GetHeight()
-            -- The reference leaves room under the last place (05) for the panel's bottom ornament.
-            if art then y = y + 8 end
-            LC.box(5, t5 + 8, y + 10, art)
-        end
-
-        local t6 = y
-        y = y + SECTION_GAP + RULE_GAP + (art and 4 or 0)
-        place(feedTitle, y)
-        local feedY = y
-        y = y + lineH(feedTitle, 14) + (art and 8 or TITLE_GAP)
-        -- Beside the cards, activity runs to the bottom of the tab; under them, a few rows.
-        local fit = side and math.max(1, UI:ResolveRows(height - y - (art and 24 or 0), feedList.rowH or ROW_H, 0)) or STACKED_FEED
-        rows = {}
-        for i, item in ipairs(feed) do
-            if i > math.min(fit, MAX_FEED) then break end
-            local row = {}
-            for k, v in pairs(item) do row[k] = v end
-            local m = item.key and GuildOS.db and GuildOS.db.members and GuildOS.db.members[item.key]
-            row.classFile = (m and m.class) or (item.who and classOf(item.who)) or nil
-            rows[#rows + 1] = { "feed", row }
-        end
-        if #rows == 0 then rows[1] = { "empty", L["Nothing in the last 48 hours."] } end
-        -- The filter: All, Members (joins, leaves, ranks) or Progress (levels, loot, raids).
-        if not panel.feedFilterBtn then
-            local fb = CreateFrame("Button", nil, column); fb:SetSize(110, 16)
-            fb.t = newText(fb, 11, "caption", C.label); fb.t:SetPoint("RIGHT"); fb.t:SetJustifyH("RIGHT")
-            if GuildOS.Art and GuildOS.Art.Active() then GuildOS.Art.RefFont(fb.t, 12) end
-            fb:SetScript("OnClick", function()
-                local cur = GuildOS.db.nowFeedFilter
-                GuildOS.db.nowFeedFilter = (cur == nil and "members") or (cur == "members" and "progress") or nil
-                if panel.Refresh then panel.Refresh() end
-            end)
-            fb:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Activity filter", 1, 0.82, 0.2)
-                GameTooltip:AddLine("Click to show all, members only (joins, leaves, ranks) or progress (levels, loot, raids).", 1, 1, 1, true); GameTooltip:Show() end)
-            fb:SetScript("OnLeave", function() GameTooltip:Hide() end)
-            panel.feedFilterBtn = fb
-        end
-        do
-            local cur = GuildOS.db and GuildOS.db.nowFeedFilter
-            panel.feedFilterBtn.t:SetText("Show: " .. ((cur == "members" and "Members") or (cur == "progress" and "Progress") or "All") .. "  >")
-            panel.feedFilterBtn:ClearAllPoints()
-            panel.feedFilterBtn:SetPoint("TOPRIGHT", column, "TOPRIGHT", -2, -feedY)
-        end
-        fill(feedList, rows)
-        place(feedList, y, true)
-        y = y + feedList:GetHeight()
-        LC.box(6, t6 + 8, y + 4, art)
+        -- In the order of the player's rank. The last one, when it is Activity, runs to the bottom of the tab.
+        local V = GuildOS.NowView
+        local order = V and V:Sections() or DEFAULT_ORDER
+        for i, key in ipairs(order) do y = sections[key](y, art, side and i == #order) end
         column:SetHeight(y)
         local outer = LC.outer
         if outer then
@@ -1396,7 +1449,13 @@ function GuildOS:CreateNowPanel(panel, win)
             local E = GuildOS.EKO
             if not loading and E and E.SuggestCached and GuildOS:IsOfficer() then E:SuggestCached() end
         end),
-        timed("needs me", function() needs = loading and {} or Agora:NeedsMe() end),
+        timed("needs me", function() needs = loading and {} or Agora:NeedsMe()
+            local V = GuildOS.NowView
+            if V then
+                if #needs > 1 then needs = V:Arrange(needs) end
+                roleLines, extraLines = V:Lines()
+            end
+        end),
         timed("activity", function() feed = Agora:Activity(MAX_FEED) end),
         timed("paint", function() paint() end),
     })
