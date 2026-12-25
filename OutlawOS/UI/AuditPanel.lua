@@ -53,19 +53,23 @@ end
 
 -- A row hung by both top corners: a width read at refresh time is 0 on a hidden tab (#371).
 local function MakeRow(content, yOff, index)
-    local row = CreateFrame("Frame", nil, content, "BackdropTemplate")
+    local row = content.reuse:Row()
     row:SetHeight(ROW_H)
     row:SetPoint("TOPLEFT", 0, -yOff)
     row:SetPoint("TOPRIGHT", 0, -yOff)
-    row:SetBackdrop({ bgFile = WHITE })
     local alt = (index % 2 == 0) and C.row1 or C.row2
     row:SetBackdropColor(alt.r, alt.g, alt.b, alt.a)
     return row
 end
 
+-- A text on a list or on one of its rows, used again by the next drawing (UI:CreateReuse).
+local function Text(parent, ...) return parent.reuse:Text(parent, ...) end
+
 -- What a refresh drew goes before the next one: the rows, and the lines and titles drawn straight on
 -- the content (they stayed on, under the next drawing).
 local function ClearContent(content)
+    if not content.reuse then content.reuse = UI:CreateReuse(content) end
+    content.reuse:Clear()
     for _, child in pairs({ content:GetChildren() }) do child:Hide() end
     for _, region in pairs({ content:GetRegions() }) do region:Hide() end
 end
@@ -83,7 +87,7 @@ end
 local function SectionTitle(content, text, yOff)
     local first = yOff == 0
     if not first then yOff = yOff + HEAD_ABOVE end
-    local t = UI:CreateSectionTitle(content, text, first)
+    local t = content.reuse:Title(text, first)
     t:SetPoint("TOPLEFT", 0, -yOff)
     return yOff + HEAD_H
 end
@@ -117,9 +121,9 @@ local function BuildDrakeSub(panel)
             if #list == 0 then return end
             y = SectionTitle(content, string.format("%s  (%d)", title, #list), y)
             if note then
-                local n = UI:CreateText(content, note, 11, C.textSoft.r, C.textSoft.g, C.textSoft.b); n:SetPoint("TOPLEFT", 0, -y); y = y + LINE_H
+                local n = Text(content, note, 11, C.textSoft.r, C.textSoft.g, C.textSoft.b); n:SetPoint("TOPLEFT", 0, -y); y = y + LINE_H
             end
-            local t = UI:CreateText(content, names(list), 12, C.text.r, C.text.g, C.text.b)
+            local t = Text(content, names(list), 12, C.text.r, C.text.g, C.text.b)
             t:SetPoint("TOPLEFT", 0, -y); t:SetWidth(w); t:SetJustifyH("LEFT"); t:SetWordWrap(true)
             y = y + math.ceil(t:GetStringHeight() or 14) + 6
         end
@@ -212,7 +216,79 @@ local function BuildReadySub(panel)
     local listHolder = CreateFrame("Frame", nil, panel)
     listHolder:SetPoint("TOPLEFT", 0, -48)
     listHolder:SetPoint("BOTTOMRIGHT", 0, 0)
-    local _, content = MakeScrollList(listHolder, "GuildOSAuditReadyScroll")
+    local scroll, content = MakeScrollList(listHolder, "GuildOSAuditReadyScroll")
+
+    local list = UI:CreateRowList(scroll, content, ROW_H, ROW_H + 2, function(row, r)
+        local cr, cg, cb = GuildOS:GetClassColor(r.class)
+        local nameFS = Text(row, r.name, 11, cr, cg, cb)
+        nameFS:SetPoint("LEFT", 8, 0)
+        if r.status == "nodata" then nameFS:SetTextColor(C.labelDim.r, C.labelDim.g, C.labelDim.b) end
+
+        local stFS = Text(row, "", 11, C.text.r, C.text.g, C.text.b)
+        stFS:SetPoint("LEFT", 160, 0)
+        if r.status == "ready" then
+            stFS:SetText(ICON_DONE .. " " .. tint(L["ready"], C.ok))
+        elseif r.status == "notready" and r.reason == "level" then
+            stFS:SetText(ICON_NONE .. " " .. tint(L["Level"] .. " " .. (r.level or 0), C.danger))
+        elseif r.status == "notready" then
+            stFS:SetText(ICON_NONE .. " " .. tint(L["not attuned"], C.danger))
+        elseif r.status == "warn" then
+            stFS:SetText(tint("! " .. L["check"], C.warn))
+        else
+            stFS:SetText(tint(DASH, C.labelDim))
+        end
+
+        -- A 60 with no addon data is ready by level only, said where its item level would be (#207).
+        local ilvlFS = Text(row, r.levelOnly and L["level only"] or r.ilvl > 0 and tostring(r.ilvl) or "\226\128\148",
+            11, C.textSoft.r, C.textSoft.g, C.textSoft.b)
+        ilvlFS:SetPoint("LEFT", 250, 0)
+        ilvlFS:SetWidth(56); ilvlFS:SetWordWrap(false); ilvlFS:SetJustifyH("LEFT")
+
+        if forever then
+            local lvlFS = Text(row, tostring(r.level or 0), 11, C.textSoft.r, C.textSoft.g, C.textSoft.b)
+            lvlFS:SetPoint("LEFT", 310, 0)
+        end
+        if hasAttune then
+            -- In progress reads as warn: gold is not a status (#371).
+            local attColor = (r.attTotal > 0 and r.attDone == r.attTotal) and C.ok or C.warn
+            if r.targetOk == false then attColor = C.danger elseif r.targetOk == true then attColor = C.ok end
+            local attTxt = r.attTotal > 0 and (r.attDone .. "/" .. r.attTotal) or "\226\128\148"
+            local attFS = Text(row, attTxt, 11, attColor.r, attColor.g, attColor.b)
+            attFS:SetPoint("LEFT", 310, 0)
+        end
+
+        local enchTxt, ec
+        if not r.hasGear then enchTxt, ec = "\226\128\148", C.label
+        elseif r.missEnch > 0 then enchTxt, ec = string.format(L["%d missing"], r.missEnch), C.danger
+        else enchTxt, ec = "OK", C.ok end
+        local enchFS = Text(row, enchTxt, 11, ec.r, ec.g, ec.b)
+        enchFS:SetPoint("LEFT", 400, 0)
+
+        if forever then
+            -- The seat in the chosen core, or the first, with how many more.
+            local seat = r.seats[1]
+            for _, s in ipairs(r.seats) do
+                if s.core == panel.coreName then seat = s end
+            end
+            local more = (#r.seats > 1 and not panel.coreName) and (" +" .. (#r.seats - 1)) or ""
+            local coreFS = Text(row, seat and (seat.core .. more) or "\226\128\148", 11, C.textSoft.r, C.textSoft.g, C.textSoft.b)
+            coreFS:SetPoint("LEFT", 470, 0)
+            coreFS:SetWidth(104); coreFS:SetWordWrap(false); coreFS:SetJustifyH("LEFT")
+            local rc = (seat and seat.main) and C.textSoft or C.label
+            local roleName = seat and GuildOS.CoreManager.ROLE_LABELS[seat.role]
+            local roleFS = Text(row, roleName or "\226\128\148", 11, rc.r, rc.g, rc.b)
+            roleFS:SetPoint("LEFT", 580, 0)
+        end
+
+        if hasCons then
+            local consTxt, cc
+            if r.missCons == nil then consTxt, cc = "\226\128\148", C.label
+            elseif r.missCons > 0 then consTxt, cc = string.format(L["%d missing"], r.missCons), C.danger
+            else consTxt, cc = "OK", C.ok end
+            local consFS = Text(row, consTxt, 11, cc.r, cc.g, cc.b)
+            consFS:SetPoint("LEFT", 510, 0)
+        end
+    end)
 
     local function refresh()
         ClearContent(content)
@@ -248,83 +324,11 @@ local function BuildReadySub(panel)
         end
 
         local yOff = 0
-        for idx, r in ipairs(rows) do
-            local row = MakeRow(content, yOff, idx)
-            local cr, cg, cb = GuildOS:GetClassColor(r.class)
-            local nameFS = UI:CreateText(row, r.name, 11, cr, cg, cb)
-            nameFS:SetPoint("LEFT", 8, 0)
-            if r.status == "nodata" then nameFS:SetTextColor(C.labelDim.r, C.labelDim.g, C.labelDim.b) end
-
-            local stFS = UI:CreateText(row, "", 11, C.text.r, C.text.g, C.text.b)
-            stFS:SetPoint("LEFT", 160, 0)
-            if r.status == "ready" then
-                stFS:SetText(ICON_DONE .. " " .. tint(L["ready"], C.ok))
-            elseif r.status == "notready" and r.reason == "level" then
-                stFS:SetText(ICON_NONE .. " " .. tint(L["Level"] .. " " .. (r.level or 0), C.danger))
-            elseif r.status == "notready" then
-                stFS:SetText(ICON_NONE .. " " .. tint(L["not attuned"], C.danger))
-            elseif r.status == "warn" then
-                stFS:SetText(tint("! " .. L["check"], C.warn))
-            else
-                stFS:SetText(tint(DASH, C.labelDim))
-            end
-
-            -- A 60 with no addon data is ready by level only, said where its item level would be (#207).
-            local ilvlFS = UI:CreateText(row, r.levelOnly and L["level only"] or r.ilvl > 0 and tostring(r.ilvl) or "\226\128\148",
-                11, C.textSoft.r, C.textSoft.g, C.textSoft.b)
-            ilvlFS:SetPoint("LEFT", 250, 0)
-            ilvlFS:SetWidth(56); ilvlFS:SetWordWrap(false); ilvlFS:SetJustifyH("LEFT")
-
-            if forever then
-                local lvlFS = UI:CreateText(row, tostring(r.level or 0), 11, C.textSoft.r, C.textSoft.g, C.textSoft.b)
-                lvlFS:SetPoint("LEFT", 310, 0)
-            end
-            if hasAttune then
-                -- In progress reads as warn: gold is not a status (#371).
-                local attColor = (r.attTotal > 0 and r.attDone == r.attTotal) and C.ok or C.warn
-                if r.targetOk == false then attColor = C.danger elseif r.targetOk == true then attColor = C.ok end
-                local attTxt = r.attTotal > 0 and (r.attDone .. "/" .. r.attTotal) or "\226\128\148"
-                local attFS = UI:CreateText(row, attTxt, 11, attColor.r, attColor.g, attColor.b)
-                attFS:SetPoint("LEFT", 310, 0)
-            end
-
-            local enchTxt, ec
-            if not r.hasGear then enchTxt, ec = "\226\128\148", C.label
-            elseif r.missEnch > 0 then enchTxt, ec = string.format(L["%d missing"], r.missEnch), C.danger
-            else enchTxt, ec = "OK", C.ok end
-            local enchFS = UI:CreateText(row, enchTxt, 11, ec.r, ec.g, ec.b)
-            enchFS:SetPoint("LEFT", 400, 0)
-
-            if forever then
-                -- The seat in the chosen core, or the first, with how many more.
-                local seat = r.seats[1]
-                for _, s in ipairs(r.seats) do
-                    if s.core == panel.coreName then seat = s end
-                end
-                local more = (#r.seats > 1 and not panel.coreName) and (" +" .. (#r.seats - 1)) or ""
-                local coreFS = UI:CreateText(row, seat and (seat.core .. more) or "\226\128\148", 11, C.textSoft.r, C.textSoft.g, C.textSoft.b)
-                coreFS:SetPoint("LEFT", 470, 0)
-                coreFS:SetWidth(104); coreFS:SetWordWrap(false); coreFS:SetJustifyH("LEFT")
-                local rc = (seat and seat.main) and C.textSoft or C.label
-                local roleName = seat and GuildOS.CoreManager.ROLE_LABELS[seat.role]
-                local roleFS = UI:CreateText(row, roleName or "\226\128\148", 11, rc.r, rc.g, rc.b)
-                roleFS:SetPoint("LEFT", 580, 0)
-            end
-
-            if hasCons then
-                local consTxt, cc
-                if r.missCons == nil then consTxt, cc = "\226\128\148", C.label
-                elseif r.missCons > 0 then consTxt, cc = string.format(L["%d missing"], r.missCons), C.danger
-                else consTxt, cc = "OK", C.ok end
-                local consFS = UI:CreateText(row, consTxt, 11, cc.r, cc.g, cc.b)
-                consFS:SetPoint("LEFT", 510, 0)
-            end
-
-            yOff = yOff + ROW_H + 2
-        end
+        list:Set(rows, yOff)
+        yOff = yOff + #rows * (ROW_H + 2)
 
         if #rows == 0 then
-            local empty = UI:CreateText(content, L["No roster data yet."], 11, C.textSoft.r, C.textSoft.g, C.textSoft.b)
+            local empty = Text(content, L["No roster data yet."], 11, C.textSoft.r, C.textSoft.g, C.textSoft.b)
             empty:SetPoint("TOPLEFT", 8, -4)
         end
         content:SetHeight(math.max(1, yOff))
@@ -403,13 +407,13 @@ local function BuildAttuneSub(panel)
         for idx, r in ipairs(rows) do
             local row = MakeRow(content, yOff, idx)
             local cr, cg, cb = GuildOS:GetClassColor(r.class)
-            local nameFS = UI:CreateText(row, r.name, 11, cr, cg, cb)
+            local nameFS = Text(row, r.name, 11, cr, cg, cb)
             nameFS:SetPoint("LEFT", 8, 0)
             if not r.hasData then nameFS:SetTextColor(C.labelDim.r, C.labelDim.g, C.labelDim.b) end
 
             for ci, col in ipairs(cols) do
                 local x = NAME_W + (ci - 1) * COL_W
-                local cell = UI:CreateText(row, "", 11, C.text.r, C.text.g, C.text.b)
+                local cell = Text(row, "", 11, C.text.r, C.text.g, C.text.b)
                 cell:SetPoint("LEFT", x, 0)
                 local c = r.cells[col.short]
                 if not r.hasData or not c then
@@ -426,7 +430,7 @@ local function BuildAttuneSub(panel)
         end
 
         if #rows == 0 then
-            local empty = UI:CreateText(content, L["No roster data yet."], 11, C.textSoft.r, C.textSoft.g, C.textSoft.b)
+            local empty = Text(content, L["No roster data yet."], 11, C.textSoft.r, C.textSoft.g, C.textSoft.b)
             empty:SetPoint("TOPLEFT", 8, -4)
         end
         content:SetHeight(math.max(1, yOff))
@@ -473,7 +477,7 @@ local function BuildResistSub(panel)
         for idx, r in ipairs(rows) do
             local row = MakeRow(content, yOff, idx)
             local cr, cg, cb = GuildOS:GetClassColor(r.class)
-            local nameFS = UI:CreateText(row, r.name, 11, cr, cg, cb)
+            local nameFS = Text(row, r.name, 11, cr, cg, cb)
             nameFS:SetPoint("LEFT", 8, 0)
 
             for ci, sc in ipairs(R.SCHOOLS) do
@@ -486,14 +490,14 @@ local function BuildResistSub(panel)
                 elseif tier == "partial" then col = C.warn
                 elseif tier == "low" then col = C.textSoft end
                 local txt = v > 0 and tostring(v) or tint("\226\128\148", C.labelDim)
-                local cell = UI:CreateText(row, txt, 11, col.r, col.g, col.b)
+                local cell = Text(row, txt, 11, col.r, col.g, col.b)
                 cell:SetPoint("LEFT", x, 0)
             end
             yOff = yOff + ROW_H + 2
         end
 
         if #rows == 0 then
-            local empty = UI:CreateText(content, L["No resistance data synced yet."], 11,
+            local empty = Text(content, L["No resistance data synced yet."], 11,
                 C.textSoft.r, C.textSoft.g, C.textSoft.b)
             empty:SetPoint("TOPLEFT", 8, -4)
         end
@@ -511,7 +515,24 @@ local function BuildEnchantSub(panel)
     local listHolder = CreateFrame("Frame", nil, panel)
     listHolder:SetPoint("TOPLEFT", 0, -26)
     listHolder:SetPoint("BOTTOMRIGHT", 0, 0)
-    local _, content = MakeScrollList(listHolder, "GuildOSAuditEnchantScroll")
+    local scroll, content = MakeScrollList(listHolder, "GuildOSAuditEnchantScroll")
+
+    local list = UI:CreateRowList(scroll, content, ROW_H, ROW_H + 2, function(row, r)
+        local cr, cg, cb = GuildOS:GetClassColor(r.class)
+        local nameFS = Text(row, r.name, 11, cr, cg, cb)
+        nameFS:SetPoint("LEFT", 8, 0)
+
+        local cntFS = Text(row, string.format(L["%d missing"], r.missingCount), 11, C.danger.r, C.danger.g, C.danger.b)
+        cntFS:SetPoint("LEFT", 150, 0)
+
+        -- Up to the row's right edge by anchors: a width read at refresh time is 0 on a hidden tab.
+        local slots = table.concat(r.missing, ", ")
+        local slotsFS = Text(row, slots, 11, C.textSoft.r, C.textSoft.g, C.textSoft.b)
+        slotsFS:SetPoint("LEFT", 250, 0)
+        slotsFS:SetPoint("RIGHT", -8, 0)
+        slotsFS:SetJustifyH("LEFT")
+        slotsFS:SetWordWrap(false)
+    end)
 
     return function()
         ClearContent(content)
@@ -524,31 +545,14 @@ local function BuildEnchantSub(panel)
         summary:SetText(string.format(L["%d with missing enchants  |  %d scanned"], #problems, #all))
 
         local yOff = 0
-        for idx, r in ipairs(problems) do
-            local row = MakeRow(content, yOff, idx)
-            local cr, cg, cb = GuildOS:GetClassColor(r.class)
-            local nameFS = UI:CreateText(row, r.name, 11, cr, cg, cb)
-            nameFS:SetPoint("LEFT", 8, 0)
-
-            local cntFS = UI:CreateText(row, string.format(L["%d missing"], r.missingCount), 11, C.danger.r, C.danger.g, C.danger.b)
-            cntFS:SetPoint("LEFT", 150, 0)
-
-            -- Up to the row's right edge by anchors: a width read at refresh time is 0 on a hidden tab.
-            local slots = table.concat(r.missing, ", ")
-            local slotsFS = UI:CreateText(row, slots, 11, C.textSoft.r, C.textSoft.g, C.textSoft.b)
-            slotsFS:SetPoint("LEFT", 250, 0)
-            slotsFS:SetPoint("RIGHT", -8, 0)
-            slotsFS:SetJustifyH("LEFT")
-            slotsFS:SetWordWrap(false)
-
-            yOff = yOff + ROW_H + 2
-        end
+        list:Set(problems, yOff)
+        yOff = yOff + #problems * (ROW_H + 2)
 
         if #problems == 0 then
             -- Everyone enchanted is good news, in ok; no data yet is a plain line.
             local msg = #all == 0 and L["No gear data synced yet."] or L["Everyone is fully enchanted!"]
             local col = #all == 0 and C.textSoft or C.ok
-            local empty = UI:CreateText(content, msg, 11, col.r, col.g, col.b)
+            local empty = Text(content, msg, 11, col.r, col.g, col.b)
             empty:SetPoint("TOPLEFT", 8, -4)
         end
         content:SetHeight(math.max(1, yOff))
@@ -635,7 +639,30 @@ local function BuildSyncSub(panel)
     local listHolder = CreateFrame("Frame", nil, panel)
     listHolder:SetPoint("TOPLEFT", 0, -(38 + GAP))
     listHolder:SetPoint("BOTTOMRIGHT", 0, 0)
-    local _, content = MakeScrollList(listHolder, "GuildOSAuditSyncScroll")
+    local scroll, content = MakeScrollList(listHolder, "GuildOSAuditSyncScroll")
+
+    local list = UI:CreateRowList(scroll, content, ROW_H, ROW_H + 2, function(row, r)
+        local cr, cg, cb = GuildOS:GetClassColor(r.class)
+        local nameFS = Text(row, r.name, 11, cr, cg, cb)
+        nameFS:SetPoint("LEFT", 8, 0)
+
+        if not r.hasAddon then
+            local st = Text(row, L["no addon"], 11, C.danger.r, C.danger.g, C.danger.b)
+            st:SetPoint("LEFT", 180, 0)
+        else
+            local st = Text(row, ICON_DONE, 11, C.text.r, C.text.g, C.text.b)
+            st:SetPoint("LEFT", 180, 0)
+            -- An outdated version is a warning: gold is not a status (#371).
+            local verColor = r.outdated and C.warn or C.textSoft
+            local verStr = r.version and ("v" .. r.version) or "?"
+            if r.outdated then verStr = verStr .. L[" (outdated)"] end
+            local ver = Text(row, verStr, 11, verColor.r, verColor.g, verColor.b)
+            ver:SetPoint("LEFT", 220, 0)
+
+            local last = Text(row, GuildOS:TimeAgo(r.lastUpdate), 11, C.label.r, C.label.g, C.label.b)
+            last:SetPoint("LEFT", 420, 0)
+        end
+    end)
 
     -- /outlawos probe channel (specs/071-o-recrutamento). Made once; the list clears its children and the
     -- refresh puts it back under the recruitment lines.
@@ -698,7 +725,7 @@ local function BuildSyncSub(panel)
                 line = line .. "  -  " .. string.format(L["top drop reason: %s"],
                     (cs.DROP_REASON_TEXT or {})[n.topReason] or n.topReason)
             end
-            local fs = UI:CreateText(content, line, 11, C.textSoft.r, C.textSoft.g, C.textSoft.b)
+            local fs = Text(content, line, 11, C.textSoft.r, C.textSoft.g, C.textSoft.b)
             fs:SetPoint("TOPLEFT", 0, -yOff)
             yOff = yOff + LINE_H + 2
         end
@@ -709,7 +736,7 @@ local function BuildSyncSub(panel)
         if panel.diagOpen then
             yOff = SectionTitle(content, L["Performance"], yOff)
             for _, line in ipairs(GuildOS.Perf:Lines()) do
-                local fs = UI:CreateText(content, line, 11, C.textSoft.r, C.textSoft.g, C.textSoft.b)
+                local fs = Text(content, line, 11, C.textSoft.r, C.textSoft.g, C.textSoft.b)
                 fs:SetPoint("TOPLEFT", 0, -yOff)
                 yOff = yOff + LINE_H
             end
@@ -730,7 +757,7 @@ local function BuildSyncSub(panel)
         if lines then
             yOff = SectionTitle(content, L["Recruitment"], yOff)
             for _, line in ipairs(lines) do
-                local fs = UI:CreateText(content, line, 11, C.textSoft.r, C.textSoft.g, C.textSoft.b)
+                local fs = Text(content, line, 11, C.textSoft.r, C.textSoft.g, C.textSoft.b)
                 fs:SetPoint("TOPLEFT", 0, -yOff)
                 yOff = yOff + LINE_H
             end
@@ -756,7 +783,7 @@ local function BuildSyncSub(panel)
                 L["Alliance %s  -  bridge: %s  -  probes %d"],
                 pact.tag, bridge, diag.stats.probes), yOff)
 
-            local counters = UI:CreateText(content, string.format(
+            local counters = Text(content, string.format(
                 L["head %d/%d  -  pull %d/%d  -  push %d/%d  -  rejected %d"],
                 diag.stats.headOut, diag.stats.headIn,
                 diag.stats.pullOut, diag.stats.pullIn,
@@ -783,18 +810,18 @@ local function BuildSyncSub(panel)
             yOff = yOff + 26
 
             for _, g in ipairs(diag.guilds) do
-                local nameFS = UI:CreateText(content, g.guild, 11, C.text.r, C.text.g, C.text.b)
+                local nameFS = Text(content, g.guild, 11, C.text.r, C.text.g, C.text.b)
                 nameFS:SetPoint("TOPLEFT", 8, -yOff)
                 nameFS:SetWidth(118)
                 nameFS:SetJustifyH("LEFT")
                 nameFS:SetWordWrap(false)
 
-                local headFS = UI:CreateText(content,
+                local headFS = Text(content,
                     g.lastHeadIn and GuildOS:TimeAgo(g.lastHeadIn) or L["never"],
                     11, C.label.r, C.label.g, C.label.b)
                 headFS:SetPoint("TOPLEFT", 130, -yOff)
 
-                local pushFS = UI:CreateText(content,
+                local pushFS = Text(content,
                     g.lastPushIn and GuildOS:TimeAgo(g.lastPushIn) or L["never"],
                     11, C.label.r, C.label.g, C.label.b)
                 pushFS:SetPoint("TOPLEFT", 200, -yOff)
@@ -803,7 +830,7 @@ local function BuildSyncSub(panel)
                 for i, d in ipairs(DOMAINS) do
                     local info = g.domains[d]
                     local has = info and (info.theirs or 0) > 0
-                    local fs = UI:CreateText(content, has and L["ok"] or "--", 11,
+                    local fs = Text(content, has and L["ok"] or "--", 11,
                         has and C.ok.r or C.disabled.r,
                         has and C.ok.g or C.disabled.g,
                         has and C.ok.b or C.disabled.b)
@@ -814,34 +841,11 @@ local function BuildSyncSub(panel)
             yOff = yOff + GAP
         end
 
-        for idx, r in ipairs(rows) do
-            local row = MakeRow(content, yOff, idx)
-            local cr, cg, cb = GuildOS:GetClassColor(r.class)
-            local nameFS = UI:CreateText(row, r.name, 11, cr, cg, cb)
-            nameFS:SetPoint("LEFT", 8, 0)
-
-            if not r.hasAddon then
-                local st = UI:CreateText(row, L["no addon"], 11, C.danger.r, C.danger.g, C.danger.b)
-                st:SetPoint("LEFT", 180, 0)
-            else
-                local st = UI:CreateText(row, ICON_DONE, 11, C.text.r, C.text.g, C.text.b)
-                st:SetPoint("LEFT", 180, 0)
-                -- An outdated version is a warning: gold is not a status (#371).
-                local verColor = r.outdated and C.warn or C.textSoft
-                local verStr = r.version and ("v" .. r.version) or "?"
-                if r.outdated then verStr = verStr .. L[" (outdated)"] end
-                local ver = UI:CreateText(row, verStr, 11, verColor.r, verColor.g, verColor.b)
-                ver:SetPoint("LEFT", 220, 0)
-
-                local last = UI:CreateText(row, GuildOS:TimeAgo(r.lastUpdate), 11, C.label.r, C.label.g, C.label.b)
-                last:SetPoint("LEFT", 420, 0)
-            end
-
-            yOff = yOff + ROW_H + 2
-        end
+        list:Set(rows, yOff)
+        yOff = yOff + #rows * (ROW_H + 2)
 
         if #rows == 0 then
-            local empty = UI:CreateText(content, L["No roster data yet."], 11, C.textSoft.r, C.textSoft.g, C.textSoft.b)
+            local empty = Text(content, L["No roster data yet."], 11, C.textSoft.r, C.textSoft.g, C.textSoft.b)
             empty:SetPoint("TOPLEFT", 8, -(yOff + 4))
         end
         content:SetHeight(math.max(1, yOff))
@@ -851,7 +855,7 @@ local function BuildSyncSub(panel)
     -- but only while this sub-panel is actually visible.
     if GuildOS.Mesh then
         GuildOS.Mesh:OnRefresh(function()
-            if panel:IsShown() then refresh() end
+            if panel:IsVisible() then refresh() end
         end)
     end
 

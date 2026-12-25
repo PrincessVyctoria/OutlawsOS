@@ -2111,8 +2111,9 @@ function M:BuildTab(panel)
         return y + 50
     end
 
-    refresh = function()
-        if typingIn(panel) then return end
+    local open, changed
+    refresh, open, changed = UI:DrawGate(child, function()
+        if typingIn(panel) then return false end
         for _, c in pairs({ child:GetChildren() }) do c:Hide(); c:SetParent(nil) end
         for _, r in pairs({ child:GetRegions() }) do r:Hide() end
         local width = math.max(600, (child:GetWidth() or 0) > 1 and child:GetWidth() or 1000) - 16
@@ -2148,9 +2149,9 @@ function M:BuildTab(panel)
             y = math.max(ly, ry)
         end
         child:SetHeight(y + 12)
-    end
+    end)
 
-    M.onChange["tab"] = function() if panel:IsShown() then refresh() end end
-    panel:HookScript("OnShow", function() GuildOS:SafeCall(refresh) end)
-    return refresh
+    M.onChange["tab"] = changed
+    panel:HookScript("OnShow", function() GuildOS:SafeCall(open) end)
+    return open
 end

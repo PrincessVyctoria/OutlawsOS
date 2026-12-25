@@ -2142,8 +2142,9 @@ function N:BuildTab(panel)
         return done(f, y, cy)
     end
 
-    refresh = function()
-        if typingIn(panel) then return end
+    local open, changed
+    refresh, open, changed = UI:DrawGate(child, function()
+        if typingIn(panel) then return false end
         for _, c in pairs({ child:GetChildren() }) do c:Hide(); c:SetParent(nil) end
         for _, r in pairs({ child:GetRegions() }) do r:Hide() end
         local width = math.max(600, (child:GetWidth() or 0) > 1 and child:GetWidth() or 1000) - 16
@@ -2190,12 +2191,12 @@ function N:BuildTab(panel)
         end
         child:SetHeight(y + 12)
         if N.UpdateBadge then GuildOS:SafeCall(N.UpdateBadge, N) end
-    end
+    end, 300)   -- nothing in the paper but "2h ago" moves by itself
     N._refresh = refresh
 
-    N.onChange.tab = function() if panel:IsShown() then GuildOS:SafeCall(refresh) end end
-    panel:HookScript("OnShow", function() GuildOS:SafeCall(refresh) end)
-    return refresh
+    N.onChange.tab = function() GuildOS:SafeCall(changed) end
+    panel:HookScript("OnShow", function() GuildOS:SafeCall(open) end)
+    return open
 end
 
 function N.ListBeats(s)

@@ -167,8 +167,9 @@ function R:BuildSub(panel)
         return false
     end
 
-    refresh = function()
-        if typingIn() then return end
+    local open, changed
+    refresh, open, changed = UI:DrawGate(child, function()
+        if typingIn() then return false end
         for _, c in pairs({ child:GetChildren() }) do c:Hide(); c:SetParent(nil) end
         local width = math.max(560, (child:GetWidth() or 0) > 1 and child:GetWidth() or 900) - 16
         local y = 8
@@ -275,9 +276,9 @@ function R:BuildSub(panel)
             y = y + cy + 8
         end
         child:SetHeight(y + 16)
-    end
+    end)
 
-    R.onChange["panel"] = function() if panel:IsShown() then refresh() end end
-    panel:HookScript("OnShow", function() GuildOS:SafeCall(refresh) end)
-    return refresh
+    R.onChange["panel"] = changed
+    panel:HookScript("OnShow", function() GuildOS:SafeCall(open) end)
+    return open
 end

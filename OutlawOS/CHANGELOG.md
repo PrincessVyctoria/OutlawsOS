@@ -1,3 +1,10 @@
+## 2.35.02 (24 Dec 2026) — [Performance] Memory no longer climbs from opening pages
+
+- **Memory no longer climbs from opening pages.** The game never gives back a row, a button or a text once it is made, and several pages made all of theirs again every time they were opened or refreshed. Raids > Audit was by far the worst: a new row for every member of the guild, each time.
+- **Audit (Readiness, Enchants, Sync):** only the rows on screen exist, and they are used again as you scroll.
+- **Install, Officer Activity, Raid Tools and the Attunement board:** made once and filled again. Raid Tools > Cooldowns used to make its list again every 2 seconds while open.
+- **Mentorship, Newsroom, Member Reports and Alliance cores:** opening one draws it again only when something on it changed, or after a minute (the Newsroom: five). With the window closed they no longer redraw on guild updates.
+
 ## 2.35.01 (24 Dec 2026) — [Performance] Lighter guild list for officers
 
 - **Lighter guild list for officers:** checking who is on leave went over every member record again for each inactive member, so a rebuild of the list could cost a visible hitch. It is now gathered once. Same answers.

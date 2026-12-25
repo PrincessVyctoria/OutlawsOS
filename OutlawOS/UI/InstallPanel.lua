@@ -78,51 +78,66 @@ function I:BuildSub(panel)
         return b
     end
 
+    -- Made once and filled again on every refresh (2.35.02).
+    local head, title, sub, toggle, card, none
+    local rows = {}
+    local function make()
+        head = CreateFrame("Frame", nil, child)
+        head:SetPoint("TOPLEFT", 0, 0); head:SetPoint("TOPRIGHT", 0, 0); head:SetHeight(78)
+        title = fs(head, "INSTALL OUTLAWOS", 22, { 0.96, 0.88, 0.70 }, "serifBold"); title:SetPoint("TOPLEFT", 12, -8)
+        sub = fs(head, "", 12, SOFT); sub:SetPoint("TOPLEFT", 14, -40); sub:SetWordWrap(true)
+        toggle = button(head, "Show offline too", 170, -12, 40, function() st.offline = not st.offline; refresh() end, true)
+        card = CreateFrame("Frame", nil, child, "BackdropTemplate")
+        card:SetPoint("TOPLEFT", 8, -80); card:SetPoint("TOPRIGHT", -8, -80)
+        card:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
+        card:SetBackdropColor(0.04, 0.06, 0.11, 0.88); card:SetBackdropBorderColor(0.72, 0.55, 0.25, 0.9)
+        none = fs(card, "", 13, SOFT, nil); none:SetPoint("TOPLEFT", 14, -10)
+    end
+    local function rowAt(i)
+        local row = rows[i]
+        if row then return row end
+        row = CreateFrame("Frame", nil, card)
+        row:SetPoint("TOPLEFT", 10, -(10 + (i - 1) * 34)); row:SetPoint("TOPRIGHT", -10, -(10 + (i - 1) * 34)); row:SetHeight(32)
+        if i % 2 == 0 then local bg = row:CreateTexture(nil, "BACKGROUND"); bg:SetColorTexture(1, 1, 1, 0.04); bg:SetAllPoints() end
+        local function cell(x, y, size, w, kind)
+            local f = fs(row, "", size, kind and IVORY or SOFT, kind); f:SetPoint("TOPLEFT", x, -y)
+            if w then f:SetWidth(w); f:SetWordWrap(false) end
+            return f
+        end
+        row.name, row.rank = cell(6, 8, 14, 200, "serifBold"), cell(220, 10, 12, 160)
+        row.on, row.addon = cell(390, 10, 12), cell(470, 10, 12)
+        button(row, "Whisper", 100, -6, 4, function()
+            if ChatFrame_OpenChat then pcall(ChatFrame_OpenChat, "/w " .. row.full .. " ") end
+        end, true)
+        rows[i] = row
+        return row
+    end
+
     refresh = function()
         if typingIn() then return end
-        for _, c in pairs({ child:GetChildren() }) do c:Hide(); c:SetParent(nil) end
+        if not head then make() end
         local width = math.max(560, (child:GetWidth() or 0) > 1 and child:GetWidth() or 900) - 16
-        local y = 8
-
-        local head = CreateFrame("Frame", nil, child)
-        head:SetPoint("TOPLEFT", 0, 0); head:SetPoint("TOPRIGHT", 0, 0); head:SetHeight(78)
-        local t = fs(head, "INSTALL OUTLAWOS", 22, { 0.96, 0.88, 0.70 }, "serifBold"); t:SetPoint("TOPLEFT", 12, -y)
         local list = I:Missing(st.offline)
         local onl = 0
         for _, r in ipairs(list) do if r.online then onl = onl + 1 end end
-        local sub = fs(head, string.format("Guildmates not on OutlawOS: %d shown, %d online now. Whisper them the install link.", #list, onl), 12, SOFT)
-        sub:SetPoint("TOPLEFT", 14, -(y + 32)); sub:SetWidth(width - 20); sub:SetWordWrap(true)
-        button(head, st.offline and "Online only" or "Show offline too", 170, -12, 40, function()
-            st.offline = not st.offline; refresh()
-        end, true)
-        y = y + 72
-
-        local card = CreateFrame("Frame", nil, child, "BackdropTemplate")
-        card:SetPoint("TOPLEFT", 8, -y); card:SetPoint("TOPRIGHT", -8, -y)
-        card:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })
-        card:SetBackdropColor(0.04, 0.06, 0.11, 0.88); card:SetBackdropBorderColor(0.72, 0.55, 0.25, 0.9)
-        local cy = 10
-
-        if #list == 0 then
-            fs(card, st.offline and "Everyone in the guild is on OutlawOS." or "Nobody online is missing OutlawOS. Show offline too to see the rest.", 13, SOFT, nil):SetPoint("TOPLEFT", 14, -cy)
-            cy = cy + 30
-        end
+        sub:SetWidth(width - 20)
+        sub:SetText(string.format("Guildmates not on OutlawOS: %d shown, %d online now. Whisper them the install link.", #list, onl))
+        toggle.label:SetText(st.offline and "Online only" or "Show offline too")
+        none:SetText(#list > 0 and "" or st.offline and "Everyone in the guild is on OutlawOS." or "Nobody online is missing OutlawOS. Show offline too to see the rest.")
+        local function set(f, text, col) f:SetText(text); f:SetTextColor(col[1], col[2], col[3]) end
         for i, r in ipairs(list) do
-            local row = CreateFrame("Frame", nil, card)
-            row:SetPoint("TOPLEFT", 10, -cy); row:SetPoint("TOPRIGHT", -10, -cy); row:SetHeight(32)
-            if i % 2 == 0 then local bg = row:CreateTexture(nil, "BACKGROUND"); bg:SetColorTexture(1, 1, 1, 0.04); bg:SetAllPoints() end
-            local nm = fs(row, classColored(r.m, r.name), 14, IVORY, "serifBold"); nm:SetPoint("TOPLEFT", 6, -8); nm:SetWidth(200); nm:SetWordWrap(false)
-            local rk = fs(row, r.rank ~= "" and r.rank or "-", 12, SOFT); rk:SetPoint("TOPLEFT", 220, -10); rk:SetWidth(160); rk:SetWordWrap(false)
-            local st2 = fs(row, r.online and "online" or "offline", 12, r.online and GREEN or SOFT); st2:SetPoint("TOPLEFT", 390, -10)
-            local ad = fs(row, r.guildos and "On GuildOS" or "No addon", 12, r.guildos and GOLD or SOFT); ad:SetPoint("TOPLEFT", 470, -10)
-            button(row, "Whisper", 100, -6, 4, function()
-                if ChatFrame_OpenChat then pcall(ChatFrame_OpenChat, "/w " .. r.full .. " ") end
-            end, true)
-            cy = cy + 34
+            local row = rowAt(i)
+            row.full = r.full
+            row.name:SetText(classColored(r.m, r.name))
+            row.rank:SetText(r.rank ~= "" and r.rank or "-")
+            set(row.on, r.online and "online" or "offline", r.online and GREEN or SOFT)
+            set(row.addon, r.guildos and "On GuildOS" or "No addon", r.guildos and GOLD or SOFT)
+            row:Show()
         end
+        for i = #list + 1, #rows do rows[i]:Hide() end
+        local cy = 10 + (#list > 0 and #list * 34 or 30)
         card:SetHeight(cy + 8)
-        y = y + cy + 8 + 12
-        child:SetHeight(y + 16)
+        child:SetHeight(80 + cy + 8 + 12 + 16)
     end
 
     panel:HookScript("OnShow", function() GuildOS:SafeCall(refresh) end)

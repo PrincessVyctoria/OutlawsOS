@@ -3110,8 +3110,12 @@ function GuildOS:CreateAllianceCoresPanel(panel)
         Refresh()
     end)
 
-    if GuildOS.AllianceCores then GuildOS.AllianceCores:Listen(function() if panel:IsVisible() and not S.typing then Refresh() end end) end
-    panel:HookScript("OnShow", Refresh)
+    -- Told of a change while typing or out of sight, it is drawn on the next open.
+    local open, changed
+    X.Refresh, open, changed = UI:DrawGate(rc, X.Refresh)
+    Refresh = X.Refresh
+    if GuildOS.AllianceCores then GuildOS.AllianceCores:Listen(function() changed(S.typing) end) end
+    panel:HookScript("OnShow", open)
     Refresh()
     return Refresh
 end

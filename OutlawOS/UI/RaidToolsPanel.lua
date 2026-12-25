@@ -36,11 +36,10 @@ end
 
 -- A row hung by both top corners: a width read at refresh time is 0 on a hidden tab (#371).
 local function MakeRow(content, yOff, index)
-    local row = CreateFrame("Frame", nil, content, "BackdropTemplate")
+    local row = content.reuse:Row()
     row:SetHeight(ROW_H)
     row:SetPoint("TOPLEFT", 0, -yOff)
     row:SetPoint("TOPRIGHT", 0, -yOff)
-    row:SetBackdrop({ bgFile = WHITE })
     local alt = (index % 2 == 0) and C.row1 or C.row2
     row:SetBackdropColor(alt.r, alt.g, alt.b, alt.a)
     return row
@@ -51,13 +50,18 @@ end
 local function SectionHeader(content, text, yOff)
     local first = yOff == 0
     if not first then yOff = yOff + HEAD_ABOVE end
-    local t = UI:CreateSectionTitle(content, text, first)
+    local t = content.reuse:Title(text, first)
     t:SetPoint("TOPLEFT", 0, -yOff)
     return yOff + HEAD_H
 end
 
+-- A text on a list or on one of its rows, used again by the next drawing (UI:CreateReuse).
+local function Text(parent, ...) return parent.reuse:Text(parent, ...) end
+
 -- What a refresh drew goes before the next one: the rows, and the titles drawn straight on the content.
 local function ClearContent(content)
+    if not content.reuse then content.reuse = UI:CreateReuse(content) end
+    content.reuse:Clear()
     for _, child in pairs({ content:GetChildren() }) do child:Hide() end
     for _, region in pairs({ content:GetRegions() }) do region:Hide() end
 end
@@ -106,9 +110,9 @@ local function BuildCompSub(panel)
             if c > 0 then
                 local row = MakeRow(content, yOff, yOff / (ROW_H + 2))
                 local cc = GuildOS.ClassColors[classFile] or C.silver
-                local nameFS = UI:CreateText(row, ClassName(classFile), 11, cc.r, cc.g, cc.b)
+                local nameFS = Text(row, ClassName(classFile), 11, cc.r, cc.g, cc.b)
                 nameFS:SetPoint("LEFT", 8, 0)
-                local cntFS = UI:CreateText(row, tostring(c), 11, C.text.r, C.text.g, C.text.b)
+                local cntFS = Text(row, tostring(c), 11, C.text.r, C.text.g, C.text.b)
                 cntFS:SetPoint("LEFT", 150, 0)
                 yOff = yOff + ROW_H + 2
             end
@@ -119,13 +123,13 @@ local function BuildCompSub(panel)
         local cov = RT:ResolveCoverage(RT.BUFFS, counts)
         for idx, b in ipairs(cov) do
             local row = MakeRow(content, yOff, idx)
-            local icon = UI:CreateText(row, b.covered and ICON_DONE or ICON_NONE, 11, C.text.r, C.text.g, C.text.b)
+            local icon = Text(row, b.covered and ICON_DONE or ICON_NONE, 11, C.text.r, C.text.g, C.text.b)
             icon:SetPoint("LEFT", 8, 0)
-            local nameFS = UI:CreateText(row, b.name, 11,
+            local nameFS = Text(row, b.name, 11,
                 b.covered and C.text.r or C.label.r, b.covered and C.text.g or C.label.g, b.covered and C.text.b or C.label.b)
             nameFS:SetPoint("LEFT", 34, 0)
             if b.covered then
-                local prov = UI:CreateText(row, ProvidersText(b.providers), 11, C.textSoft.r, C.textSoft.g, C.textSoft.b)
+                local prov = Text(row, ProvidersText(b.providers), 11, C.textSoft.r, C.textSoft.g, C.textSoft.b)
                 prov:SetPoint("LEFT", 220, 0)
             end
             yOff = yOff + ROW_H + 2
@@ -173,23 +177,23 @@ local function BattleResQueue(content, yOff)
     local note = inRaid
         and string.format(L["Druids in the raid: %d. Who has a res ready cannot be read on this client."], druids)
         or L["Not in a raid. The battle res queue fills in once you join one."]
-    local t = UI:CreateText(content, note, 11, C.textSoft.r, C.textSoft.g, C.textSoft.b)
+    local t = Text(content, note, 11, C.textSoft.r, C.textSoft.g, C.textSoft.b)
     t:SetPoint("TOPLEFT", 0, -yOff)
     yOff = yOff + 20
     if #dead == 0 then
-        local none = UI:CreateText(content, L["Nobody is dead right now."], 11, C.text.r, C.text.g, C.text.b)
+        local none = Text(content, L["Nobody is dead right now."], 11, C.text.r, C.text.g, C.text.b)
         none:SetPoint("TOPLEFT", 8, -yOff)
         return yOff + ROW_H + 2
     end
     local now = GetTime()
     for idx, d in ipairs(dead) do
         local row = MakeRow(content, yOff, idx)
-        local pos = UI:CreateText(row, tostring(idx), 11, C.text.r, C.text.g, C.text.b)
+        local pos = Text(row, tostring(idx), 11, C.text.r, C.text.g, C.text.b)
         pos:SetPoint("LEFT", 8, 0)
         local cc = GuildOS.ClassColors[d.class] or C.silver
-        local nameFS = UI:CreateText(row, d.name, 11, cc.r, cc.g, cc.b)
+        local nameFS = Text(row, d.name, 11, cc.r, cc.g, cc.b)
         nameFS:SetPoint("LEFT", 34, 0)
-        local since = UI:CreateText(row, string.format(L["dead for %ds"], math.floor(now - d.at)),
+        local since = Text(row, string.format(L["dead for %ds"], math.floor(now - d.at)),
             11, C.textSoft.r, C.textSoft.g, C.textSoft.b)
         since:SetPoint("LEFT", 220, 0)
         yOff = yOff + ROW_H + 2
@@ -231,16 +235,16 @@ local function BuildCdSub(panel)
         local cov = RT:ResolveCoverage(RT.COOLDOWNS, counts)
         for idx, cd in ipairs(cov) do
             local row = MakeRow(content, yOff, idx)
-            local icon = UI:CreateText(row, cd.covered and ICON_DONE or ICON_NONE, 11, C.text.r, C.text.g, C.text.b)
+            local icon = Text(row, cd.covered and ICON_DONE or ICON_NONE, 11, C.text.r, C.text.g, C.text.b)
             icon:SetPoint("LEFT", 8, 0)
-            local nameFS = UI:CreateText(row, cd.name, 11,
+            local nameFS = Text(row, cd.name, 11,
                 cd.covered and C.text.r or C.label.r, cd.covered and C.text.g or C.label.g, cd.covered and C.text.b or C.label.b)
             nameFS:SetPoint("LEFT", 34, 0)
             if cd.covered then
-                local prov = UI:CreateText(row, ProvidersText(cd.providers), 11, C.textSoft.r, C.textSoft.g, C.textSoft.b)
+                local prov = Text(row, ProvidersText(cd.providers), 11, C.textSoft.r, C.textSoft.g, C.textSoft.b)
                 prov:SetPoint("LEFT", 220, 0)
             else
-                local miss = UI:CreateText(row, L["missing"], 11, C.danger.r, C.danger.g, C.danger.b)
+                local miss = Text(row, L["missing"], 11, C.danger.r, C.danger.g, C.danger.b)
                 miss:SetPoint("LEFT", 220, 0)
             end
             yOff = yOff + ROW_H + 2

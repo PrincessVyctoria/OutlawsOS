@@ -1151,6 +1151,159 @@ function Helpers:SetIconQuality(iconFrame, quality)
     iconFrame:SetBackdropBorderColor(color.r, color.g, color.b, 1)
 end
 
+----------------------------------------------------------------------
+-- Drawing again without making again (2.35.02). The game never gives a frame or a text back, so a list that is wiped
+-- and drawn from new ones on every refresh grows until the next reload.
+----------------------------------------------------------------------
+-- Rows, texts and section titles of one list, used again: Clear() before a drawing, then Row, Text and Title.
+local Reuse = {}
+Reuse.__index = Reuse
+function Helpers:CreateReuse(content)
+    return setmetatable({ ui = self, content = content, rows = {}, n = 0, texts = {} }, Reuse)
+end
+function Reuse:Clear()
+    for i = 1, self.n do self.rows[i]:Hide() end
+    self.n = 0
+    for _, kinds in pairs(self.texts) do
+        for _, list in pairs(kinds) do
+            for i = 1, list.n do
+                list[i]:Hide()
+                if list[i].rule then list[i].rule:Hide() end
+            end
+            list.n = 0
+        end
+    end
+end
+function Reuse:Row()
+    self.n = self.n + 1
+    local row = self.rows[self.n]
+    if not row then
+        row = CreateFrame("Frame", nil, self.content, "BackdropTemplate")
+        row:SetBackdrop({ bgFile = WHITE })
+        row.reuse = self
+        self.rows[self.n] = row
+    end
+    row:ClearAllPoints()
+    row:Show()
+    return row
+end
+local function take(self, parent, kind)
+    local kinds = self.texts[parent]
+    if not kinds then kinds = {}; self.texts[parent] = kinds end
+    local list = kinds[kind]
+    if not list then list = { n = 0 }; kinds[kind] = list end
+    list.n = list.n + 1
+    return list[list.n], list
+end
+function Reuse:Text(parent, text, size, r, g, b)
+    size = size or 12
+    local fs, list = take(self, parent, size)
+    if not fs then
+        fs = self.ui:CreateText(parent, text, size, r, g, b)
+        fs:SetJustifyH("LEFT")
+        list[list.n] = fs
+        return fs
+    end
+    fs:ClearAllPoints()
+    fs:SetWidth(0); fs:SetWordWrap(true); fs:SetJustifyH("LEFT")   -- as a new one is
+    fs:SetTextColor(r or C.text.r, g or C.text.g, b or C.text.b)
+    fs:SetText(text or "")
+    fs:Show()
+    return fs
+end
+function Reuse:Title(text, first)
+    local fs, list = take(self, self.content, first and "first" or "title")
+    if not fs then
+        fs = self.ui:CreateSectionTitle(self.content, text, first)
+        list[list.n] = fs
+        return fs
+    end
+    fs:ClearAllPoints()
+    fs:SetText(text or "")
+    fs:Show()
+    if fs.rule then fs.rule:Show() end
+    return fs
+end
+
+-- A long list of rows of one height: only those on screen exist, and they are painted again as it scrolls.
+-- paint(row, item, index) draws with row.reuse:Text(row, ...). list:Set(items, top) shows them from `top` down.
+function Helpers:CreateRowList(scroll, content, rowH, step, paint)
+    local ui = self
+    local list = { rows = {}, items = {}, top = 0, want = 0 }
+    function list:Draw(all)
+        local items, rows = self.items, self.rows
+        local h = scroll:GetHeight() or 0
+        local want = h > 1 and math.ceil(h / step) + 2 or 40
+        if want ~= self.want then
+            all = true
+            for i = want + 1, #rows do rows[i]:Hide() end
+            self.want = want
+        end
+        local first = math.floor(((scroll:GetVerticalScroll() or 0) - self.top) / step) + 1
+        first = math.max(1, math.min(first, #items - want + 1))
+        if not all and first == self.first then return end
+        self.first = first
+        for i = first, first + want - 1 do
+            local k = (i - 1) % want + 1
+            local row, item = rows[k], items[i]
+            if not item then
+                if row then row:Hide(); row.index = nil end
+            elseif all or not row or row.index ~= i then
+                if not row then
+                    row = CreateFrame("Frame", nil, content, "BackdropTemplate")
+                    row:SetHeight(rowH)
+                    row:SetBackdrop({ bgFile = WHITE })
+                    row.reuse = ui:CreateReuse(row)
+                    rows[k] = row
+                end
+                row.index = i
+                local y = self.top + (i - 1) * step
+                row:ClearAllPoints()
+                row:SetPoint("TOPLEFT", 0, -y)
+                row:SetPoint("TOPRIGHT", 0, -y)
+                local alt = (i % 2 == 0) and C.row1 or C.row2
+                row:SetBackdropColor(alt.r, alt.g, alt.b, alt.a)
+                row.reuse:Clear()
+                paint(row, item, i)
+                row:Show()
+            end
+        end
+    end
+    function list:Set(items, top)
+        self.items, self.top = items, top or 0
+        self:Draw(true)
+    end
+    local function moved() if scroll:IsVisible() then GuildOS:SafeCall(list.Draw, list) end end
+    scroll:HookScript("OnVerticalScroll", moved)
+    scroll:HookScript("OnSizeChanged", moved)
+    -- What it showed is let go with the page; opening the page sets it again.
+    scroll:HookScript("OnHide", function() list.items = {} end)
+    return list
+end
+
+-- For a page that is wiped and drawn from new pieces: opening it again draws it only when something it shows may have
+-- changed. Returns draw (always draws; the page's own buttons take it), open (draws if it was told of a change, the
+-- width is another, or `seconds` (GATE) passed) and changed (draws now when on screen, unless told to wait; else on the next open).
+-- A draw that returns false drew nothing.
+Helpers.GATE = 60
+function Helpers:DrawGate(content, paint, seconds)
+    local at, width, art, stale = 0, nil, nil, true
+    local function look() return GuildOS.Art and GuildOS.Art.Active and GuildOS.Art.Active() and true or false end
+    local function draw(...)
+        stale = true
+        if paint(...) == false then return end
+        at, width, art, stale = GetTime(), content:GetWidth(), look(), false
+    end
+    local function open()
+        if stale or GetTime() - at >= (seconds or Helpers.GATE) or content:GetWidth() ~= width or look() ~= art then draw() end
+    end
+    local function changed(wait)
+        stale = true
+        if not wait and content:IsVisible() then draw() end
+    end
+    return draw, open, changed
+end
+
 -- Create a badge: mono 10 in a 1px frame, never filled. A danger badge takes
 -- a danger frame; any other colour is text on a `line` frame. Gold is not a
 -- badge colour (the officer mark included), so gold reads as `label`, the default.

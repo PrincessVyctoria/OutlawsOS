@@ -5,8 +5,8 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "2.35.01",
-    text = [[- Officers: fewer hitches with the window open.
+    version = "2.35.02",
+    text = [[- Memory no longer climbs as you open pages. Fewer hitches too.
 - Officers: your own numbers in Inner Circle > People > Officer Activity, and a meeting report ready to copy.
 - NEW: leave a thank-you on a guildmate's card. See who still needs the Drakefire Amulet in Raids > Audit. Bounty Board claims fill themselves in.
 - Lighter: OutlawOS waits during boss fights, slows down when your frames drop, and has a Low-Power Mode (Settings > Interface). Settings > Data can clean up old data.

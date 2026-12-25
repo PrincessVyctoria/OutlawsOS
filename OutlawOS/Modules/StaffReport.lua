@@ -231,30 +231,34 @@ function S:BuildSub(panel)
     UI:BindScrollChildWidth(scroll, child)
 
     local X0, STEP = 230, 92
+    local reuse = UI:CreateReuse(child)
+    local head
     local function line(y, i)
-        local r = CreateFrame("Frame", nil, child, "BackdropTemplate"); r:SetPoint("TOPLEFT", 0, -y); r:SetPoint("TOPRIGHT", 0, -y); r:SetHeight(28)
-        r:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8" })
+        local r = reuse:Row(); r:SetPoint("TOPLEFT", 0, -y); r:SetPoint("TOPRIGHT", 0, -y); r:SetHeight(28)
         local c = i % 2 == 0 and C.row1 or C.row2; r:SetBackdropColor(c.r, c.g, c.b, c.a or 1)
         return r
     end
     local function text(p, s, size, x, col, y)
-        local f = UI:CreateText(p, s, size, col and col[1] or C.text.r, col and col[2] or C.text.g, col and col[3] or C.text.b)
+        local f = reuse:Text(p, s, size, col and col[1] or C.text.r, col and col[2] or C.text.g, col and col[3] or C.text.b)
         if y then f:SetPoint("TOPLEFT", x, -y) else f:SetPoint("LEFT", x, 0) end
         return f
     end
     refresh = function()
-        for _, c in pairs({ child:GetChildren() }) do c:Hide(); c:SetParent(nil) end
+        reuse:Clear()
         for k, k2 in pairs(b) do UI:SetSelected(k2, k == st.view or k == "d" .. st.days) end
         copy:SetShown(st.view == "meeting")
+        if head then head:SetShown(st.view == "people") end
         local y = 0
         if st.view == "people" then
             note:SetText((S:SeesAll() and "Only you see everyone. Each officer sees their own line. " or "Only you and the Guild Master see this. ")
                 .. "It counts what OutlawOS can see, so talking to people and helping on Discord is not in it.")
-            local h = CreateFrame("Frame", nil, child); h:SetPoint("TOPLEFT", 0, 0); h:SetPoint("TOPRIGHT", 0, 0); h:SetHeight(26)
-            text(h, "Officer", 11, 10, { C.gold.r, C.gold.g, C.gold.b })
-            for i, c in ipairs(S.COLS) do
-                local hit = CreateFrame("Frame", nil, h); hit:SetSize(STEP - 4, 26); hit:SetPoint("LEFT", X0 + (i - 1) * STEP, 0)
-                text(hit, c[2], 11, 0, { C.gold.r, C.gold.g, C.gold.b }); UI:AddTooltip(hit, c[2], { c[3] })
+            if not head then
+                head = CreateFrame("Frame", nil, child); head:SetPoint("TOPLEFT", 0, 0); head:SetPoint("TOPRIGHT", 0, 0); head:SetHeight(26)
+                UI:CreateText(head, "Officer", 11, C.gold.r, C.gold.g, C.gold.b):SetPoint("LEFT", 10, 0)
+                for i, c in ipairs(S.COLS) do
+                    local hit = CreateFrame("Frame", nil, head); hit:SetSize(STEP - 4, 26); hit:SetPoint("LEFT", X0 + (i - 1) * STEP, 0)
+                    UI:CreateText(hit, c[2], 11, C.gold.r, C.gold.g, C.gold.b):SetPoint("LEFT", 0, 0); UI:AddTooltip(hit, c[2], { c[3] })
+                end
             end
             y = 28
             for i, r in ipairs(S:Officers(st.days)) do
@@ -269,13 +273,11 @@ function S:BuildSub(panel)
             end
         else
             note:SetText("Read from this computer just now. Copy it, or show it on stream.")
-            local f = CreateFrame("Frame", nil, child); f:SetPoint("TOPLEFT", 0, 0); f:SetPoint("TOPRIGHT", 0, 0)
             for _, p in ipairs(S:Meeting(st.days)) do
-                text(f, p[1], 15, 10, { C.gold.r, C.gold.g, C.gold.b }, y); y = y + 24
-                for _, l in ipairs(p[2]) do text(f, l, 13, 24, nil, y); y = y + 20 end
+                text(child, p[1], 15, 10, { C.gold.r, C.gold.g, C.gold.b }, y); y = y + 24
+                for _, l in ipairs(p[2]) do text(child, l, 13, 24, nil, y); y = y + 20 end
                 y = y + 10
             end
-            f:SetHeight(math.max(1, y))
         end
         child:SetHeight(y + 10)
     end
