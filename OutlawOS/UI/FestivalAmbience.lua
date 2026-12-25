@@ -119,9 +119,12 @@ function A:GameMusicOn()
     if GetCVar("Sound_EnableAllSound") == "0" or GetCVar("Sound_EnableMusic") == "0" then return false end
     return (tonumber(GetCVar("Sound_MusicVolume") or "1") or 1) > 0
 end
+-- `held`: the game's own music player is ours until StopMusic() is called, even when a later song went out as a plain
+-- sound (somebody turned the game's music off in between), so it is let go of by that and not by how the last one played.
 function A:StopMusic()
-    if self.mode == "music" and StopMusic then
+    if self.held and StopMusic then
         StopMusic()
+        self.held = nil
         -- the card's own tune must not go quiet with it
         local TF = GuildOS.ToonFlair
         if TF and TF.ResumeMusic and C_Timer and C_Timer.After then C_Timer.After(0.4, function() pcall(TF.ResumeMusic) end) end
@@ -143,8 +146,9 @@ function A:PlayTrack(att, i)
     if self.handle and StopSound then StopSound(self.handle); self.handle = nil end
     att.trackIdx, self.trackLeft = i, tr[2]
     if self:GameMusicOn() and PlayMusic then
-        PlayMusic(tr[1]); self.mode = "music"; self.usedPlayMusic = true
+        PlayMusic(tr[1]); self.mode = "music"; self.held = true
     elseif PlaySoundFile then
+        if self.held and StopMusic then StopMusic(); self.held = nil end
         local _, h = PlaySoundFile(tr[1], GuildOS:SoundChannel("Master"))
         self.handle, self.mode = h, "sfx"
         if not self.toldMuted then
@@ -256,15 +260,27 @@ end
 do
     local ev = CreateFrame("Frame")
     ev:RegisterEvent("PLAYER_ENTERING_WORLD")
-    ev:SetScript("OnEvent", function()
+    ev:RegisterEvent("PLAYER_LEAVING_WORLD")
+    local before   -- what played when the loading screen came up
+    ev:SetScript("OnEvent", function(_, event)
+        -- Our song ends before the loading screen, not after it: a dungeon starts its music as you arrive, and with the
+        -- game's Loop Music off it may not try again until the next area (2.43.02).
+        if event == "PLAYER_LEAVING_WORLD" then
+            before = A.playing and A.owner or nil
+            A:StopMusic()
+            return
+        end
         local f = GuildOS.AFKScreen and GuildOS.AFKScreen.frame
         if not (f and f:IsShown()) then A:RestoreAfkVolume() end
         -- A loading screen into an instance: let go of the game's music so the instance's own tune plays
         if inInstance() then
-            local was = A.playing
-            if was then A:StopMusic(); A.owner = nil end
-            if A.usedPlayMusic and StopMusic then pcall(StopMusic); A.usedPlayMusic = nil end
+            if before or A.playing or A.held then A:StopMusic(); A.owner = nil end
+        elseif before then
+            local att = before
+            if att == A.windowAtt then A.owner = nil; A:UpdateWindowMusic()
+            elseif (att.panel and att.panel:IsVisible()) or (att == A.afkAtt and f and f:IsShown()) then A:StartMusic(att) end
         end
+        before = nil
     end)
 end
 
@@ -978,6 +994,9 @@ SlashCmdList.OUTLAWOSFESTMUSIC = function()
     GuildOS:Print(string.format("Festival music: %s, playing: %s (%s). Game sound %s, music %s, music volume %s.",
         A:MusicOn() and "on" or "off", tostring(A.playing), tostring(A.mode or "-"),
         cv("Sound_EnableAllSound") == "0" and "off" or "on", cv("Sound_EnableMusic") == "0" and "off" or "on", cv("Sound_MusicVolume")))
+    GuildOS:Print("OutlawOS is " .. (A.held and "using the game's music right now, so zone music is quiet." or "not using the game's music: zone and dungeon music is free to play.")
+        .. " The game's Loop Music option is " .. (cv("Sound_ZoneMusicNoDelay") == "1" and "on." or "off, so zone music has long quiet gaps."))
+    if inInstance() then return end
     local id = A:Running() or "winterveil"
     local tr = A.PRESETS[id] and A.PRESETS[id].tracks[1] or A.PRESETS.winterveil.tracks[1]
     if PlaySoundFile and tr then

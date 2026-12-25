@@ -1,3 +1,9 @@
+## 2.43.02 (25 Dec 2026) — Dungeon music
+
+- Dungeon music: OutlawOS now lets go of the game's music before the loading screen instead of after it, so a dungeon can start its own music as you arrive.
+- Turning the game's music off in the middle of a festive song no longer leaves OutlawOS holding the game's music.
+- `/festmusic` says whether OutlawOS is using the game's music, and whether the game's Loop Music option is on.
+
 ## 2.43.01 (25 Dec 2026) — No error near boss fights
 
 - Fixed an error near boss fights ("attempt to index local 'msg', a secret string value"). The game hides chat and some names from addons there, and the bought login lines tried to read them.

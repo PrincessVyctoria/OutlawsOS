@@ -5,8 +5,9 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "2.43.01",
-    text = [[- Fixed an error that could show up near boss fights.
+    version = "2.43.02",
+    text = [[- Festive music stops before a dungeon loads, so the dungeon can play its own.
+- Fixed an error that could show up near boss fights.
 - Much lighter: Settings, waiting in the background and My Toon effects.
 - Quiet in battlegrounds. Old events, polls and festivals are tidied away; results and attendance stay.
 - Right-click closes pop-ups.
