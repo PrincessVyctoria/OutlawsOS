@@ -346,6 +346,20 @@ function RecruitEngagement:BroadcastStats()
         LibSerialize:Serialize(self:_OwnPacket(time())))
 end
 
+-- What is kept of a report: lists of nothing but zeros and an empty week before stay out (2.38.00). Most members post
+-- and invite nobody, and _Aggregate reads what is missing as zero.
+local function lean(e)
+    local d, pv = e.daily, e.prev
+    for _, k in ipairs({ "posts", "invites", "joins" }) do
+        local l, sum = d and d[k], 0
+        for i = 1, l and #l or 0 do sum = sum + (tonumber(l[i]) or 0) end
+        if l and sum == 0 then d[k] = nil end
+    end
+    if d and not next(d) then e.daily = nil end
+    if pv and (tonumber(pv.posts) or 0) + (tonumber(pv.invites) or 0) + (tonumber(pv.joins) or 0) == 0 then e.prev = nil end
+    return e
+end
+
 -- Incoming self-report. Identity is the ENVELOPE sender (never the payload):
 -- the entry is keyed by the sender's short-Realm key, so a member can only
 -- ever file under their own name. Accepted only over GUILD. Only officers
@@ -362,7 +376,7 @@ function RecruitEngagement:HandleStats(sender, data, channel)
     local realm = sender:match("-(.+)$") or GetRealmName()
     local key = GuildOS:GetPlayerKey(short, realm)
     GuildOS.db.recruitStats = GuildOS.db.recruitStats or {}
-    GuildOS.db.recruitStats[key] = entry
+    GuildOS.db.recruitStats[key] = lean(entry)
     self:_PruneStore(GuildOS.db.recruitStats, now)
     if GuildOS.recruitEngagementRefresh then GuildOS.recruitEngagementRefresh() end
 end
@@ -393,6 +407,7 @@ function RecruitEngagement:Initialize()
     local now = time()
     self:_PruneLocal(now)
     self:_PruneStore(GuildOS.db.recruitStats, now)
+    for _, e in pairs(GuildOS.db.recruitStats) do if type(e) == "table" then lean(e) end end
     self:_RegisterTests()
 end
 

@@ -864,19 +864,11 @@ function TrialTracker:TakeSnapshot(playerKey)
         end
     end
 
-    local profData = {}
-    if memberData.professions then
-        for _, prof in ipairs(memberData.professions) do
-            table.insert(profData, { name = prof.name, rank = prof.rank, maxRank = prof.maxRank })
-        end
-    end
-
     table.insert(trial.snapshots, {
         timestamp   = GetServerTime(),
         avgIlvl     = memberData.avgIlvl or 0,
         attDone     = attDone,
         attTotal    = attTotal,
-        professions = profData,
         level       = memberData.level or 0,
     })
 end

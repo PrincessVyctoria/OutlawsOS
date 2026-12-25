@@ -12429,7 +12429,7 @@ if GuildOS.SyncService then
         for key, a, t in d.d:gmatch("(%d%d%d%d%-%d%d%-%d%d)=(%d+)/(%d+)") do
             a, t = tonumber(a), tonumber(t)
             if key >= cutoff and t > 0 and a <= t then
-                local rec = days[key] or { active = 0, total = 0, who = {} }
+                local rec = days[key] or { active = 0, total = 0 }
                 days[key] = rec
                 rec.shared = math.max(rec.shared or 0, a)
                 rec.total = math.max(rec.total, t)

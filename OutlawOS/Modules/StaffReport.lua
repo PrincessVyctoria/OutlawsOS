@@ -53,11 +53,12 @@ function S:Officers(days)
     local db = GuildOS.db
     local function add(who, what) local r = who and by[short(who)]; if r then r[what] = r[what] + 1 end end
 
-    for i = 0, math.min(days, 30) - 1 do
-        local rec = db.ekoDaily and db.ekoDaily[date("!%Y-%m-%d", now() - i * 86400)]
-        for name in pairs(rec and rec.who or {}) do
-            local r = by[name]
-            if r and not r.seen[i] then r.seen[i] = true; r.days = r.days + 1 end
+    if not db.ekoDaysPacked and db.ekoDaily then GuildOS:PackDays() end
+    local today = math.floor(now() / 86400)
+    for name, r in pairs(by) do
+        local e = db.ekoLastOnline and db.ekoLastOnline[name]
+        for i = 0, e and math.min(days, 30) - 1 or -1 do
+            if GuildOS.DaySeen(e, today - i) and not r.seen[i] then r.seen[i] = true; r.days = r.days + 1 end
         end
     end
     local WHAT = { join = "joins", promote = "ranks", demote = "ranks", kick = "kicks" }

@@ -806,6 +806,7 @@ local function ekoSnapshotLastOnline()
     db.ekoLastOnline = store
     local days = db.ekoDaily or {}
     db.ekoDaily = days
+    if not db.ekoDaysPacked then GuildOS:PackDays() end
     local roster = GetNumGuildMembers() or 0
     wipe(dayKeys)
     for i = 1, roster do
@@ -833,8 +834,9 @@ local function ekoSnapshotLastOnline()
                 local dayN = math.floor(seen / 86400)
                 local key = dayKeys[dayN]
                 if not key then key = date("!%Y-%m-%d", seen); dayKeys[dayN] = key end
-                if not rec then rec = { active = 0, total = 0, who = {} }; days[key] = rec end
-                if not rec.who[short] then rec.who[short] = true; rec.active = rec.active + 1 end
+                local rec = days[key]
+                if not rec then rec = { active = 0, total = 0 }; days[key] = rec end
+                if GuildOS.DayMark(e, dayN) then rec.active = rec.active + 1 end
                 rec.total = math.max(rec.total, roster)
             end
         end
@@ -846,6 +848,39 @@ local function ekoSnapshotLastOnline()
     end
     db.ekoLastOnlineAt = now
     if perfStart then perf:Stop("EKO last-online snapshot", perfStart) end
+end
+
+-- 2.38.00: the days a member was seen, in one number of their own record: `m` has a bit for each of the 31 days up to
+-- `d0`. It was a list of names for each day, half a megabyte in this guild.
+function GuildOS.DayMark(e, dayN)
+    if not e.d0 then e.d0, e.m = dayN, 1 return true end
+    if dayN > e.d0 then
+        local by = dayN - e.d0
+        e.d0, e.m = dayN, by > 30 and 1 or (e.m * 2 ^ by) % 2 ^ 31 + 1
+        return true
+    end
+    local bit = e.d0 - dayN
+    if bit > 30 or math.floor(e.m / 2 ^ bit) % 2 == 1 then return false end
+    e.m = e.m + 2 ^ bit
+    return true
+end
+function GuildOS.DaySeen(e, dayN)
+    local bit = e.d0 and e.d0 - dayN
+    return bit and bit >= 0 and bit <= 30 and math.floor(e.m / 2 ^ bit) % 2 == 1 or false
+end
+-- The lists from before become the numbers, once.
+function GuildOS:PackDays()
+    local db = self.db
+    local store, today = db.ekoLastOnline or {}, math.floor(GetServerTime() / 86400)
+    for i = 31, 0, -1 do
+        local rec = db.ekoDaily and db.ekoDaily[date("!%Y-%m-%d", (today - i) * 86400)]
+        if rec and type(rec.who) == "table" then
+            for name in pairs(rec.who) do if store[name] then GuildOS.DayMark(store[name], today - i) end end
+            rec.who = nil
+        end
+    end
+    for _, rec in pairs(db.ekoDaily or {}) do if type(rec) == "table" then rec.who = nil end end
+    db.ekoDaysPacked = true
 end
 
 -- EKO patch: the average share of the guild that logged in on each of the last `count` days, as a percent

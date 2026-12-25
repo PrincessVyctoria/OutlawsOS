@@ -12,13 +12,17 @@ local LibSerialize = LibStub("GuildOS-LibSerialize")
 local LibDeflate = LibStub("OutlawOS-LibDeflate")
 
 local PREFIX = "GOSBKP1:"   -- format/version tag
+Backup.SKIP = { marketItems = true, allianceData = true }
 
 ----------------------------------------------------------------------
 -- Serialize the current guild DB to a print-safe string.
 ----------------------------------------------------------------------
 function Backup:Export()
     if not GuildOS.db then return nil end
-    local ok, ser = pcall(function() return LibSerialize:Serialize(GuildOS.db) end)
+    -- 2.38.00: without what the client finds again by itself (item names) or the allied guilds send again.
+    local copy = {}
+    for k, v in pairs(GuildOS.db) do if not Backup.SKIP[k] then copy[k] = v end end
+    local ok, ser = pcall(function() return LibSerialize:Serialize(copy) end)
     if not ok or type(ser) ~= "string" then return nil end
     local compressed = LibDeflate:CompressDeflate(ser)
     local encoded = LibDeflate:EncodeForPrint(compressed)
@@ -51,6 +55,7 @@ function Backup:Import(text)
     if not GuildOS.guildKey or not GuildOSDB then return false, "no_guild" end
     -- What is here now is kept first, so a restore of the wrong thing can be taken back.
     self:Snapshot("before a restore", true)
+    for k in pairs(self.SKIP) do if data[k] == nil then data[k] = GuildOS.db and GuildOS.db[k] end end   -- not in it: what is here stays
     GuildOSDB[GuildOS.guildKey] = data
     GuildOS:Print(L["Backup restored. Reloading..."])
     ReloadUI()

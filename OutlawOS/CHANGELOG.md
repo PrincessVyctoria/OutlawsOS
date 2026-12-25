@@ -1,3 +1,13 @@
+## 2.38.00 (24 Dec 2026) — [Performance] Smaller saved data
+
+- The cleanup window (Settings > Data and support, or `/outlawos cleanup`) finds more: a second copy of your own guild saved as if it were an ally, lists of guilds no longer allied, profession lists inside trial progress notes that no page shows, and guild bank history older than two months.
+- When 2 MB or more of old data has gathered, that window opens by itself after login, at most every two weeks. It only shows the list; nothing goes unless you press its button twice.
+- The days each member was seen are one small number each, not a list of names for every day. Staff Activity and the activity average read the same.
+- The Marketplace's item names take a third of the space, with the same search results.
+- Recruiting reports no longer keep their zeros.
+- The weekly backup leaves out what comes back by itself, so it is about a quarter of the size.
+- Fixed before release: the activity count of the current day started over at each login in 2.36.00.
+
 ## 2.37.00 (24 Dec 2026) — [Performance] Smoother play and login
 
 - Your language is the only one read at login, and the recipe catalog, dungeon guide and drop list load the first time a page needs them.

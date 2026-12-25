@@ -40,9 +40,10 @@ local function DB()
   db = GuildOS.db.marketItems
   local locale, build = GetLocale(), select(2, GetBuildInfo())
   if db.locale ~= locale then
-    db.locale, db.names, db.next, db.build = locale, {}, 1, nil
+    db.locale, db.names, db.pack, db.next, db.build = locale, {}, nil, 1, nil
   end
   db.names = db.names or {}
+  db.pack = type(db.pack) == "table" and db.pack or {}
   db.next = db.next or 1
   if db.build ~= build then
     db.build, db.next = build, 1 -- a patch may bring new items: walk again (known ones are skipped)
@@ -50,11 +51,50 @@ local function DB()
   return db
 end
 
+-- 2.38.00: names found are kept as text, BLOCK item numbers to a text ("\n25 Worn Shortsword\n35 Bent Staff\n"), a third of
+-- the memory. `db.names` holds only the ones found since the last packing.
+local BLOCK = 500
+local function Known(id)
+  if db.names[id] then return db.names[id] end
+  local text = db.pack[math.floor(id / BLOCK)]
+  return text and text:match("\n" .. id .. " ([^\n]+)")
+end
+local function Pack()
+  local by = {}
+  for id, name in pairs(db.names) do
+    if type(id) == "number" and type(name) == "string" then
+      local b = math.floor(id / BLOCK)
+      local l = by[b]
+      if not l then l = {}; by[b] = l end
+      if not (db.pack[b] and db.pack[b]:find("\n" .. id .. " ", 1, true)) then l[#l + 1] = id .. " " .. name:gsub("\n", " ") end
+    end
+  end
+  for b, l in pairs(by) do if #l > 0 then db.pack[b] = (db.pack[b] or "\n") .. table.concat(l, "\n") .. "\n" end end
+  db.names = {}
+end
+-- every name that has `pat` in it, to fn(id, name) until it returns true
+local function Each(pat, fn)
+  for id, name in pairs(db.names) do if name:find(pat) and fn(id, name) then return end end
+  for _, text in pairs(db.pack) do
+    local at = 1
+    while true do
+      local s, e = text:find(pat, at)
+      if not s then break end
+      -- the line it is in
+      local from, to = s, text:find("\n", e, true) or #text + 1
+      while from > 1 and text:byte(from - 1) ~= 10 do from = from - 1 end
+      local id, name = text:sub(from, to - 1):match("^(%d+) (.+)$")
+      if id and name:find(pat) and fn(tonumber(id), name) then return end
+      at = to
+    end
+  end
+end
+
 -- keep the item's name if it is one somebody could order; true when the client had the item
 local function Keep(id)
   local name, _, quality = GetItemInfo(id)
   if type(name) ~= "string" or name == "" then return false end
-  if db.names[id] then return true end
+  if Known(id) then return true end
   if quality == 0 then return true end
   local classID = GetItemInfoInstant and select(6, GetItemInfoInstant(id))
   if classID == QUEST_CLASS then return true end
@@ -79,7 +119,7 @@ local function Step()
     local id = db.next
     db.next = id + 1
     checked = checked + 1
-    if not db.names[id] and (not Exists or Exists(id)) then
+    if (not Exists or Exists(id)) and not Known(id) then
       if not Keep(id) then
         if Request then Request(id) end -- GetItemInfo above already asked on clients without it
         open[id] = now
@@ -91,13 +131,17 @@ local function Step()
   if db.next > MAX_ID and nOpen == 0 and ticker then
     ticker:Cancel()
     ticker = nil
+    Pack()
   end
 end
 
 -- started by Market.Start, after the login rush: asks for the numbers that have no name yet
 function Market.StartItemWalk()
   if ticker or not DB() then return end
-  if db.next > MAX_ID then return end
+  if db.next > MAX_ID then
+    if next(db.names) then Pack() end
+    return
+  end
   ticker = GuildOS.Compat.NewTicker(STEP, Step)
 end
 
@@ -107,7 +151,7 @@ ev:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 ev:SetScript("OnEvent", function(_, _, id, ok)
   if not db or type(id) ~= "number" then return end
   if open[id] then open[id] = nil; nOpen = nOpen - 1 end
-  if ok ~= false and not db.names[id] then Keep(id) end
+  if ok ~= false and not Known(id) then Keep(id) end
 end)
 
 ---------------------------------------------------------------- search
@@ -125,15 +169,15 @@ function Market.FindItems(text, max)
   local pat = Pattern(text)
   local starts, contains = {}, {}
   local limit = max * 4 -- enough to sort from, without collecting thousands for "ma"
-  for id, name in pairs(db.names) do
-    local at = name:find(pat)
-    if at == 1 then
-      if #starts < limit then starts[#starts + 1] = id end
-    elseif at and #contains < limit then
-      contains[#contains + 1] = id
+  local names = {}
+  Each(pat, function(id, name)
+    if name:find(pat) == 1 then
+      if #starts < limit then starts[#starts + 1] = id; names[id] = name end
+    elseif #contains < limit then
+      contains[#contains + 1] = id; names[id] = name
     end
-  end
-  local names = db.names
+    return #starts >= limit and #contains >= limit
+  end)
   local function byName(a, b) return names[a] < names[b] end
   table.sort(starts, byName)
   table.sort(contains, byName)
@@ -154,10 +198,10 @@ end
 -- the item of an exactly typed name, any case, or nil
 function Market.FindExactItem(text)
   if not db or not text or text == "" then return nil end
-  local pat = "^" .. Pattern(text) .. "$"
-  for id, name in pairs(db.names) do
-    if name:find(pat) then return id end
-  end
+  local pat, hit = Pattern(text), nil
+  local whole = "^" .. pat .. "$"
+  Each(pat, function(id, name) if name:find(whole) then hit = id return true end end)
+  return hit
 end
 
 -- how many guild members can make an item (from the Crafts tab), for the suggestion lines
