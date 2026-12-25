@@ -1530,6 +1530,8 @@ local function cleanupPlan(self)
     return plan, np, counts, total, people
 end
 
+GuildOS.CleanupPlan = cleanupPlan
+
 function GuildOS:CleanupDeparted(confirmed)
     local plan, np, counts, total, people = cleanupPlan(self)
     if not plan then

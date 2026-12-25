@@ -52,7 +52,8 @@ local function S() return GuildOS.db and GuildOS.db.settings end
 function A:QuietOn() local s = S() return (s and s.festQuiet) and true or false end
 function A:MusicOn() local s = S() return not self:QuietOn() and not (s and (s.festMusicOff or s.veilMusicOff)) end
 -- What drifts over a tab (snow, lanterns, fireworks...) and the window's seasonal edge.
-function A:FxOn() local s = S() return not self:QuietOn() and not (s and (s.festFxOff or s.veilSnowOff)) end
+local function low() return GuildOS.Pace ~= nil and GuildOS.Pace:Low() end   -- Low-Power Mode (2.33.00)
+function A:FxOn() local s = S() return not self:QuietOn() and not low() and not (s and (s.festFxOff or s.veilSnowOff)) end
 -- Sounds and screen splats each have their own switch. Never set, they follow the effects switch as they
 -- always did, so someone who turned effects off before still hears and sees none of them.
 function A:SoundsOn()
@@ -63,7 +64,7 @@ function A:SoundsOn()
 end
 function A:SplatsOn()
     local s = S()
-    if self:QuietOn() then return false end
+    if self:QuietOn() or low() then return false end
     if s and s.festSplatOff ~= nil then return not s.festSplatOff end
     return not (s and (s.festFxOff or s.veilSnowOff))
 end

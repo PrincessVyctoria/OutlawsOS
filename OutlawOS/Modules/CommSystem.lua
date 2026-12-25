@@ -49,22 +49,28 @@ CommSystem.THROTTLE_INTERVAL = 5  -- seconds between broadcasts
 CommSystem.PULL_EVERY = 3600      -- seconds between two of this client's routine "send me what I missed" requests
 CommSystem.lastBroadcast = 0
 
+-- One addon message, read now.
+function CommSystem:Take(msg, channel, sender)
+    -- Timed by the type it carried (issue #324); a chunk still waiting for the rest says "chunk".
+    local st, t = GuildOS.State.comm, GuildOS.Perf:Start()
+    st.recvKind = nil
+    -- A packet that breaks a handler is dropped, not raised: anyone can whisper this prefix.
+    local ok, err = pcall(CommSystem.OnMessageReceived, CommSystem, msg, channel, sender)
+    if not ok then
+        st.recvErrors = (st.recvErrors or 0) + 1
+        st.lastRecvError = tostring(err)
+    end
+    GuildOS.Perf:Stop("guild sync in " .. (st.recvKind or "chunk"), t, #msg)
+end
+
 function CommSystem:Initialize()
     -- Addon messages on Guild OS's prefix.
     local frame = CreateFrame("Frame")
     GuildOS.Compat.RegisterEvent(frame, "CHAT_MSG_ADDON")
     frame:SetScript("OnEvent", function(_, _, prefix, msg, channel, sender)
-        if prefix == GuildOS.PREFIX then
-            -- Timed by the type it carried (issue #324); a chunk still waiting for the rest says "chunk".
-            local st, t = GuildOS.State.comm, GuildOS.Perf:Start()
-            st.recvKind = nil
-            -- A packet that breaks a handler is dropped, not raised: anyone can whisper this prefix.
-            local ok, err = pcall(CommSystem.OnMessageReceived, CommSystem, msg, channel, sender)
-            if not ok then
-                st.recvErrors = (st.recvErrors or 0) + 1
-                st.lastRecvError = tostring(err)
-            end
-            GuildOS.Perf:Stop("guild sync in " .. (st.recvKind or "chunk"), t, #msg)
+        -- 2.33.00: in a boss fight, or while frames are low, Pace keeps it and hands it to Take a little later.
+        if prefix == GuildOS.PREFIX and not (GuildOS.Pace and GuildOS.Pace:HoldIn(msg, channel, sender)) then
+            CommSystem:Take(msg, channel, sender)
         end
     end)
 
@@ -211,6 +217,7 @@ CommSystem.DROP_REASON_TEXT = {
 ----------------------------------------------------------------------
 -- `kind`, optional, names it in /outlawos perf (SyncService passes its domain); else the type does.
 function CommSystem:SendMessage(msgType, data, target, priority, kind, now)
+    if GuildOS.Pace and GuildOS.Pace:HoldOut(msgType, data, target, priority, kind, now) then return nil end
     local payload = msgType .. ":" .. (data or "")
 
     -- Keep the existing whole-send allocation measurement. For TR, add nested
@@ -773,6 +780,13 @@ function CommSystem:_Answer(officerAsked, trialFull, askers)
     -- having heard the same or newer since the request came, stay quiet. Each module compares record by record.
     local since = GuildOS.State.comm.wantedAt or GetTime()
     local spread = math.random() * self.SHARE_SPREAD
+    -- 2.33.00: everybody who asked also said which bans, audit lines and events they hold, so LoginSync sends them
+    -- what they lack and the whole set stays home.
+    local function told()
+        if not (GuildOS.LoginSync and GuildOS.LoginSync:Covers(askers, true)) then return false end
+        GuildOS.Perf:Count("guild sync full set not needed")
+        return true
+    end
     -- Respond with a broadcast to the GUILD channel instead of a direct
     -- WHISPER to the sender.  Using WHISPER caused "No player named X"
     -- spam whenever the requester logged off between their REQUEST and our
@@ -897,13 +911,13 @@ function CommSystem:_Answer(officerAsked, trialFull, askers)
         -- change. Members must never re-broadcast these, hence the gate.
         if GuildOS:IsOfficer() and GuildOS.BanList then
             C_Timer.After(5 + spread, function()
-                GuildOS.BanList:Backfill(since)
+                if not told() then GuildOS.BanList:Backfill(since) end
             end)
         end
 
         if GuildOS:IsOfficer() and GuildOS.RosterLog then
             C_Timer.After(5.5 + spread, function()
-                GuildOS.RosterLog:Backfill(since)
+                if not told() then GuildOS.RosterLog:Backfill(since) end
             end)
         end
 
@@ -916,7 +930,7 @@ function CommSystem:_Answer(officerAsked, trialFull, askers)
         -- And the upcoming calendar events, for a member who was offline when they were made.
         if GuildOS:IsOfficer() and GuildOS.Calendar then
             C_Timer.After(6.5 + spread, function()
-                GuildOS.Calendar:Backfill(since)
+                if not told() then GuildOS.Calendar:Backfill(since) end
             end)
         end
         -- 1.51.53: and a member who makes events (not an officer) sends their own, which no officer may hold.
@@ -1066,24 +1080,46 @@ function CommSystem:BroadcastAltLinks(since, have)
     self:_NoteAlts(stamps)
     -- 2.30.02: the whole list is packed once and sent again as it is until a link changes (packing it took up to 126 ms).
     -- The same bytes from the same officer within five minutes are also skipped by everyone who has just had them.
+    -- 2.33.00: a long list is packed and sent in parts, one at a time, so no single frame carries the packing.
     local sig
+    local hash = GuildOS.LoginSync.Hash
     if not have then
-        local hash = GuildOS.LoginSync.Hash
         local n, sums = GuildOS.LoginSync.AltDigest(stamps)
         local sum = 0
         for i = 1, #sums do sum = (sum * 31 + sums[i]) % 2147483647 end
         for k, main in pairs(links) do sum = (sum + hash(tostring(main), hash(tostring(k)))) % 2147483647 end
         sig = n .. ":" .. sum
-        if self._altSig == sig then
-            local t = GuildOS.Perf:Start()
-            self:_SendEncoded(self._altWire)
-            GuildOS.Perf:Stop("guild sync out A2", t, #self._altWire)
-            return
-        end
+        if self._altSig == sig and self._altBusy then return end   -- this very list is going out now
     end
-    local wire = self:SendMessage(self.MSG_TYPES.ALT_LINK2, LibSerialize:Serialize({ links = links, stamps = stamps }))
-    if sig then self._altSig, self._altWire = sig, wire end
+    local total = 0
+    for _ in pairs(stamps) do total = total + 1 end
+    local parts = math.max(1, math.ceil(total / self.ALT_PART))
+    local wires = sig and self._altSig == sig and self._altWires or nil
+    local kept = wires or {}
+    if sig then self._altSig, self._altWires = sig, kept end
+    local run = {}
+    self._altBusy = run
+    local i = 0
+    local function step()
+        if self._altBusy ~= run then return end   -- a newer list took over
+        i = i + 1
+        if kept[i] then
+            local t = GuildOS.Perf:Start()
+            self:_SendEncoded(kept[i])
+            GuildOS.Perf:Stop("guild sync out A2", t, #kept[i])
+        else
+            local l, s = links, stamps
+            if parts > 1 then
+                l, s = {}, {}
+                for k, t in pairs(stamps) do if hash(tostring(k)) % parts + 1 == i then l[k], s[k] = links[k], t end end
+            end
+            if next(s) then kept[i] = self:SendMessage(self.MSG_TYPES.ALT_LINK2, LibSerialize:Serialize({ links = l, stamps = s })) end
+        end
+        if i < parts then GuildOS.Compat.After(self.ALT_GAP, function() GuildOS:SafeCall(step) end) else self._altBusy = nil end
+    end
+    step()
 end
+CommSystem.ALT_PART, CommSystem.ALT_GAP = 60, 0.3   -- links in one message, seconds between two
 
 -- Merge a snapshot from an officer into our link table, keyed our way (#97). A link whose two
 -- ends are one person is not kept (one split person is not their own alt); its time still is.
@@ -1095,6 +1131,13 @@ function CommSystem.MergeAltSnapshot(links, stamps)
         if la ~= lm then inL[la] = lm end
     end
     for k, t in pairs(stamps) do inS[GuildOS:LocalMemberKey(k)] = t end
+    -- Nothing newer in it, which is most of the time: our tables stay as they are instead of being built again.
+    local mine, news = GuildOS.db.altStamps or {}, false
+    for k, t in pairs(inS) do if mine[k] == nil or t > mine[k] then news = true break end end
+    if not news then
+        if GuildOS.AltAutoDetect then GuildOS.AltAutoDetect:OnOfficerLinks() end
+        return inS
+    end
     GuildOS.db.altLinks, GuildOS.db.altStamps =
         GuildOS:MergeAltLinks(GuildOS.db.altLinks or {}, GuildOS.db.altStamps or {}, inL, inS)
     if GuildOS.AltAutoDetect then GuildOS.AltAutoDetect:OnOfficerLinks() end

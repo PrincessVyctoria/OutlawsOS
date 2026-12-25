@@ -1,3 +1,15 @@
+## 2.33.00 (24 Dec 2026) — [Feature] Lighter and faster: boss fights, low frames, logins and old data
+
+- **Logging in sends only what changed, now for events, bans and the audit log too.** A client says what it holds, and officers send the rest, or nothing. In a test with the guild's own data, a login that lacked nothing went from about 7.3 KB of events and bans to none, for about 1 KB more in the question itself. Older versions are still answered in full.
+- **The alt list goes out in small pieces,** a third of a second apart, instead of being packed in one frame (that took up to 126 ms on a slower computer). A list with nothing new in it no longer rebuilds anything on the receiving side.
+- **Boss fights:** from the pull to the end of the fight, background sync waits and guild messages are kept to be read afterwards. Whispers, sign-ups, loot and anything you just clicked go out as always, and nothing is lost.
+- **When frames drop** (twice in a row, five seconds apart), OutlawOS reads guild messages at most 3 ms a frame, spaces out its sending and lets its animations rest until it is smooth again.
+- **Low-Power Mode** (Settings > Interface): always gentle, with animations, festival effects and guild crate pop-ups resting. Your own switches stay as they are.
+- **Clean up old data** (Settings > Data and support, or `/outlawos cleanup`): lists what old data is on this computer and how much space it takes, and deletes it only after you confirm twice. Members clear only the profiles of people who left; officers also their trials, notes and alt links.
+- **Shop and Inner Circle pages are built when you open them.** Opening the Shop used to build all thirteen at once.
+- `/outlawos perf` says how often OutlawOS slowed down or waited.
+- **Do this:** quit WoW fully and start it again: there are new files. Officers first, since they do most of the sending.
+
 ## 2.32.00 (24 Dec 2026) — [Feature] Report a Problem, and an addon that is easier to use
 
 - **Report a Problem.** A small bug icon sits in the bottom right corner of every page. A member picks what kind of problem it is, writes a sentence or two and presses Send. The page, version, character, screen, recent OutlawOS errors and other addons are added, "It's laggy" adds the performance report, and "What gets sent" shows all of it first. Known problems on the page are listed with a **Me too** button, and an older version is asked to update first.

@@ -608,8 +608,23 @@ end
 -- idempotent: _Insert drops an event a peer already holds and inserts one it
 -- missed. No revision is involved and none is bumped. Bounded by _Recent to
 -- avoid dumping unbounded history. Officers only. Called from HandleRequest.
-function RosterLog:Backfill(since)
+-- `have` (2.33.00): the lines the one asking holds (LoginSync): only the others go, whenever that is asked.
+function RosterLog:Digest()
+    local out, recent = {}, self:_Recent()
+    for i = 1, #recent do if recent[i].id then out[GuildOS.LoginSync.Hash(recent[i].id)] = 1 end end
+    return out
+end
+function RosterLog:Backfill(since, have)
     if not GuildOS.SyncService or not GuildOS:IsOfficer() then return end
+    if have then
+        local recent = self:_Recent()
+        for i = 1, #recent do
+            local id = recent[i].id
+            local at = id and since and self._heard and self._heard[id]
+            if id and not have.l[GuildOS.LoginSync.Hash(id)] and not (at and at >= since) then self:_Publish(recent[i]) end
+        end
+        return
+    end
     -- Every officer re-sent the whole tail on every answered request; once per ten minutes still reaches a new login.
     local t = GetTime and GetTime() or 0
     if self._backfillAt and t - self._backfillAt < 600 then return end

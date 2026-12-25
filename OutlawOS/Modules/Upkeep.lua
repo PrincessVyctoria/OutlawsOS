@@ -106,6 +106,8 @@ local function measure(root)
     return bytes, nodes
 end
 
+Up.Measure = measure   -- yields every 15,000 values: call it in a coroutine
+
 -- Sizes of every top-level store of this guild's data, biggest first, handed to done(list, total).
 function Up:Scan(done)
     local db = GuildOS.db

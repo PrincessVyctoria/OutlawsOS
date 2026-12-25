@@ -1776,14 +1776,40 @@ function Calendar:SnapshotCovered(out, gone, since)
     return true
 end
 
+-- One number for all an event holds that a snapshot carries (2.33.00): its revision, every answer's time, the lock
+-- and the report. Two clients with the same number hold the same event.
+local function eventSum(e)
+    local hash = GuildOS.LoginSync.Hash
+    local sum = math.max(GuildOS.SyncService:GetRevision("event", e.id), 1)
+    for k, r in pairs(type(e.rsvps) == "table" and e.rsvps or {}) do
+        if type(r) == "table" and not r.ally and RSVP_STATUS[r.status] then sum = (sum + hash(tostring(k), (tonumber(r.ts) or 0) % 2147483647)) % 2147483647 end
+    end
+    if type(e.lock) == "table" then sum = (sum * 31 + (tonumber(e.lock.at) or 0)) % 2147483647 end
+    if type(e.recap) == "table" then sum = (sum * 31 + #tostring(e.recap.b) * 7 + #tostring(e.recap.p)) % 2147483647 end
+    return sum
+end
+-- What this client holds of the coming events, for LoginSync: { [hash of the id] = eventSum }.
+function Calendar:Digest()
+    local out, cutoff = {}, GetServerTime() - SNAPSHOT_BACK
+    for id, e in pairs(self:GetEvents()) do
+        local when = type(e) == "table" and tonumber(e.when)
+        if when and when >= cutoff and not self:IsWebEvent(e) and not self:IsDeleted(id) then out[GuildOS.LoginSync.Hash(tostring(id))] = eventSum(e) end
+    end
+    return out
+end
+
 -- `since`: not sent when another officer's snapshot since then says as much (2.12.05).
-function Calendar:Backfill(since)
+-- `have` (2.33.00): what the one asking holds: only events that differ there go, and only deletes of events it has.
+function Calendar:Backfill(since, have)
     if not GuildOS:IsOfficer() or not GuildOS.SyncService then return end
     local cutoff = GetServerTime() - SNAPSHOT_BACK
     local picked = {}
+    local theirs = have and have.e
+    local hash = GuildOS.LoginSync and GuildOS.LoginSync.Hash
     for id, e in pairs(self:GetEvents()) do
         local when = type(e) == "table" and tonumber(e.when)
-        if when and when >= cutoff and not self:IsWebEvent(e) and not self:IsDeleted(id) then
+        if when and when >= cutoff and not self:IsWebEvent(e) and not self:IsDeleted(id)
+            and not (theirs and theirs[hash(tostring(id))] == eventSum(e)) then
             picked[#picked + 1] = e
         end
     end
@@ -1798,7 +1824,7 @@ function Calendar:Backfill(since)
     -- still holds the event, and would keep it until its day passed.
     local gone, ng = {}, 0
     for id, ts in pairs(self:Tombstones()) do
-        if (tonumber(ts) or 0) >= GetServerTime() - GONE_BACK and ng < GONE_MAX then
+        if (tonumber(ts) or 0) >= GetServerTime() - GONE_BACK and ng < GONE_MAX and (not theirs or theirs[hash(tostring(id))]) then
             local rev = GuildOS.SyncService:GetRevision("event", id)
             if rev > 0 then gone[id] = rev; ng = ng + 1 end
         end

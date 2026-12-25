@@ -2615,8 +2615,16 @@ function GuildOS:CreateManagementPanel(parent, _mainFrame)
     }
     for _, t in ipairs(SUBTABS) do
         local p = makeSubPanel()
-        local refresh = builders[t.key](p)
-        parent.subPanels[t.key] = { panel = p, refresh = refresh }
+        -- 2.33.00: a page is built the first time it is shown, not all sixteen when Inner Circle opens. Showing it
+        -- again right after lets what it hooked on being shown run too.
+        local info = { panel = p }
+        info.refresh = function(...)
+            info.refresh = nil
+            info.refresh = builders[t.key](p)
+            if p:IsShown() then p:Hide(); p:Show() end
+            if info.refresh then return info.refresh(...) end
+        end
+        parent.subPanels[t.key] = info
     end
 
     -- The tabs this viewer may see, shown or hidden to match. A hidden tab takes no space in the bar.

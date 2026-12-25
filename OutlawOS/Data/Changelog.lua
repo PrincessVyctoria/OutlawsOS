@@ -5,8 +5,9 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "2.32.00",
-    text = [[- NEW: Report a Problem. Click the bug icon in the window's corner to report a bug, lag or an idea. You hear back when it is fixed.
+    version = "2.33.00",
+    text = [[- Lighter: OutlawOS waits during boss fights, slows down when your frames drop, and has a Low-Power Mode (Settings > Interface). Settings > Data can clean up old data.
+- NEW: Report a Problem. Click the bug icon in the window's corner to report a bug, lag or an idea. You hear back when it is fixed.
 - Text boxes scroll, grayed-out buttons say why, pages you can't use are hidden, Settings has Reset this page, new pages show a one-line tip.
 - NEW: Raids > Raid Night. One-click and weekly sign-up, automatic standby, boss notes, key check, jobs, a raid report, and 25 Marks for signing up early and showing up.
 - Far fewer guild crate pop-ups: only a Legendary or a 10g+ voucher, one a minute at most.

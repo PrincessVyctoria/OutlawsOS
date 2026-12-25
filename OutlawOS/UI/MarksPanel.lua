@@ -3051,9 +3051,9 @@ local FLAMES = {
 }
 local function addFlames(f)
     f.flames = {}
-    for page, list in pairs(FLAMES) do
+    function f.addFlames(page)
         local pv = f[page]
-        for _, fl in ipairs(list) do
+        for _, fl in ipairs(FLAMES[page] or {}) do
             local g = pv:CreateTexture(nil, "ARTWORK", nil, 1)
             g:SetTexture(MEDIA .. "mt_slot_glow.tga"); g:SetBlendMode("ADD"); g:SetVertexColor(1, 0.66, 0.25); g:SetAlpha(0)
             f.flames[#f.flames + 1] = { g = g, page = pv, fx = fl[1], fy = fl[2], sz = fl[3], k = fl[4], ph = math.random() * 6.28 }
@@ -3064,7 +3064,7 @@ local function addFlames(f)
     f.flames[#f.flames + 1] = { g = g, corner = true, sz = 90, k = 0.9, ph = math.random() * 6.28 }
     f:SetScript("OnUpdate", function(self, el)
         self._fl = (self._fl or 0) + (el or 0)
-        if self._fl < 0.05 then return end
+        if self._fl < 0.05 or (GuildOS.Pace and GuildOS.Pace:Calm()) then return end
         self._fl = 0
         local t = (GetTime and GetTime()) or 0
         for _, fl in ipairs(self.flames) do
@@ -3081,6 +3081,22 @@ local function addFlames(f)
             else fl.g:Hide() end
         end
     end)
+end
+
+-- 2.33.00: each page of the Shop is built the first time it is opened, not all thirteen with the first.
+local PAGE = {
+    shop = { "shopv", buildShop }, crates = { "crates", buildCrates }, pass = { "pass", buildPass }, inv = { "inv", buildInventory },
+    earn = { "earn", buildEarn }, chal = { "chal", function(f) return P.BuildChal and P.BuildChal(f) or nil end }, rivals = { "rivals", buildRivals },
+    gifts = { "gifts", buildGifts }, profile = { "prof", buildProfile }, style = { "style", buildStyle }, guild = { "guild", buildGuild },
+    history = { "hist", buildHistory }, admin = { "admin", buildAdmin },
+}
+local function showPage(f, pg)
+    local p = PAGE[pg] or PAGE.history
+    if not f[p[1]] then
+        f[p[1]] = p[2](f, f.UI)
+        pcall(f.addFlames, p[1])
+    end
+    for _, q in pairs(PAGE) do if f[q[1]] then f[q[1]]:SetShown(q == p) end end
 end
 
 local function build(parent)
@@ -3139,19 +3155,7 @@ local function build(parent)
         b:SetScript("OnClick", function() P:Tab(id) end)
         f.tabs[id] = b
     end
-    f.shopv = buildShop(f)
-    f.crates = buildCrates(f)
-    f.pass = buildPass(f)
-    f.inv = buildInventory(f)
-    f.earn = buildEarn(f)
-    f.chal = P.BuildChal and P.BuildChal(f) or nil
-    f.rivals = buildRivals(f)
-    f.gifts = buildGifts(f, UI)
-    f.prof = buildProfile(f)
-    f.style = buildStyle(f, UI)
-    f.guild = buildGuild(f)
-    f.hist = buildHistory(f, UI)
-    f.admin = buildAdmin(f)
+    f.UI = UI
     pcall(addFlames, f)
     f:SetScript("OnShow", function() P.msgText = nil; pcall(M.AutoClaims, M); M:Dirty(); P:Paint() end)
     f:SetScript("OnSizeChanged", function() if P.frame and P.frame:IsVisible() then P:Paint() end end)
@@ -3215,8 +3219,7 @@ function P:Paint()
         local c = on and INK or IVORY
         t.label:SetTextColor(c[1], c[2], c[3]); t.label:SetShadowOffset(on and 0 or 1, on and 0 or -1)
     end
-    f.shopv:SetShown(pg == "shop"); f.crates:SetShown(pg == "crates"); f.pass:SetShown(pg == "pass"); f.inv:SetShown(pg == "inv"); f.earn:SetShown(pg == "earn"); if f.chal then f.chal:SetShown(pg == "chal") end f.rivals:SetShown(pg == "rivals"); f.gifts:SetShown(pg == "gifts"); f.prof:SetShown(pg == "profile"); f.style:SetShown(pg == "style")
-    f.guild:SetShown(pg == "guild"); f.hist:SetShown(pg == "history") f.admin:SetShown(pg == "admin")
+    showPage(f, pg)
     if pg == "shop" then paintShop(f)
     elseif pg == "crates" then paintCrates(f)
     elseif pg == "pass" then paintPass(f)

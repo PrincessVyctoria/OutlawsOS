@@ -917,7 +917,7 @@ local RESET = {
     },
     interface = {
         on = { L["Show minimap button"], L["Show guildmates in your zone on the minimap"], L["Guild button opens OutlawOS"] },
-        off = { L["Profession icons in the roster"] },
+        off = { L["Profession icons in the roster"], "Low-Power Mode" },
         also = function()
             GuildOS:SetSetting("uiScale", 1); GuildOS:SetSetting("compactBefore", nil)
             UI:ApplyScale()
@@ -1129,6 +1129,11 @@ PAGES.interface = function(F)
     F:Column()
     F:Section(L["In the game"])
     F:Note(L["Set a key for the OutlawOS toggle under Key Bindings, AddOns, OutlawOS."], { gap = 6 })
+    if GuildOS.Pace then
+        F:Check("Low-Power Mode", "For a slower computer. OutlawOS syncs gently, and animations, festival effects and guild crate pop-ups rest. Your own switches stay as they are and count again when you turn this off.",
+            function() return GuildOS.Pace:Low() end,
+            function(checked) GuildOS.Pace:SetLow(checked) end)
+    end
     F:Check(L["Show minimap button"], nil,
         function() return GuildOS.IsMinimapShown and GuildOS:IsMinimapShown() end,
         function(checked) if GuildOS.SetMinimapShown then GuildOS:SetMinimapShown(checked) end end)
@@ -2132,6 +2137,9 @@ PAGES.data = function(F, isOfficer)
         { "Copy settings", function() if GuildOS.SettingsShare then GuildOS.SettingsShare:ShowExport() end end, w = 140 },
         { "Paste settings", function() if GuildOS.SettingsShare then GuildOS.SettingsShare:ShowImport() end end, w = 140 },
     })
+    if GuildOS.OldData then
+        F:Action("Clean up old data", "Shows what old data OutlawOS holds on this computer and how much space it takes. Nothing goes until you say so.", function() GuildOS.OldData:Show() end)
+    end
     F:Note("Copy or paste only the Settings page (not the guild's data) between characters or computers.", { gap = 6 })
     F:Note(L["Export/import all OutlawOS data for this guild"], { gap = 6 })
 

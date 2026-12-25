@@ -190,13 +190,24 @@ end
 -- edit. Officers only; members must never re-broadcast authoritative bans.
 ----------------------------------------------------------------------
 -- `since`: a ban another officer has sent at this revision or newer since then is left out (2.12.05).
-function BanList:Backfill(since)
+-- `have` (2.33.00): what the one asking holds (LoginSync); a group of entries that is the same there is left out.
+function BanList:Digest()
+    local revs = {}
+    for key in pairs(GuildOS.db.banList or {}) do revs[key] = GuildOS.SyncService:GetRevision("ban", key) end
+    local _, sums = GuildOS.LoginSync.AltDigest(revs, nil, GuildOS.LoginSync.FEW)
+    return sums
+end
+function BanList:Backfill(since, have)
     if not GuildOS:IsOfficer() or not GuildOS.SyncService then return end
     local heard = since and self._heard
+    local LS = GuildOS.LoginSync
+    local theirs = have and have.n
+    local mine = theirs and self:Digest()
     for key, entry in pairs(GuildOS.db.banList or {}) do
         local rev = GuildOS.SyncService:GetRevision("ban", key)
         local h = heard and heard[key]
-        if not (h and h.at >= since and h.rev >= (tonumber(rev) or 0)) then
+        local b = theirs and LS.Hash(tostring(key)) % LS.FEW + 1
+        if not (b and mine[b] == theirs[b]) and not (h and h.at >= since and h.rev >= (tonumber(rev) or 0)) then
             GuildOS.SyncService:Publish("ban", "set", { key = key, entry = entry }, { rev = rev })
         end
     end

@@ -157,6 +157,7 @@ local function newParticleLayer(parent, anchor, w, h, theme, mode, ttl, count)
         if L.mode == "rush" then L.sp[i].life = -random() * 1.3 end
     end
     L:SetScript("OnUpdate", function(self, dt)
+        if self.mode ~= "burst" and self.mode ~= "rush" and GuildOS.Pace and GuildOS.Pace:Calm() then return end
         dt = min(dt or 0.03, 0.1)
         local alive = false
         for _, sp in ipairs(self.sp) do

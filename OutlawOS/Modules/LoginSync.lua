@@ -5,6 +5,10 @@
 --   m = { kind = rev }      the leaders' records (EKO's "ekomisc"), by revision
 --   u = { kind = sum }      who saved it, only for records that merge two saves of one second
 --   b = rev                 the Bounty Board
+-- and since 2.33.00:
+--   n = { sums }            the ban list: a sum over each of FEW groups of entries, by revision
+--   l = { [hash] = 1 }      the last lines of the audit log, by id
+--   e = { [hash] = sum }    the coming events: what each holds (revision, answers, lock, report)
 -- An officer answers after a random wait with what is missing; whoever is first covers it, the others stay quiet.
 -- A client before 2.30.02 sends no "have" and still gets everything; an officer before it ignores "have" and still
 -- answers the request in full.
@@ -17,6 +21,8 @@ LoginSync.ASK_GAP = 40       -- a login asks three times in a minute: the list g
 LoginSync.WAIT, LoginSync.SPREAD = 2, 20
 LoginSync.HELD_FOR = 900     -- seconds a "have" speaks for its sender's requests
 LoginSync.heard = {}         -- [sender] = GetTime() of their last "have"
+LoginSync.heardMore = {}     -- [sender] = true when it also told their bans, audit lines and events
+LoginSync.FEW = 8
 
 -- A number for a text and a time; the sum over a table does not depend on its order.
 local byte = string.byte
@@ -29,14 +35,15 @@ LoginSync.Hash = hash
 
 -- The newest time in [key] = time, and a sum over each of BUCKETS groups of keys, of the times up to `upTo` when given.
 LoginSync.BUCKETS = 16
-function LoginSync.AltDigest(stamps, upTo)
+function LoginSync.AltDigest(stamps, upTo, buckets)
+    buckets = buckets or LoginSync.BUCKETS
     local newest, sums = 0, {}
-    for i = 1, LoginSync.BUCKETS do sums[i] = 0 end
+    for i = 1, buckets do sums[i] = 0 end
     for k, t in pairs(stamps) do
         t = tonumber(t) or 0
         if not upTo or t <= upTo then
             local h = hash(tostring(k))
-            local b = h % LoginSync.BUCKETS + 1
+            local b = h % buckets + 1
             sums[b] = (sums[b] + (h * 31 + t) % 2147483647 + 1) % 2147483647
             if t > newest then newest = t end
         end
@@ -60,6 +67,9 @@ function LoginSync:Mine()
         end
     end
     out.b = db and type(db.bounty) == "table" and db.bounty.rev or nil
+    if GuildOS.BanList then out.n = GuildOS.BanList:Digest() end
+    if GuildOS.RosterLog and GuildOS.RosterLog.Digest then out.l = GuildOS.RosterLog:Digest() end
+    if GuildOS.Calendar then out.e = GuildOS.Calendar:Digest() end
     return out
 end
 
@@ -72,12 +82,13 @@ function LoginSync:Ask()
 end
 
 -- Has everybody in this list of askers said what they hold? nil: somebody we cannot name asked.
-function LoginSync:Covers(askers)
+-- `more`: also the bans, audit lines and events (2.33.00).
+function LoginSync:Covers(askers, more)
     if not askers or not next(askers) then return false end
     local t = GetTime()
     for name in pairs(askers) do
         local at = self.heard[name]
-        if not at or t - at > self.HELD_FOR then return false end
+        if not at or t - at > self.HELD_FOR or more and not self.heardMore[name] then return false end
     end
     return true
 end
@@ -112,11 +123,20 @@ function LoginSync:OnHave(sender, have)
     if type(have) ~= "table" then return end
     local t = GetTime()
     self.heard[sender] = t
+    self.heardMore[sender] = type(have.e) == "table" and type(have.n) == "table" and type(have.l) == "table" or nil
     if not GuildOS:IsOfficer() then return end
     local officer = GuildOS:IsOfficerByName(sender)
     GuildOS.Compat.After(self.WAIT + math.random() * self.SPREAD, function()
         if GuildOS.CommSystem then GuildOS.CommSystem:BroadcastAltLinks(t, have.a or {}) end
     end)
+    if self.heardMore[sender] then
+        for _, name in ipairs({ "BanList", "RosterLog", "Calendar" }) do
+            local mod = GuildOS[name]
+            if mod and mod.Backfill then
+                GuildOS.Compat.After(self.WAIT + math.random() * self.SPREAD, function() GuildOS:SafeCall(mod.Backfill, mod, t, have) end)
+            end
+        end
+    end
     local EKO = GuildOS.EKO
     if EKO and EKO.SendRecords then
         local at = GetServerTime()

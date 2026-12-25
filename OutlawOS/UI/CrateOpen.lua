@@ -534,7 +534,7 @@ end
 
 -- The guild panel stays away from raids, dungeons and other instances, and from combat.
 function CO.Busy()
-    if setting("quietMode") then return true end   -- Quiet mode: no guild pop-ups at all
+    if setting("quietMode") or (GuildOS.Pace and GuildOS.Pace:Low()) then return true end   -- Quiet mode or Low-Power Mode: no guild pop-ups at all
     if UnitAffectingCombat and UnitAffectingCombat("player") then return true end
     if InCombatLockdown and InCombatLockdown() then return true end
     if IsInInstance then

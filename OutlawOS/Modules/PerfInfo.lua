@@ -276,6 +276,7 @@ function Info:Lines()
             for i = 1, math.min(5, #saved.list) do big[i] = string.format("%s %.1f MB", saved.list[i].key, saved.list[i].bytes / 1048576) end
             add(string.format("OutlawOS saved data: about %.1f MB; biggest: %s", (saved.total or 0) / 1048576, table.concat(big, ", ")))
         end
+        if GuildOS.Pace then add(GuildOS.Pace:Line()) end
         local cs = GuildOS.CommSystem
         local c = cs and cs.SyncCounters and cs:SyncCounters()
         local st = GuildOS.State.comm or {}

@@ -48,6 +48,7 @@ end
 if not FA.ticker and CreateFrame then
     FA.ticker = CreateFrame("Frame")
     FA.ticker:SetScript("OnUpdate", function()
+        if GuildOS.Pace and GuildOS.Pace:Calm() then return end   -- the picture stands still (2.33.00)
         local i = math.floor((GetTime and GetTime() or 0) * 8) % 8
         if i == FA.cur then return end
         FA.cur = i
@@ -84,6 +85,7 @@ end
 if not IA.ticker and CreateFrame then
     IA.ticker = CreateFrame("Frame")
     IA.ticker:SetScript("OnUpdate", function()
+        if GuildOS.Pace and GuildOS.Pace:Calm() then return end
         local t = GetTime and GetTime() or 0
         for tex, id in pairs(IA.reg) do
             if tex.IsVisible and tex:IsVisible() then

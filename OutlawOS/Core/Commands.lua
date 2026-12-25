@@ -277,7 +277,7 @@ local function handleCommand(msg)
             GuildOS.CommSystem:FullSync()
         end
     elseif msg == "cleanup" then
-        if not GuildOS:IsOfficer() then GuildOS:Print("Cleanup is for officers.") else GuildOS:CleanupDeparted() end
+        if GuildOS.OldData then GuildOS.OldData:Show() end
     elseif msg == "problem" or msg == "bug" or msg == "problem inbox" then
         if GuildOS.Problems then GuildOS.Problems:Open(msg == "problem inbox" and "inbox" or "report") end
     elseif msg == "perf" then
