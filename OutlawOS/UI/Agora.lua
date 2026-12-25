@@ -710,7 +710,7 @@ function GuildOS:CreateNowPanel(panel, win)
     local OUT = GuildOS.Style.OUTLAW
     local idCrest = column:CreateTexture(nil, "ARTWORK")
     idCrest:SetSize((GuildOS.Art and GuildOS.Art.Active()) and 84 or 40, (GuildOS.Art and GuildOS.Art.Active()) and 76 or 40)
-    idCrest:SetTexture((GuildOS.Art and GuildOS.Art.Active()) and "Interface\\AddOns\\OutlawOS\\Media\\header_crest.tga" or "Interface\\AddOns\\OutlawOS\\Media\\crest_master.tga")
+    idCrest:SetTexture((GuildOS.Art and GuildOS.Art.Active()) and "Interface\\AddOns\\OutlawOS\\Media\\header_crest" or "Interface\\AddOns\\OutlawOS\\Media\\emblem")
     local idPlank = column:CreateTexture(nil, "BACKGROUND")
     idPlank:SetTexture(GuildOS.Art.Plank())
     idPlank:Hide()
@@ -741,7 +741,7 @@ function GuildOS:CreateNowPanel(panel, win)
     idHeading:Hide()
     local idDivider = column:CreateTexture(nil, "ARTWORK")
     idDivider:SetHeight(16)
-    idDivider:SetTexture("Interface\\AddOns\\OutlawOS\\Media\\divider.tga")
+    idDivider:SetTexture("Interface\\AddOns\\OutlawOS\\Media\\divider")
     panel.idCrest, panel.idName, panel.idCreed, panel.idDivider, panel.idPlank = idCrest, idName, idCreed, idDivider, idPlank
 
     local home = CreateFrame("Frame", nil, content)
@@ -821,13 +821,13 @@ function GuildOS:CreateNowPanel(panel, win)
     if GuildOS.Art and GuildOS.Art.Active() then feedList.rowH = 21 end
     if GuildOS.Art and GuildOS.Art.Active() and GuildOS.Art.SectionTitle then
         GuildOS.Art.SectionTitle(updTitle, "medal_guild", "icon_home")
-        GuildOS.Art.SectionTitle(raidTitle, "medal_upcoming", "icon_calendar")
+        GuildOS.Art.SectionTitle(raidTitle, "medal_guild", "icon_calendar")
         GuildOS.Art.SectionTitle(discordTitle, "medal_guild", "row_glyph_bubble")
         if discordTitle.artUnder then discordTitle.artUnder:SetAlpha(0) end
-        GuildOS.Art.SectionTitle(needsTitle, "medal_needs", "icon_activity")
-        GuildOS.Art.SectionTitle(upTitle, "medal_upcoming", "icon_calendar")
-        GuildOS.Art.SectionTitle(raffleTitle, "medal_raffle", "icon_trophy")
-        GuildOS.Art.SectionTitle(feedTitle, "medal_activity", "icon_activity")
+        GuildOS.Art.SectionTitle(needsTitle, "medal_guild", "icon_activity")
+        GuildOS.Art.SectionTitle(upTitle, "medal_guild", "icon_calendar")
+        GuildOS.Art.SectionTitle(raffleTitle, "medal_guild", "icon_trophy")
+        GuildOS.Art.SectionTitle(feedTitle, "medal_guild", "icon_activity")
     end
     panel.needsTitle, panel.needsList = needsTitle, needsList
     panel.feedTitle, panel.feedList = feedTitle, feedList

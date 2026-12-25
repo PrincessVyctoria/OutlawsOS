@@ -462,7 +462,7 @@ local function buildArt(view)
     local pick = 14
 
     -- Header.
-    local ring = root:CreateTexture(nil, "ARTWORK"); ring:SetTexture(Art.Tex("medal_events")); ring:SetSize(72, 72); ring:SetPoint("TOPLEFT", 18, -8)
+    local ring = root:CreateTexture(nil, "ARTWORK"); ring:SetTexture(Art.Tex("medal_guild")); ring:SetSize(72, 72); ring:SetPoint("TOPLEFT", 18, -8)
     local clock = root:CreateTexture(nil, "OVERLAY"); clock:SetTexture("Interface\\Icons\\INV_Misc_PocketWatch_02")
     clock:SetTexCoord(0.08, 0.92, 0.08, 0.92); clock:SetSize(34, 34); clock:SetPoint("CENTER", ring)
     local title = T(root, 34, GOLD, "serifBold"); title:SetPoint("TOPLEFT", 108, -12); title:SetText(L["Time Away"])

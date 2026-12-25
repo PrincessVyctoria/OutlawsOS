@@ -14,7 +14,7 @@ local function MK() return GuildOS.Marks end
 function X.Art(tex, key)
     local a = GuildOS.ShopArt and GuildOS.ShopArt[key]
     if not a then tex:SetColorTexture(0.2, 0.15, 0.08, 0.8); return false end
-    tex:SetTexture(MEDIA .. a[5] .. ".tga")
+    tex:SetTexture(MEDIA .. a[5])
     tex:SetTexCoord(0, a[1] / a[3], 0, a[2] / a[4])
     return true
 end
@@ -28,10 +28,10 @@ local function faSet(tex, r, i)
     local a = r.a
     local c, row = i % 4, math.floor(i / 4)
     local u0, v0 = c * 0.25, row * 0.5
-    tex:SetTexture(MEDIA .. "mk_fra_" .. r.id .. ".tga")
+    tex:SetTexture(MEDIA .. "mk_fra_" .. r.id)
     tex:SetTexCoord(u0, u0 + a[1] / 1024, v0, v0 + a[2] / 512)
     local g = r.glow
-    if g then g:SetTexture(MEDIA .. "mk_fra_" .. r.id .. ".tga"); g:SetTexCoord(u0, u0 + a[1] / 1024, v0, v0 + a[2] / 512) end
+    if g then g:SetTexture(MEDIA .. "mk_fra_" .. r.id); g:SetTexCoord(u0, u0 + a[1] / 1024, v0, v0 + a[2] / 512) end
 end
 -- id: a frame id; nil stops it.
 function FA.Reg(tex, id, glow)
@@ -58,7 +58,7 @@ if not FA.ticker and CreateFrame then
     end)
 end
 
--- Animated Shop icons: Media/mk_ia_<item>.tga is a sheet of 8 cells (4 across, 2 down, 256 pixels each) filling the whole cell.
+-- Animated Shop icons: Media/mk_ia_<item>.blp is a sheet of 8 cells (4 across, 2 down, 128 pixels each, as they show at 40 to 56) filling the whole cell.
 local IA = GuildOS.IconAnim or {}
 IA.last = IA.last or {}
 GuildOS.IconAnim = IA
@@ -66,7 +66,7 @@ IA.fps = { pin4 = 6.7, pin5 = 6.2, frame = 5.6, line = 5.6, tag = 5.6, wish = 5.
 IA.reg = IA.reg or setmetatable({}, { __mode = "k" })
 local function iaSet(tex, id, i)
     local c, row = i % 4, math.floor(i / 4)
-    tex:SetTexture(MEDIA .. "mk_ia_" .. id .. ".tga")
+    tex:SetTexture(MEDIA .. "mk_ia_" .. id)
     tex:SetTexCoord(c * 0.25, c * 0.25 + 0.25, row * 0.5, row * 0.5 + 0.5)
 end
 -- Gives a texture the animated picture of a Shop item; returns false when that item has no animated picture.
@@ -102,7 +102,7 @@ local function rgb(c, alpha) return c[1], c[2], c[3], alpha or 1 end
 local function piece(fx, slot, kind)
     local id = fx and fx[slot]
     local M = MK()
-    if id and M and M.OPT_BY and M.OPT_BY[slot .. ":" .. id] then return MEDIA .. "mk_" .. kind .. "_" .. id .. ".tga" end
+    if id and M and M.OPT_BY and M.OPT_BY[slot .. ":" .. id] then return MEDIA .. "mk_" .. kind .. "_" .. id end
 end
 
 local function colors(who, slot)
@@ -151,7 +151,7 @@ function X.New(host, anchor, pw, ph, opts)
     s.ring.fxGlowFrame = s.glowFrame
     s.banner = host:CreateTexture(nil, "ARTWORK", nil, 3); s.banner:SetHeight(12)
     s.banner:SetPoint("TOPLEFT", host, "TOPLEFT", 8, -7); s.banner:SetPoint("TOPRIGHT", host, "TOPRIGHT", -8, -7); s.banner:Hide()
-    s.glow = host:CreateTexture(nil, "BACKGROUND", nil, 3); s.glow:SetTexture(MEDIA .. "mk_ng_halo.tga"); s.glow:SetBlendMode("ADD"); s.glow:Hide()
+    s.glow = host:CreateTexture(nil, "BACKGROUND", nil, 3); s.glow:SetTexture(MEDIA .. "mk_ng_halo"); s.glow:SetBlendMode("ADD"); s.glow:Hide()
     local fs = opts and opts.fs
     if fs then
         s.title = fs(opts.titleSize or 20, { 0.98, 0.86, 0.58 })
@@ -272,12 +272,12 @@ function X.ShelfLight(card, who, l, t, r, b)
     if not (o and o.c) then card.fxLight:Hide(); card.fxWash:Hide(); if card.fxLight2 then card.fxLight2:Hide() end return end
     card.fxWash:ClearAllPoints(); card.fxWash:SetPoint("TOPLEFT", card, "TOPLEFT", l, -t); card.fxWash:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -r, b)
     card.fxWash:SetVertexColor(o.c[1] * 0.16, o.c[2] * 0.16, o.c[3] * 0.16, 1); card.fxWash:Show()
-    card.fxLight:SetTexture(MEDIA .. "mk_sl_" .. fx.sl .. ".tga"); card.fxLight:SetTexCoord(0, 1, 0, 1)
+    card.fxLight:SetTexture(MEDIA .. "mk_sl_" .. fx.sl); card.fxLight:SetTexCoord(0, 1, 0, 1)
     card.fxLight:ClearAllPoints(); card.fxLight:SetPoint("TOPLEFT", card, "TOPLEFT", l, -t); card.fxLight:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -r, b)
     card.fxLight:SetVertexColor(1, 1, 1, 1); card.fxLight:Show()
     -- a second pass of the same light doubles it: the painted lights were too faint against the backdrops
     if not card.fxLight2 then card.fxLight2 = card:CreateTexture(nil, "ARTWORK", nil, 2); card.fxLight2:SetBlendMode("ADD") end
-    card.fxLight2:SetTexture(MEDIA .. "mk_sl_" .. fx.sl .. ".tga"); card.fxLight2:SetTexCoord(0, 1, 0, 1)
+    card.fxLight2:SetTexture(MEDIA .. "mk_sl_" .. fx.sl); card.fxLight2:SetTexCoord(0, 1, 0, 1)
     card.fxLight2:ClearAllPoints(); card.fxLight2:SetPoint("TOPLEFT", card, "TOPLEFT", l, -t); card.fxLight2:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -r, b)
     card.fxLight2:SetVertexColor(1, 1, 1, 0.7); card.fxLight2:Show()
 end
@@ -317,7 +317,7 @@ function X.Peg(peg, who, i, pinned, at, mine, repaint, tintBase)
     end
     -- glow
     if not peg.fxGlow then
-        peg.fxGlow = peg:CreateTexture(nil, "ARTWORK", nil, 1); peg.fxGlow:SetTexture(MEDIA .. "mt_slot_glow.tga"); peg.fxGlow:SetBlendMode("ADD")
+        peg.fxGlow = peg:CreateTexture(nil, "ARTWORK", nil, 1); peg.fxGlow:SetTexture(MEDIA .. "mt_slot_glow"); peg.fxGlow:SetBlendMode("ADD")
     end
     local pg = colors(who, "pg")
     if pg and pinned then
@@ -346,7 +346,7 @@ function X.Peg(peg, who, i, pinned, at, mine, repaint, tintBase)
     peg.fxWrapKey, peg.fxRepaint = nil, nil
     local wr = fx.wr
     if wr and pinned and i == 1 and M.OPT_BY["wr:" .. wr] then
-        peg.fxWrap:SetTexture(MEDIA .. "mk_wr_" .. wr .. ".tga"); peg.fxWrap:SetTexCoord(0, 1, 0, 1)
+        peg.fxWrap:SetTexture(MEDIA .. "mk_wr_" .. wr); peg.fxWrap:SetTexCoord(0, 1, 0, 1)
         local key = tostring(who) .. ":" .. i
         if mine then
             peg.fxWrap:SetSize(26, 26); peg.fxWrap:ClearAllPoints(); peg.fxWrap:SetPoint("TOPRIGHT", peg.icon, "TOPRIGHT", 8, 6); peg.fxWrap:Show()

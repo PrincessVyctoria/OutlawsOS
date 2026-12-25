@@ -169,7 +169,7 @@ function AllianceChat.Decorate(text, _sender, guild, isGM)
             icon = ct:_RankIcon("Guild Master", ct:_IconSize(GuildOS.db and GuildOS.db.chatTweaks))
         end
         if not icon or icon == "" then
-            icon = "|TInterface\\AddOns\\OutlawOS\\Media\\rank_gm.tga:12:12:0:0|t"
+            icon = "|TInterface\\AddOns\\OutlawOS\\Media\\rank_gm:12:12:0:0|t"
         end
         out = out .. icon .. " "
     end

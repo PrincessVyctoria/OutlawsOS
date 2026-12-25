@@ -592,11 +592,11 @@ end
 -- 1.51.56: each Mentor rank has its own object (the approved "lighting the way" set): Guide a lantern, Trusted
 -- Guide an open book, Master Guide an hourglass, Pathfinder a compass, Mentor Legend the guiding star.
 M.RANK_ICON = {
-    ["Guide"] = "Interface\\AddOns\\OutlawOS\\Media\\mentor_guide.tga",
-    ["Trusted Guide"] = "Interface\\AddOns\\OutlawOS\\Media\\mentor_trusted.tga",
-    ["Master Guide"] = "Interface\\AddOns\\OutlawOS\\Media\\mentor_master.tga",
-    ["Pathfinder"] = "Interface\\AddOns\\OutlawOS\\Media\\mentor_pathfinder.tga",
-    ["Mentor Legend"] = "Interface\\AddOns\\OutlawOS\\Media\\mentor_legend.tga",
+    ["Guide"] = "Interface\\AddOns\\OutlawOS\\Media\\mentor_guide",
+    ["Trusted Guide"] = "Interface\\AddOns\\OutlawOS\\Media\\mentor_trusted",
+    ["Master Guide"] = "Interface\\AddOns\\OutlawOS\\Media\\mentor_master",
+    ["Pathfinder"] = "Interface\\AddOns\\OutlawOS\\Media\\mentor_pathfinder",
+    ["Mentor Legend"] = "Interface\\AddOns\\OutlawOS\\Media\\mentor_legend",
 }
 -- A Mentor's rank symbol, by name (their points over every pair), or nil.
 -- 1.53.25: use the shared 20-second Notoriety points snapshot instead of rescanning every

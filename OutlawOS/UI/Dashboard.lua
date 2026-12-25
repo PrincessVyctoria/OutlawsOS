@@ -402,7 +402,7 @@ function GuildOS:CreateDashboardPanel(panel)
     -- none, sit in the header band and appear while the pointer is over the card. Layout is in units of a
     -- 737x262 card and scales with the card's real size. Other themes keep fillNext's own layout.
     ------------------------------------------------------------------
-    local CD_TEX = "Interface\\AddOns\\OutlawOS\\Media\\countdown_glyphs.tga"
+    local CD_TEX = "Interface\\AddOns\\OutlawOS\\Media\\countdown_glyphs"
     local CD_GLYPH = {
         ["0"] = { 0, 0, 53.3 },
         ["1"] = { 1, 0, 53.3 },
@@ -477,7 +477,7 @@ function GuildOS:CreateDashboardPanel(panel)
                 -- A soft gold glow behind each glyph, as in the reference's countdown.
                 if GuildOS.Art and GuildOS.Art.Active() then
                     local gl = parent:CreateTexture(nil, "OVERLAY", nil, 4)
-                    gl:SetTexture("Interface\\AddOns\\OutlawOS\\Media\\countdown_glow.tga")
+                    gl:SetTexture("Interface\\AddOns\\OutlawOS\\Media\\countdown_glow")
                     gl:SetBlendMode("ADD")
                     gl:SetAlpha(0.5)
                     gl:SetSize(CD_CELL * k * 2.1, CD_CELL * k * 2.1)
@@ -1230,7 +1230,7 @@ function GuildOS:CreateDashboardPanel(panel)
             local valueW = frac and math.max(1, w - valX - barW - pctW - 14) or math.max(1, w - valX)
             if useIcon then
                 local medal = body:CreateTexture(nil, "ARTWORK")
-                medal:SetTexture(GuildOS.Art.Tex(medalName or "medal_raids"))
+                medal:SetTexture(GuildOS.Art.Tex(medalName or "medal_guild"))
                 medal:SetSize(26, 26)
                 -- Each raid's circle keeps its own colour, as the reference's do.
                 local RAID_TINT = {
@@ -1280,7 +1280,7 @@ function GuildOS:CreateDashboardPanel(panel)
             y = y + rowStep + (useIcon and 1 or 0)
         end
         for _, c in ipairs(cd.cores) do
-            line(c.name, string.format("%d/%d", c.ready, c.size), c.size > 0 and c.ready / c.size or 0, "icon_raid", "medal_raids")
+            line(c.name, string.format("%d/%d", c.ready, c.size), c.size > 0 and c.ready / c.size or 0, "icon_raid", "medal_guild")
         end
         -- The slices, as on guildos.me: on a line of their own, or a long guild would cut them.
         local g, s = cd.guild, cd.guild.slices
@@ -1634,7 +1634,7 @@ function GuildOS:CreateDashboardPanel(panel)
             chip.label:SetWordWrap(false)
             chip.label:SetJustifyH("LEFT")
             if GuildOS.Art and GuildOS.Art.Active() and GuildOS.Art.MetricChip then
-                local medals = { "medal_guild", "medal_activity", "header_crest" }
+                local medals = { "medal_guild", "medal_guild", "header_crest" }
                 local icons = { "icon_members", "icon_online", nil }
                 GuildOS.Art.MetricChip(chip, medals[i], icons[i])
             end
@@ -2422,12 +2422,12 @@ function GuildOS:CreateDashboardPanel(panel)
         local FEATURE_W, FEATURE_H = 232, 100
         local FX, FY = 40, 58   -- the picture's corner in body coordinates
         local frame = body:CreateTexture(nil, "BORDER")
-        frame:SetTexture("Interface\\AddOns\\OutlawOS\\Media\\gazette_frame.tga")
+        frame:SetTexture("Interface\\AddOns\\OutlawOS\\Media\\gazette_frame")
         frame:SetPoint("TOPLEFT", body, "TOPLEFT", FX - 15, -(FY - 14))
         frame:SetSize(FEATURE_W + 30, FEATURE_H + 28)
         frame:Hide()   -- the reference's engraving carries its own thin burnt edge
         local feature = body:CreateTexture(nil, "ARTWORK")
-        feature:SetTexture("Interface\\AddOns\\OutlawOS\\Media\\gazette_feature_ref.tga")
+        feature:SetTexture("Interface\\AddOns\\OutlawOS\\Media\\gazette_feature_ref")
         feature:SetPoint("TOPLEFT", body, "TOPLEFT", FX, -FY)
         feature:SetSize(FEATURE_W, FEATURE_H)
         -- The reference's Gazette picture has a gold frame: tint the frame and rule the picture.

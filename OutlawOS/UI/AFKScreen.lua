@@ -16,7 +16,7 @@ AFK.Z2, AFK.Z3, AFK.Z4, AFK.Z5, AFK.Z6 = function() end, function() end, functio
 local UI = GuildOS.UI
 local C  = GuildOS.Colors
 local WHITE = "Interface\\Buttons\\WHITE8x8"
-local EMBLEM = "Interface\\AddOns\\OutlawOS\\Media\\emblem.tga"
+local EMBLEM = "Interface\\AddOns\\OutlawOS\\Media\\emblem"
 
 local CHAT_KEEP  = 40   -- guild chat lines remembered
 local CHAT_SHOWN = 14   -- lines on the screen

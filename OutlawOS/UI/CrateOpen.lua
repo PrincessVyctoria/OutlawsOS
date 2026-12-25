@@ -84,7 +84,7 @@ function CO.Visual(prize)
         if sd then
             v.rar = M.KeyRarity and M.KeyRarity(p1 .. ":" .. p2) or "common"
             v.sub = sd.label
-            if PAINTED[o.slot] then v.tex = MEDIA .. "mk_" .. o.slot .. "_" .. p2 .. ".tga"; v.wide = WIDE[o.slot] or 1
+            if PAINTED[o.slot] then v.tex = MEDIA .. "mk_" .. o.slot .. "_" .. p2; v.wide = WIDE[o.slot] or 1
             elseif o.slot == "fo" then v.txt = "Aa"; v.fontPath = type(o.c) == "string" and o.c or nil
             elseif o.slot == "ti" then v.txt = o.name
             elseif o.slot == "sn" then v.txt = "Sound"
@@ -95,7 +95,7 @@ function CO.Visual(prize)
     elseif kind == "frame" and M then
         local fr = M.FRAME_BY[p1]
         v.rar = "rare"; v.sub = "Showcase frame"; v.frameRgb = (fr and fr[3]) or { 0.8, 0.8, 0.8 }; v.txt = fr and fr[2] or "Frame"
-        if fr then v.tex = MEDIA .. "mk_fr_" .. p1 .. ".tga"; v.wide = 1; v.frameId = p1; v.txt = nil end   -- the real frame picture, as in the Shop
+        if fr then v.tex = MEDIA .. "mk_fr_" .. p1; v.wide = 1; v.frameId = p1; v.txt = nil end   -- the real frame picture, as in the Shop
     elseif kind == "keep" then
         local K = GuildOS.Keepsakes
         local c = K and K.BY_ID[p1]
@@ -110,7 +110,7 @@ end
 -- paint a prize into a small holder: { tex, glow, txt } textures/fontstring made by CO.Holder
 function CO.Holder(parent, size)
     local h = { size = size }
-    h.glow = parent:CreateTexture(nil, "ARTWORK"); h.glow:SetTexture(MEDIA .. "mt_slot_glow.tga"); h.glow:SetBlendMode("ADD")
+    h.glow = parent:CreateTexture(nil, "ARTWORK"); h.glow:SetTexture(MEDIA .. "mt_slot_glow"); h.glow:SetBlendMode("ADD")
     h.tex = parent:CreateTexture(nil, "ARTWORK", nil, 2)
     h.txt = text(parent, 16, { 1, 0.95, 0.8 }, "CENTER")
     h.fill = parent:CreateTexture(nil, "ARTWORK", nil, 1)
@@ -177,8 +177,8 @@ local function buildMain()
     d.dim = d:CreateTexture(nil, "BACKGROUND"); d.dim:SetAllPoints(); d.dim:SetColorTexture(0.02, 0.02, 0.05, 0.84)
     d.stage = CreateFrame("Frame", nil, d); d.stage:SetSize(780, 520); d.stage:SetPoint("CENTER", 0, 10)
     local s = d.stage
-    d.light = s:CreateTexture(nil, "BACKGROUND", nil, 1); d.light:SetTexture(MEDIA .. "mt_slot_glow.tga"); d.light:SetBlendMode("ADD"); d.light:SetPoint("CENTER", 0, 20); d.light:SetSize(10, 10)
-    d.shadow = s:CreateTexture(nil, "BACKGROUND", nil, 2); d.shadow:SetTexture(MEDIA .. "mt_slot_glow.tga"); d.shadow:SetVertexColor(0, 0, 0, 0.8)
+    d.light = s:CreateTexture(nil, "BACKGROUND", nil, 1); d.light:SetTexture(MEDIA .. "mt_slot_glow"); d.light:SetBlendMode("ADD"); d.light:SetPoint("CENTER", 0, 20); d.light:SetSize(10, 10)
+    d.shadow = s:CreateTexture(nil, "BACKGROUND", nil, 2); d.shadow:SetTexture(MEDIA .. "mt_slot_glow"); d.shadow:SetVertexColor(0, 0, 0, 0.8)
     d.crate = s:CreateTexture(nil, "ARTWORK", nil, 3); d.crate:SetSize(200, 200)
     d.crateO = s:CreateTexture(nil, "ARTWORK", nil, 4); d.crateO:SetSize(320, 320); d.crateO:SetAlpha(0)
     d.flash = d:CreateTexture(nil, "OVERLAY"); d.flash:SetAllPoints(); d.flash:SetColorTexture(1, 1, 1, 1); d.flash:SetAlpha(0)
@@ -210,7 +210,7 @@ local function buildMain()
     local CS = 380
     local c = CreateFrame("Frame", nil, s); c:SetSize(CS, CS); c:SetPoint("CENTER", 0, 40); c:Hide()
     d.card = c
-    c.glow = c:CreateTexture(nil, "BACKGROUND", nil, 1); c.glow:SetTexture(MEDIA .. "mt_slot_glow.tga"); c.glow:SetBlendMode("ADD"); c.glow:SetPoint("CENTER", 0, 20); c.glow:SetSize(520, 520)
+    c.glow = c:CreateTexture(nil, "BACKGROUND", nil, 1); c.glow:SetTexture(MEDIA .. "mt_slot_glow"); c.glow:SetBlendMode("ADD"); c.glow:SetPoint("CENTER", 0, 20); c.glow:SetSize(520, 520)
     c.win = c:CreateTexture(nil, "BACKGROUND", nil, 2); c.win:SetColorTexture(0.05, 0.05, 0.09, 0.97)
     c.art = CreateFrame("Frame", nil, c); c.art:SetSize(200, 150)
     c.hold = CO.Holder(c.art, 130)
@@ -247,7 +247,7 @@ local function buildMain()
     -- shock rings and the announcement (richer crates and rarer prizes get more of both)
     d.rings = {}
     for i = 1, 3 do
-        local rg = s:CreateTexture(nil, "OVERLAY", nil, 5); rg:SetTexture(MEDIA .. "mt_slot_glow.tga"); rg:SetBlendMode("ADD"); rg:SetSize(10, 10); rg:SetAlpha(0); rg:Hide()
+        local rg = s:CreateTexture(nil, "OVERLAY", nil, 5); rg:SetTexture(MEDIA .. "mt_slot_glow"); rg:SetBlendMode("ADD"); rg:SetSize(10, 10); rg:SetAlpha(0); rg:Hide()
         d.rings[i] = rg
     end
     d.fx = s:CreateTexture(nil, "OVERLAY", nil, 4); d.fx:SetBlendMode("ADD"); d.fx:SetSize(640, 640); d.fx:SetPoint("CENTER", 0, 20); d.fx:Hide()
@@ -255,7 +255,7 @@ local function buildMain()
     -- sparks
     d.sparks = {}
     for i = 1, 64 do
-        local sp = s:CreateTexture(nil, "OVERLAY", nil, 6); sp:SetTexture(MEDIA .. "mt_slot_glow.tga"); sp:SetBlendMode("ADD"); sp:SetSize(18, 18); sp:Hide(); sp.life, sp.max, sp.x, sp.y, sp.vx, sp.vy = 0, 1, 0, 0, 0, 0
+        local sp = s:CreateTexture(nil, "OVERLAY", nil, 6); sp:SetTexture(MEDIA .. "mt_slot_glow"); sp:SetBlendMode("ADD"); sp:SetSize(18, 18); sp:Hide(); sp.life, sp.max, sp.x, sp.y, sp.vx, sp.vy = 0, 1, 0, 0, 0, 0
         d.sparks[i] = sp
     end
     d:SetScript("OnClick", function() local c = CO.cur; if c and c.t < c.T.BAND - 0.5 and c.t > c.T.BURST then c.t = c.T.BAND - 0.4 end end)
@@ -328,8 +328,8 @@ function CO:Play(tier, prize, onDone, gold)
     local st = { tier = tier, prize = prize, gold = gold, v = v, t = 0, strip = strip, vis = vis, onDone = onDone, phase = "drop", dr = dr, T = TT,
         target = (WIN - 1) * TW + TW / 2 + random(-40, 40) - VW / 2, r = RAR[v.rar] or RAR.common }
     self.cur = st
-    d.crate:SetTexture(MEDIA .. GuildOS.Marks:CrateIcon(tier) .. ".tga"); d.crate:Show(); d.crate:SetAlpha(1); d.shadow:Show()
-    d.crateO:SetTexture(MEDIA .. GuildOS.Marks:CrateOpenIcon(tier) .. ".tga"); d.crateO:SetAlpha(0); d.crateO:Show()
+    d.crate:SetTexture(MEDIA .. GuildOS.Marks:CrateIcon(tier)); d.crate:Show(); d.crate:SetAlpha(1); d.shadow:Show()
+    d.crateO:SetTexture(MEDIA .. GuildOS.Marks:CrateOpenIcon(tier)); d.crateO:SetAlpha(0); d.crateO:Show()
     d.title:SetText(M.CRATES[tier].name); d.hint:SetText("Click to skip")
     d.band:Hide(); d.card:Hide(); d.wear:Hide(); d.close:Hide(); d.vouch:Hide(); d.flash:SetAlpha(0)
     d.light:SetSize(10, 10); d.light:SetVertexColor(0.4, 0.55, 1, 0)
@@ -397,7 +397,7 @@ function CO:Step(dt)
         local k = floor((t - st.fxT) * 8)
         if k > 7 then d.fx:Hide(); st.fxT = nil else
             local col, row = k % 4, floor(k / 4)
-            d.fx:SetTexture(MEDIA .. "mk_ia_burst.tga"); d.fx:SetTexCoord(col * 0.25, col * 0.25 + 0.25, row * 0.5, row * 0.5 + 0.5)
+            d.fx:SetTexture(MEDIA .. "mk_ia_burst"); d.fx:SetTexCoord(col * 0.25, col * 0.25 + 0.25, row * 0.5, row * 0.5 + 0.5)
         end
     end
     st.fl = max(0, (st.fl or 0) - dt * 2.2); d.flash:SetAlpha(st.fl)
@@ -469,7 +469,7 @@ function CO:Step(dt)
             if st.tier == 5 then ri = 5 end
             local nb = CO.FRAME_INNER[ri]
             local S = c.CS
-            c.frame:SetTexture(MEDIA .. "mk_cf_" .. ri .. ".tga")
+            c.frame:SetTexture(MEDIA .. "mk_cf_" .. ri)
             c.win:ClearAllPoints(); c.win:SetPoint("TOPLEFT", c, "TOPLEFT", nb[1] * S, -nb[2] * S); c.win:SetPoint("BOTTOMRIGHT", c, "TOPLEFT", nb[3] * S, -nb[4] * S)
             local wx, wy, ww, wh = (nb[1] + nb[3]) / 2 * S, nb[2] * S, (nb[3] - nb[1]) * S, (nb[4] - nb[2]) * S
             c.art:ClearAllPoints(); c.art:SetSize(ww - 10, wh * 0.56); c.art:SetPoint("CENTER", c, "TOPLEFT", wx, -(wy + wh * 0.36))
@@ -519,7 +519,7 @@ local function buildWatch()
         if a[3] then e:SetHeight(2) else e:SetWidth(2) end
         e:SetColorTexture(0.85, 0.65, 0.28, 1); w.edge[i] = e
     end
-    w.light = w:CreateTexture(nil, "ARTWORK"); w.light:SetTexture(MEDIA .. "mt_slot_glow.tga"); w.light:SetBlendMode("ADD"); w.light:SetPoint("CENTER", w, "LEFT", 52, 0); w.light:SetSize(80, 80)
+    w.light = w:CreateTexture(nil, "ARTWORK"); w.light:SetTexture(MEDIA .. "mt_slot_glow"); w.light:SetBlendMode("ADD"); w.light:SetPoint("CENTER", w, "LEFT", 52, 0); w.light:SetSize(80, 80)
     w.crate = w:CreateTexture(nil, "ARTWORK", nil, 2); w.crate:SetSize(76, 76); w.crate:SetPoint("CENTER", w, "LEFT", 52, 0)
     w.cell = CreateFrame("Frame", nil, w); w.cell:SetSize(76, 76); w.cell:SetPoint("CENTER", w, "LEFT", 52, 0)
     w.hold = CO.Holder(w.cell, 60)
@@ -570,7 +570,7 @@ function CO:WatchNext()
     local M = GuildOS.Marks
     local v = CO.Visual(nx.prize)
     self.wcur = { t = setting("reduceMotion") and WT_SHAKE_SKIP or 0, who = nx.who, tier = nx.tier, prize = nx.prize, gold = nx.gold, v = v, r = RAR[v.rar] or RAR.common, dr = CO.Drama(nx.tier, v.rar) }
-    w.crate:SetTexture(MEDIA .. GuildOS.Marks:CrateIcon(nx.tier) .. ".tga"); w.crate:SetAlpha(1); w.crate:Show()
+    w.crate:SetTexture(MEDIA .. GuildOS.Marks:CrateIcon(nx.tier)); w.crate:SetAlpha(1); w.crate:Show()
     w.cell:SetAlpha(0); w.light:SetVertexColor(0.4, 0.55, 1, 0.3)
     w.head:SetText(nx.who .. " opens a " .. M.CRATES[nx.tier].name:lower())
     w.line:SetText(""); w.gold:SetText("")
@@ -602,7 +602,7 @@ function CO:WatchStep(dt)
         w.crate:SetAlpha(1 - u); w.light:SetSize((140 + 100 * u) * (1 + 0.2 * (c.dr or 0)), (140 + 100 * u) * (1 + 0.2 * (c.dr or 0))); w.cell:SetAlpha(u)
         if not c.opened then
             c.opened = true; c.v = c.v or CO.Visual(c.prize)
-            w.crate:SetTexture(MEDIA .. GuildOS.Marks:CrateOpenIcon(c.tier) .. ".tga")
+            w.crate:SetTexture(MEDIA .. GuildOS.Marks:CrateOpenIcon(c.tier))
             w.hold:Set(c.v, 0, 0, 60)
             tone(c.v.rar == "epic" and "rare" or "good")
             for _, e in ipairs(w.edge) do e:SetColorTexture(r[1], r[2], r[3], 1) end

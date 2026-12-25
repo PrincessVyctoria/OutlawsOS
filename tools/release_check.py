@@ -172,6 +172,45 @@ def check(root, dev=False, fast=False):
     return fails, notes, v
 
 
+LEAVE_OUT = ("CHANGELOG.md", "Locales/enUS.keys.lua")     # for people who work on the addon; the game never reads them
+TOKEN = re.compile(r"""--\[(=*)\[.*?\]\1\]|--[^\n]*|\[(=*)\[.*?\]\2\]|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'""", re.S)
+
+
+def slim(src):
+    """The code without its notes. Every line keeps its number, so error reports still point at the right place. The
+    notes at the top of a file (credits, notices) stay."""
+    top = re.match(r"(?:[ \t]*(?:--[^\n]*)?\r?\n)*", src).end()
+    if re.match(r"\s*--\[=*\[", src):
+        return src
+
+    def drop(m):
+        t = m.group(0)
+        if not t.startswith("--") or m.start() < top or "NOTICE TO AI" in t:
+            return t
+        return "\n" * t.count("\n") or ("\r" if t.endswith("\r") else " ")
+    return re.sub(r"[ \t]+(?=\r?(?:\n|$))", "", TOKEN.sub(drop, src)) if "[[" not in src and "[=" not in src else TOKEN.sub(drop, src)
+
+
+def slimmer(root):
+    """name -> smaller text, only where the game's compiler makes exactly the same program of it."""
+    import lupa.lua51 as L
+    same = L.LuaRuntime(encoding="latin1").eval('function(a, b) local f, g = loadstring(a, "@x"), loadstring(b, "@x") return f ~= nil and g ~= nil and string.dump(f) == string.dump(g) end')
+    out, kept = {}, []
+    for d, _, fs in os.walk(root):
+        for f in fs:
+            if f.endswith(".lua"):
+                p = os.path.join(d, f)
+                with open(p, encoding="latin1", newline="") as fh:
+                    a = fh.read()
+                b = slim(a)
+                if len(b) < len(a):
+                    if same(a, b):
+                        out[os.path.relpath(p, root).replace(os.sep, "/")] = b.encode("latin1")
+                    else:
+                        kept.append(f)
+    return out, kept
+
+
 def main():
     a = sys.argv[1:]
     if not a or a[0] in ("-h", "--help"):
@@ -198,11 +237,19 @@ def main():
         out = os.path.abspath(a[a.index("--zip") + 1])
         os.makedirs(out, exist_ok=True)
         zp = os.path.join(out, "OutlawOS-%s.zip" % v)
+        small, kept = slimmer(root)
+        print("ok   %d files without their notes, same program byte for byte; %d left whole" % (len(small), len(kept)))
         with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
             for d, _, fs in os.walk(root):
                 for f in fs:
                     p = os.path.join(d, f)
-                    z.write(p, os.path.join("OutlawOS", os.path.relpath(p, root)))
+                    rel = os.path.relpath(p, root).replace(os.sep, "/")
+                    if rel in LEAVE_OUT:
+                        continue
+                    if rel in small:
+                        z.writestr("OutlawOS/" + rel, small[rel])
+                    else:
+                        z.write(p, "OutlawOS/" + rel)
         with zipfile.ZipFile(zp) as z:
             if z.testzip() is not None:
                 raise SystemExit("zip failed its own test")

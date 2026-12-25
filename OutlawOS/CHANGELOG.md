@@ -1,3 +1,10 @@
+## 2.40.00 (24 Dec 2026) — [Performance] Much smaller download and less video memory
+
+- The addon takes under 100 MB on disk, down from over 500. Nearly all pictures use the game's own compressed format, so they also take much less video memory.
+- 86 pictures nothing used are gone, and so are the copies of pictures saved twice.
+- Large, soft pictures are stored at half size where it hardly shows, and the music takes about a third of the space.
+- Before you update, delete the old OutlawOS folder in Interface/AddOns. Copying over it leaves the old pictures behind.
+
 ## 2.39.00 (24 Dec 2026) — [Performance] No more freeze from the weekly backup
 
 - The weekly backup on officers' computers no longer freezes the game for about a second after login: it is made a few milliseconds a frame, and never in combat. Backups made before still restore.

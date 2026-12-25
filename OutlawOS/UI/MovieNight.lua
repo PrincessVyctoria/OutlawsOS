@@ -647,7 +647,7 @@ function MN.EditorArt(text, onSave)
         if kind == "movie" then tex("ev_medal_reel", 54)
         elseif kind == "subs" then tex("ev_medal_group", 54)
         else
-            tex("medal_events", 54)
+            tex("medal_guild", 54)
             if kind == "genre" then tex("mv_star", 24, 1)
             elseif kind == "starts" then tex("ev_header_cal", 28, 1)
             else tex("ev_repeat", 28, 1) end

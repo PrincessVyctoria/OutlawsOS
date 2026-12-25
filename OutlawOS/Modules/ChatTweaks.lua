@@ -23,32 +23,32 @@ ChatTweaks.DEFAULTS = {
 -- its own medallion (Media/rank_gm.tga); GM Alt and Co-Guild Master get the crown; Officer has its own medallion (Media/rank_officer.tga); Raid Marshal has its own medallion (Media/rank_raidmarshal.tga);
 -- Veteran Outlaw has its own medallion (Media/rank_vo.tga). Other ranks (Herald, Alter Ego, Outlaw, Recruit, and any rank not listed) get none.
 ChatTweaks.RANK_ICON = {
-    ["Guild Master"]      = "Interface\\AddOns\\OutlawOS\\Media\\rank_gm.tga",
-    ["GM Alt"]            = "Interface\\AddOns\\OutlawOS\\Media\\rank_gmalt.tga",
-    ["Co-Guild Master"]   = "Interface\\AddOns\\OutlawOS\\Media\\rank_cogm.tga",
-    ["Officer"]           = "Interface\\AddOns\\OutlawOS\\Media\\rank_officer.tga",
-    ["Raid Marshal"]      = "Interface\\AddOns\\OutlawOS\\Media\\rank_raidmarshal.tga",
-    ["Veteran Outlaw"]    = "Interface\\AddOns\\OutlawOS\\Media\\rank_vo.tga",
+    ["Guild Master"]      = "Interface\\AddOns\\OutlawOS\\Media\\rank_gm",
+    ["GM Alt"]            = "Interface\\AddOns\\OutlawOS\\Media\\rank_gmalt",
+    ["Co-Guild Master"]   = "Interface\\AddOns\\OutlawOS\\Media\\rank_cogm",
+    ["Officer"]           = "Interface\\AddOns\\OutlawOS\\Media\\rank_officer",
+    ["Raid Marshal"]      = "Interface\\AddOns\\OutlawOS\\Media\\rank_raidmarshal",
+    ["Veteran Outlaw"]    = "Interface\\AddOns\\OutlawOS\\Media\\rank_vo",
 }
 
 -- The symbol of each EKO role, by the role's name in EKO.LEADERS. Recruiter has its own medallion
 -- (Media/rank_recruiter.tga); Event Organizer has its own (Media/rank_eventorganizer.tga). Other roles get none.
 ChatTweaks.ROLE_ICON = {
-    ["Recruiter"]         = "Interface\\AddOns\\OutlawOS\\Media\\rank_recruiter.tga",
-    ["Event Organizer"]   = "Interface\\AddOns\\OutlawOS\\Media\\rank_eventorganizer.tga",
-    ["Mentor"]            = "Interface\\AddOns\\OutlawOS\\Media\\rank_mentor.tga",
+    ["Recruiter"]         = "Interface\\AddOns\\OutlawOS\\Media\\rank_recruiter",
+    ["Event Organizer"]   = "Interface\\AddOns\\OutlawOS\\Media\\rank_eventorganizer",
+    ["Mentor"]            = "Interface\\AddOns\\OutlawOS\\Media\\rank_mentor",
 }
 
 -- The symbol beside each Notoriety title shown in guild chat (Most Wanted, level 12, and up).
 local NOT_DIR = "Interface\\AddOns\\OutlawOS\\Media\\"
 ChatTweaks.TITLE_ICON = {
-    ["Most Wanted"]   = NOT_DIR .. "not_mostwanted.tga",
-    ["Public Enemy"]  = NOT_DIR .. "not_publicenemy.tga",
-    ["Outlaw Legend"] = NOT_DIR .. "not_outlawlegend.tga",
-    ["Kingpin"]       = NOT_DIR .. "not_kingpin1.tga",
-    ["Kingpin II"]    = NOT_DIR .. "not_kingpin2.tga",
-    ["Kingpin III"]   = NOT_DIR .. "not_kingpin3.tga",
-    ["Kingpin IV"]    = NOT_DIR .. "not_kingpin4.tga",
+    ["Most Wanted"]   = NOT_DIR .. "not_mostwanted",
+    ["Public Enemy"]  = NOT_DIR .. "not_publicenemy",
+    ["Outlaw Legend"] = NOT_DIR .. "not_outlawlegend",
+    ["Kingpin"]       = NOT_DIR .. "not_kingpin1",
+    ["Kingpin II"]    = NOT_DIR .. "not_kingpin2",
+    ["Kingpin III"]   = NOT_DIR .. "not_kingpin3",
+    ["Kingpin IV"]    = NOT_DIR .. "not_kingpin4",
 }
 
 -- The inline icon for a Notoriety title ("" when it has none), for any screen that shows the title.
@@ -215,7 +215,7 @@ function ChatTweaks:_BuildPrefix(info, cfg)
     end
     -- Bounty Hunter of the Month: skull with a gold coin, only for this month's winner.
     if info.hunter then
-        parts[#parts + 1] = string.format("|TInterface\\AddOns\\OutlawOS\\Media\\bounty_hunter.tga:%d:%d:0:0|t", size, size)
+        parts[#parts + 1] = string.format("|TInterface\\AddOns\\OutlawOS\\Media\\bounty_hunter:%d:%d:0:0|t", size, size)
     end
     if cfg.classIcon and info.classFile then
         local ic = self:_ClassIcon(info.classFile, size)
@@ -329,16 +329,16 @@ function ChatTweaks:_RegisterTests()
     S:Register("chattweaks.rank", function()
         local rcfg = { rank = true }
         local p = ChatTweaks:_BuildPrefix({ rankName = "Guild Master" }, rcfg)
-        if p == "" or not p:find("rank_gm.tga", 1, true) then return false, p end
+        if p == "" or not p:find("rank_gm", 1, true) then return false, p end
         if ChatTweaks:_BuildPrefix({ rankName = "Recruit" }, rcfg) ~= "" then return false, "Recruit has a symbol" end
         return true
     end)
     S:Register("chattweaks.role", function()
         local p = ChatTweaks:_BuildPrefix({ rankName = "Herald", role = "Recruiter" }, { rank = true })
-        if not p:find("rank_recruiter.tga", 1, true) or p:find("MainTankIcon", 1, true) then return false, p end
+        if not p:find("rank_recruiter", 1, true) or p:find("MainTankIcon", 1, true) then return false, p end
         if ChatTweaks:_BuildPrefix({ rankName = "Herald" }, { rank = true }) ~= "" then return false, "Herald has a symbol" end
         if ChatTweaks:_BuildPrefix({ role = "Officer" }, { rank = true }) ~= "" then return false, "Officer role has a symbol" end
-        if not ChatTweaks:_BuildPrefix({ role = "Event Organizer" }, { rank = true }):find("rank_eventorganizer.tga", 1, true) then return false, "Event Organizer has no symbol" end
+        if not ChatTweaks:_BuildPrefix({ role = "Event Organizer" }, { rank = true }):find("rank_eventorganizer", 1, true) then return false, "Event Organizer has no symbol" end
         return true
     end)
     S:Register("chattweaks.off", function()

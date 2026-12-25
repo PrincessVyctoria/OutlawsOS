@@ -2497,7 +2497,7 @@ local function populateArt(data)
                     local skinId = fx3.ps and MK3.OPT_BY and MK3.OPT_BY["ps:" .. fx3.ps] and fx3.ps
                     if list3 and skinId then
                         local bw = math.floor(sw * 0.82)
-                        b.base:ClearAllPoints(); b.base:SetTexture(MEDP .. "mk_ps_" .. skinId .. ".tga"); b.base:SetPoint("BOTTOM", b, "BOTTOM", 0, 0); b.base:SetSize(bw, bw)
+                        b.base:ClearAllPoints(); b.base:SetTexture(MEDP .. "mk_ps_" .. skinId); b.base:SetPoint("BOTTOM", b, "BOTTOM", 0, 0); b.base:SetSize(bw, bw)
                         b.t:ClearAllPoints(); b.t:SetPoint("BOTTOM", b.base, "BOTTOM", 0, math.floor(bw * 0.60))
                     end
                 end

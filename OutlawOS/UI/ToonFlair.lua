@@ -39,29 +39,29 @@ end
 -- A small picture for the Shop tile: { tex, l, r, t, b, asp, tint }.
 function TF.Thumb(slot, id)
     if slot == "pf" or slot == "pt" and id ~= "smoke" then
-        local l, r, t, b = cell(4, 2, 1); return { tex = MEDIA .. "tf_pf_" .. id .. ".tga", l = l, r = r, t = t, b = b, asp = 1 }
+        local l, r, t, b = cell(4, 2, 1); return { tex = MEDIA .. "tf_pf_" .. id, l = l, r = r, t = t, b = b, asp = 1 }
     elseif slot == "pt" then
-        local l, r, t, b = cell(4, 2, 4); return { tex = MEDIA .. "tf_en_smoke.tga", l = 0.5, r = 0.75, t = 0, b = 0.5, asp = 1 }
-    elseif slot == "nb" then return { tex = MEDIA .. "tf_nb_" .. id .. ".tga", l = 0, r = 1, t = 0, b = 1, asp = 8 }
+        local l, r, t, b = cell(4, 2, 4); return { tex = MEDIA .. "tf_en_smoke", l = 0.5, r = 0.75, t = 0, b = 0.5, asp = 1 }
+    elseif slot == "nb" then return { tex = MEDIA .. "tf_nb_" .. id, l = 0, r = 1, t = 0, b = 1, asp = 8 }
     elseif slot == "en" then
-        if id == "smoke" or id == "burst" then return { tex = MEDIA .. "tf_en_" .. id .. ".tga", l = 0.25, r = 0.5, t = 0, b = 0.5, asp = 1 } end
-        return { tex = MEDIA .. "tf_pf_" .. id .. ".tga", l = 0, r = 0.25, t = 0, b = 0.5, asp = 1 }
-    elseif slot == "gb" then return { tex = MEDIA .. "tf_gb.tga", l = 0, r = 1, t = 0, b = 1, asp = 1 }
-    elseif slot == "eg" then local c = TINT[id:gsub("^p", "")] or TINT.gold; return { tex = MEDIA .. "tf_eg.tga", l = 0, r = 1, t = 0, b = 1, asp = 1, tint = c }
+        if id == "smoke" or id == "burst" then return { tex = MEDIA .. "tf_en_" .. id, l = 0.25, r = 0.5, t = 0, b = 0.5, asp = 1 } end
+        return { tex = MEDIA .. "tf_pf_" .. id, l = 0, r = 0.25, t = 0, b = 0.5, asp = 1 }
+    elseif slot == "gb" then return { tex = MEDIA .. "tf_gb", l = 0, r = 1, t = 0, b = 1, asp = 1 }
+    elseif slot == "eg" then local c = TINT[id:gsub("^p", "")] or TINT.gold; return { tex = MEDIA .. "tf_eg", l = 0, r = 1, t = 0, b = 1, asp = 1, tint = c }
     elseif slot == "sf" then
         local n = ({ ember = 1, candle = 2, campfire = 3, blaze = 4 })[id] or 1
-        return { tex = MEDIA .. "tf_sf.tga", l = (n - 1) / 4, r = n / 4, t = 0, b = 1, asp = 1 }
-    elseif slot == "wp" then return { tex = MEDIA .. "tf_wp.tga", l = 0, r = 1, t = 0, b = 0.75, asp = 0.667, wanted = WANTED[id] }
-    elseif slot == "ct" then return { tex = MEDIA .. "tf_ct_" .. id .. ".tga", l = 0, r = 1, t = 0, b = 1, asp = 1 }
+        return { tex = MEDIA .. "tf_sf", l = (n - 1) / 4, r = n / 4, t = 0, b = 1, asp = 1 }
+    elseif slot == "wp" then return { tex = MEDIA .. "tf_wp", l = 0, r = 1, t = 0, b = 0.75, asp = 0.667, wanted = WANTED[id] }
+    elseif slot == "ct" then return { tex = MEDIA .. "tf_ct_" .. id, l = 0, r = 1, t = 0, b = 1, asp = 1 }
     elseif slot == "ns" then
-        local l, r, t, b = cell(4, 2, 1); return { tex = MEDIA .. "tf_ns.tga", l = l, r = r, t = t, b = b, asp = 1, tint = TINT[id] }
+        local l, r, t, b = cell(4, 2, 1); return { tex = MEDIA .. "tf_ns", l = l, r = r, t = t, b = b, asp = 1, tint = TINT[id] }
     elseif slot == "sh" then
         local l, r, t, b = cell(4, 2, tonumber(id) or 1)
         local c, rr = ((tonumber(id) or 1) - 1) % 3, floor(((tonumber(id) or 1) - 1) / 3)
-        return { tex = MEDIA .. "tf_sh.tga", l = c / 4, r = (c + 1) / 4, t = rr / 2, b = (rr + 1) / 2, asp = 1 }
-    elseif slot == "pb" then return { tex = MEDIA .. "tf_pb_" .. id .. ".tga", l = 0, r = 1, t = 0, b = 1, asp = 2 }
+        return { tex = MEDIA .. "tf_sh", l = c / 4, r = (c + 1) / 4, t = rr / 2, b = (rr + 1) / 2, asp = 1 }
+    elseif slot == "pb" then return { tex = MEDIA .. "tf_pb_" .. id, l = 0, r = 1, t = 0, b = 1, asp = 2 }
     elseif slot == "mc" then
-        return { tex = MEDIA .. "tf_mc_" .. id .. ".tga", l = 0, r = 0.25, t = 0, b = 0.5, asp = 1 }
+        return { tex = MEDIA .. "tf_mc_" .. id, l = 0, r = 0.25, t = 0, b = 0.5, asp = 1 }
     end
 end
 -- mascots and handshakes are laid out 3 across inside a 4-wide sheet
@@ -87,7 +87,7 @@ local function state(host)
     return s
 end
 local function setTex(t, file, l, r, tt, b)
-    t:SetTexture(MEDIA .. file .. ".tga"); t:SetTexCoord(l or 0, r or 1, tt or 0, b or 1)
+    t:SetTexture(MEDIA .. file); t:SetTexCoord(l or 0, r or 1, tt or 0, b or 1)
 end
 -- cover-crop: show a texture of content aspect `ac` inside a w x h box without stretching
 local function cover(tex, ac, w, h)
@@ -118,7 +118,7 @@ local function newParticleLayer(parent, anchor, w, h, theme, mode, ttl, count)
         sp.size = size * (0.6 + random() * 0.8) * (L.mode == "rush" and 1.9 or 1)
         sp.cell = random(1, cnt)
         local l, r, t, b = cell(4, 2, sp.cell)
-        sp.tex:SetTexture(MEDIA .. "tf_pf_" .. theme .. ".tga"); sp.tex:SetTexCoord(l, r, t, b)
+        sp.tex:SetTexture(MEDIA .. "tf_pf_" .. theme); sp.tex:SetTexCoord(l, r, t, b)
         sp.tex:SetSize(sp.size, sp.size)
         sp.life = 0; sp.dur = 3 + random() * 3
         sp.sway = random() * 6; sp.rate = 0.8 + random() * 1.4
@@ -191,7 +191,7 @@ local function playFrames(parent, anchor, file, size, dur, tint, dx, dy)
     local f = CreateFrame("Frame", nil, parent)
     f:SetFrameStrata("FULLSCREEN_DIALOG"); f:SetFrameLevel(parent:GetFrameLevel() + 40); f:EnableMouse(false)
     f:SetSize(size, size); f:SetPoint("CENTER", anchor, "CENTER", dx or 0, dy or 0)
-    local t = f:CreateTexture(nil, "OVERLAY"); t:SetAllPoints(); t:SetTexture(MEDIA .. "tf_en_" .. file .. ".tga")
+    local t = f:CreateTexture(nil, "OVERLAY"); t:SetAllPoints(); t:SetTexture(MEDIA .. "tf_en_" .. file)
     if tint then t:SetVertexColor(tint[1], tint[2], tint[3]) end
     f.t0 = now()
     f:SetScript("OnUpdate", function(self)
@@ -278,7 +278,7 @@ local function edgeGlow(host, s, id)
     g:SetFrameLevel(host:GetFrameLevel() + 1); g:EnableMouse(false); g:SetAllPoints(host)
     local E, K, O = 0.16, 40, 14   -- source edge, drawn corner size, how far out the line sits
     local function piece(l, r, t, b, p1, p2, x1, y1, x2, y2, w, h)
-        local tx = g:CreateTexture(nil, "OVERLAY"); tx:SetTexture(MEDIA .. "tf_eg.tga"); tx:SetTexCoord(l, r, t, b)
+        local tx = g:CreateTexture(nil, "OVERLAY"); tx:SetTexture(MEDIA .. "tf_eg"); tx:SetTexCoord(l, r, t, b)
         tx:SetVertexColor(col[1], col[2], col[3]); tx:SetBlendMode("ADD")
         tx:SetPoint(p1, g, p1, x1, y1)
         if p2 then tx:SetPoint(p2, g, p2, x2, y2) end
@@ -323,7 +323,7 @@ local function wantedPoster(host, s, id, anchor, nm)
     f:SetSize(pw, ph); f:EnableMouse(true)
     local pa = (s.spec and s.spec.posterPoint) or { anchor or host, "TOPRIGHT", -6, -10 }
     f:SetPoint("TOPLEFT", pa[1], pa[2], pa[3], pa[4])
-    local t = f:CreateTexture(nil, "ARTWORK"); t:SetAllPoints(); t:SetTexture(MEDIA .. "tf_wp.tga"); t:SetTexCoord(0, 1, 0, 0.75)
+    local t = f:CreateTexture(nil, "ARTWORK"); t:SetAllPoints(); t:SetTexture(MEDIA .. "tf_wp"); t:SetTexCoord(0, 1, 0, 0.75)
     local FN = (GuildOS.Art and GuildOS.Art.FONTS) or {}
     local CAPS, CAPSB, ITAL = FN.caps or STANDARD_TEXT_FONT, FN.capsBold or FN.caps or STANDARD_TEXT_FONT, FN.italic or STANDARD_TEXT_FONT
     -- one line (or wrapped lines) of lettering; y is the share of the poster's height from the top, size is in
@@ -379,9 +379,9 @@ local function flame(host, s, id, portrait, selfStreak)
     local f = CreateFrame("Frame", nil, host)
     f:SetFrameStrata("FULLSCREEN_DIALOG"); f:SetFrameLevel(host:GetFrameLevel() + 60); f:SetSize(SZ, SZ); f:EnableMouse(true)
     f:SetPoint("BOTTOMRIGHT", portrait, "BOTTOMRIGHT", 22, -14)
-    local glow = f:CreateTexture(nil, "BACKGROUND"); glow:SetTexture(MEDIA .. "tf_sf.tga"); glow:SetTexCoord((n - 1) / 4, n / 4, 0, 1)
+    local glow = f:CreateTexture(nil, "BACKGROUND"); glow:SetTexture(MEDIA .. "tf_sf"); glow:SetTexCoord((n - 1) / 4, n / 4, 0, 1)
     glow:SetBlendMode("ADD"); glow:SetPoint("CENTER"); glow:SetSize(SZ * 1.5, SZ * 1.5); glow:SetAlpha(0.35)
-    local t = f:CreateTexture(nil, "OVERLAY"); t:SetAllPoints(); t:SetTexture(MEDIA .. "tf_sf.tga"); t:SetTexCoord((n - 1) / 4, n / 4, 0, 1)
+    local t = f:CreateTexture(nil, "OVERLAY"); t:SetAllPoints(); t:SetTexture(MEDIA .. "tf_sf"); t:SetTexCoord((n - 1) / 4, n / 4, 0, 1)
     f.t0 = random() * 4
     f:SetScript("OnUpdate", function(self)
         local tt = now() + self.t0
@@ -409,7 +409,7 @@ local function nameSparkle(host, s, id, nameFS)
     f:SetFrameStrata("FULLSCREEN_DIALOG"); f:SetFrameLevel(host:GetFrameLevel() + 62); f:EnableMouse(false); f:SetSize(10, 10)
     local ts = {}
     for i = 1, 3 do
-        local t = f:CreateTexture(nil, "OVERLAY"); t:SetTexture(MEDIA .. "tf_ns.tga"); t:SetVertexColor(col[1], col[2], col[3]); t:SetBlendMode("ADD")
+        local t = f:CreateTexture(nil, "OVERLAY"); t:SetTexture(MEDIA .. "tf_ns"); t:SetVertexColor(col[1], col[2], col[3]); t:SetBlendMode("ADD")
         local l, r, tt, b = cell(4, 2, random(1, 8)); t:SetTexCoord(l, r, tt, b); t:SetAlpha(0); ts[i] = t
     end
     f.t0 = now() + random() * 2
@@ -470,7 +470,7 @@ local function barSkin(bar, s, id)
         sk.t = sk:CreateTexture(nil, "ARTWORK", nil, 3); sk.t:SetPoint("TOPLEFT", 1, -1); sk.t:SetPoint("BOTTOMLEFT", 1, 1)
         bar.__nbSkin = sk
     end
-    sk.t:SetTexture(MEDIA .. "tf_nb_" .. id .. ".tga")
+    sk.t:SetTexture(MEDIA .. "tf_nb_" .. id)
     sk.id = id; sk:Show()
     sk.acc = 1
     sk:SetScript("OnUpdate", function(self, dt)
@@ -500,7 +500,7 @@ local function handshake(host, s, id, portrait)
     local l, r, t, bt = cell3(n)
     local pop = CreateFrame("Frame", nil, host); pop:SetFrameStrata(host:GetFrameStrata()); pop:SetFrameLevel(host:GetFrameLevel() + 41); pop:EnableMouse(false)
     pop:SetSize(64, 64); pop:SetPoint("BOTTOM", portrait, "TOP", 0, 4); pop:Hide()
-    local pt = pop:CreateTexture(nil, "OVERLAY"); pt:SetAllPoints(); pt:SetTexture(MEDIA .. "tf_sh.tga"); pt:SetTexCoord(l, r, t, bt)
+    local pt = pop:CreateTexture(nil, "OVERLAY"); pt:SetAllPoints(); pt:SetTexture(MEDIA .. "tf_sh"); pt:SetTexCoord(l, r, t, bt)
     b:SetScript("OnClick", function() pop.t0 = now(); pop:Show() end)
     b:SetScript("OnEnter", function(self) if GameTooltip then GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText("Click for a secret handshake", 1, 0.82, 0.3); GameTooltip:Show() end end)
     b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
@@ -521,7 +521,7 @@ local function mascot(host, s, id, anchorSpec, portrait, size)
     f:SetFrameStrata("FULLSCREEN_DIALOG"); f:SetFrameLevel(host:GetFrameLevel() + 58); f:SetSize(SZ, SZ)
     local a = anchorSpec or { portrait, "BOTTOMRIGHT", "BOTTOMRIGHT", 26, -14 }
     f:SetPoint(a[2], a[1], a[3], a[4], a[5])
-    local t = f:CreateTexture(nil, "OVERLAY"); t:SetAllPoints(); t:SetTexture(MEDIA .. "tf_mc_" .. id .. ".tga")
+    local t = f:CreateTexture(nil, "OVERLAY"); t:SetAllPoints(); t:SetTexture(MEDIA .. "tf_mc_" .. id)
     local function pose(i) local l, r, tt, b = cell3(i); t:SetTexCoord(l, r, tt, b) end
     pose(1)
     local t0 = now() + random() * 5
@@ -686,7 +686,7 @@ function TF:Apply(spec)
         if not s.bgTex then s.bgTex = bgHost:CreateTexture(nil, "ARTWORK", nil, -8); s.bgDim = bgHost:CreateTexture(nil, "ARTWORK", nil, -7) end
         local t = s.bgTex
         t:ClearAllPoints(); t:SetPoint("TOPLEFT", bgHost, "TOPLEFT", 8, -8); t:SetPoint("BOTTOMRIGHT", bgHost, "BOTTOMRIGHT", -8, 8)
-        t:SetTexture(MEDIA .. bgFile .. ".tga")
+        t:SetTexture(MEDIA .. bgFile)
         if bgFile:find("tf_ct_") then ac = 1.0 end
         cover(t, ac, (bgHost.GetWidth and bgHost:GetWidth()) or 0, (bgHost.GetHeight and bgHost:GetHeight()) or 0)
         t:SetAlpha(fx.pb and 0.55 or 0.40); t:Show()

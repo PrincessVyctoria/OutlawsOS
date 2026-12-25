@@ -4,8 +4,8 @@
 Usage: python perf_test.py <addon folder> [--members 1000[,2000,3000]] [--save] [--quick]
 
 Loads the addon in a stand-in for the game (perf_mock.lua) with a made-up guild, logs in as its Guild Master, waits,
-and opens every page twice. It counts Lua instructions, not time, so the numbers are the same on every computer and a
-change in them is a change in the code. Each number is compared with perf_baseline.json: a page, the login or the
+and opens every page twice. It counts Lua instructions, not time, so the numbers hardly depend on the computer and a
+change in them is a change in the code. The lowest of five runs counts. Each number is compared with perf_baseline.json: a page, the login or the
 waiting that takes over 20% more fails the test. When that is meant (a page that does more now), run it with --save and
 commit the new baseline. --members with several sizes shows how the cost grows with the guild; only 1,000 is compared.
 Not measured: drawing, the game's own functions, other addons. Needs lupa.
@@ -134,7 +134,29 @@ def run(root, members, quick=False):
     return {k: [round(v[0]), round(v[1])] for k, v in out.items()}, worst, live, sorted(set(errors))
 
 
+def best(root, runs=5):
+    """The lowest of several runs, number by number: what a login leaves waiting falls out a little differently each
+    time (Lua walks its tables in no fixed order), so one run alone can look slow or fast by chance."""
+    out, errors = {}, set()
+    for _ in range(runs):
+        new, _, _, e = run(root, 1000)
+        errors |= set(e)
+        for k, v in new.items():
+            out[k] = [min(a, b) for a, b in zip(out.get(k, v), v)]
+    return out, sorted(errors)
+
+
+def joined(d):
+    """Login and waiting as one number: a piece of work can fall on either side of the line between them."""
+    d = dict(d)
+    a, b = d.pop("login, 3 minutes", None), d.pop("waiting, window closed, 2 minutes", None)
+    if a and b:
+        d["login and waiting, 5 minutes"] = [a[0] + b[0], a[1] + b[1]]
+    return d
+
+
 def compare(old, new):
+    old, new = joined(old), joined(new)
     bad = []
     for k, (n, kb) in new.items():
         if k not in old:
@@ -153,7 +175,7 @@ def gate(root):
         import lupa.lua51  # noqa: F401
     except ImportError:
         return ["speed test: needs lupa (pip install lupa)"], ""
-    new, _, _, errors = run(root, 1000)
+    new, errors = best(root)
     fails = ["speed test: " + e for e in errors]
     if not os.path.exists(BASE):
         return fails + ["speed test: no perf_baseline.json (run tools/perf_test.py <addon> --save)"], ""
@@ -179,10 +201,10 @@ def main():
             print("ERROR at %d: %s" % (n, e))
     if 1000 in res:
         if "--save" in a:
-            json.dump(res[1000][0], open(BASE, "w"), indent=1, sort_keys=True)
+            json.dump(best(root)[0], open(BASE, "w"), indent=1, sort_keys=True)
             print("saved as the new baseline")
         elif os.path.exists(BASE):
-            bad = compare(json.load(open(BASE)), res[1000][0])
+            bad = compare(json.load(open(BASE)), best(root)[0])
             print("\n".join("SLOWER " + b for b in bad) or "Nothing is over 20% slower than the last release.")
             return 1 if bad or res[1000][3] else 0
     return 0

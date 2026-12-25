@@ -8,7 +8,7 @@ local Art = {}
 GuildOS.Art = Art
 
 local MEDIA = "Interface\\AddOns\\OutlawOS\\Media\\"
-local function tex(name) return MEDIA .. name .. ".tga" end
+local function tex(name) return MEDIA .. (name == "medal_gazette" and "medal_guild" or name) end
 local UI = GuildOS.UI
 
 function Art.Active()
@@ -17,7 +17,7 @@ end
 
 -- The tab icon for each feature (by id); a tab without one keeps its text alone.
 local TAB_ICON = {
-    home = "navicon_home", roster = "navicon_ledger", guild = "navicon_feather", groups = "navicon_recruit",
+    home = "navicon_home", roster = "navicon_ledger", guild = "icon_feather", groups = "navicon_recruit",
     bank = "navicon_bank", raids = "navicon_raid", loot = "navicon_raffle", shop = "navicon_shop", recruitment = "navicon_recruit",
     web = "navicon_web", settings = "navicon_settings",
     recipes = "navicon_crafts", market = "navicon_market", mychar = "navicon_mychar",
@@ -33,8 +33,8 @@ function Art.RowIcon(sub) return tex(ROW_ICON[sub] or "icon_activity") end
 
 -- The brass medallion behind each card's feature icon (the mockup's panel headers).
 local MEDAL = {
-    icon_calendar = "medal_upcoming", icon_raid = "medal_raids", icon_activity = "medal_activity",
-    icon_recruit = "medal_guild", icon_raffle = "medal_events", icon_ledger = "medal_gazette", icon_chat = "medal_chat",
+    icon_calendar = "medal_guild", icon_raid = "medal_guild", icon_activity = "medal_guild",
+    icon_recruit = "medal_guild", icon_raffle = "medal_guild", icon_ledger = "medal_gazette", icon_chat = "medal_guild",
 }
 
 -- Brass corners: one texture, flipped for the other three corners.
@@ -336,7 +336,7 @@ function Art.Tavern(card)
     local glows = {}
     for i, lp in ipairs(LAMPS) do
         local g = card:CreateTexture(nil, "BACKGROUND", nil, 4)
-        g:SetTexture("Interface\\AddOns\\OutlawOS\\Media\\mt_slot_glow.tga"); g:SetBlendMode("ADD"); g:SetVertexColor(1, 0.72, 0.3, 0.5)
+        g:SetTexture("Interface\\AddOns\\OutlawOS\\Media\\mt_slot_glow"); g:SetBlendMode("ADD"); g:SetVertexColor(1, 0.72, 0.3, 0.5)
         glows[i] = g
     end
     local UV = { 0, 1, 0, 1 }

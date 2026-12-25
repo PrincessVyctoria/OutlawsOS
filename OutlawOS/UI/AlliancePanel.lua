@@ -786,7 +786,7 @@ local AL_GOLD = { 0.98, 0.82, 0.42 }
 local function alSkin(frame, name, h, tall)
     local a = AL[name]
     local f = h / a.h
-    local path = AL_MEDIA .. name .. ".tga"
+    local path = AL_MEDIA .. name
     local cw, rw = a.cl * f, a.cr * f
     local mid = frame:CreateTexture(nil, "BACKGROUND")
     mid:SetTexture(path)
@@ -840,7 +840,7 @@ local function alButton(parent, text, w, h, atlas, opts)
     b.label:SetShadowOffset(opts.dark and 0 or 1, opts.dark and 0 or -1)
     if opts.caret then
         b.caret = b:CreateTexture(nil, "OVERLAY")
-        b.caret:SetTexture(AL_MEDIA .. "al_caret.tga")
+        b.caret:SetTexture(AL_MEDIA .. "al_caret")
         b.caret:SetSize(14, 9.5)
         b.caret:SetPoint("RIGHT", -9, 0)
     end
@@ -948,7 +948,7 @@ local function BuildChat(panel)
     local statusDot = panel:CreateTexture(nil, "ARTWORK")
     statusDot:SetSize(12, 12)
     statusDot:SetPoint("LEFT", panel, "TOPLEFT", 2, -(STATUS_Y + 9))
-    statusDot:SetTexture(AL_MEDIA .. "status_ok.tga")
+    statusDot:SetTexture(AL_MEDIA .. "status_ok")
     local status = UI:CreateText(panel, "", 14, 0.45, 0.82, 0.16)
     status:SetPoint("LEFT", statusDot, "RIGHT", 7, 0)
 
@@ -1033,7 +1033,7 @@ local function BuildChat(panel)
     upBtn:SetPoint("BOTTOMLEFT", 0, 0)
     local upTex = upBtn:CreateTexture(nil, "BACKGROUND")
     upTex:SetAllPoints()
-    upTex:SetTexture(AL_MEDIA .. "al_up.tga")
+    upTex:SetTexture(AL_MEDIA .. "al_up")
     upBtn:SetScript("OnEnter", function(self)
         upTex:SetVertexColor(1, 0.9, 0.7)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -1061,7 +1061,7 @@ local function BuildChat(panel)
         bg:SetAllPoints()
         bg:SetColorTexture(1, 0.85, 0.5, 0.07)
         local arrow = bar:CreateTexture(nil, "ARTWORK")
-        arrow:SetTexture(AL_MEDIA .. "al_up.tga")
+        arrow:SetTexture(AL_MEDIA .. "al_up")
         arrow:SetSize(20, 20)
         arrow:SetPoint("LEFT", 6, 0)
         local txt = UI:CreateText(bar, "", 13, 0.85, 0.8, 0.7)
@@ -1464,13 +1464,13 @@ local function BuildChat(panel)
             or (chat:Prefs().chat and L["connecting..."] or L["not connected"]))
         if connected then
             status:SetTextColor(0.45, 0.82, 0.16)
-            statusDot:SetTexture(AL_MEDIA .. "status_ok.tga")
+            statusDot:SetTexture(AL_MEDIA .. "status_ok")
         elseif chat:Prefs().chat then
             status:SetTextColor(0.95, 0.75, 0.25)
-            statusDot:SetTexture(AL_MEDIA .. "status_warn.tga")
+            statusDot:SetTexture(AL_MEDIA .. "status_warn")
         else
             status:SetTextColor(0.85, 0.40, 0.32)
-            statusDot:SetTexture(AL_MEDIA .. "status_error.tga")
+            statusDot:SetTexture(AL_MEDIA .. "status_error")
         end
 
         -- The filter button names the guild it narrows to. A guild that has left the pact drops out of it.

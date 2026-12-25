@@ -642,14 +642,14 @@ function T:Build()
     local f = CreateFrame("Frame", "OutlawOSTable", UIParent)
     f:SetSize(WW, WH); f:SetPoint("CENTER", 0, 60); f:SetFrameStrata("DIALOG"); f:SetMovable(true); f:EnableMouse(true)
     f:RegisterForDrag("LeftButton"); f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
-    f.bg = f:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints(); f.bg:SetTexture(MEDIA .. "mk_tb_table.tga")
+    f.bg = f:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints(); f.bg:SetTexture(MEDIA .. "mk_tb_table")
     f.dim = f:CreateTexture(nil, "BACKGROUND", nil, 1); f.dim:SetAllPoints(); f.dim:SetColorTexture(0, 0, 0, 0.22)
     f.title = label(f, 24, GOLD, "CENTER"); f.title:SetPoint("TOP", 0, -26); f.title:SetWidth(520)
     f.status = label(f, 14, IVORY, "CENTER"); f.status:SetPoint("TOP", f.title, "BOTTOM", 0, -6); f.status:SetWidth(520); f.status:SetWordWrap(true)
     f.close = button(f, "Leave Table", 140, 34, "dark"); f.close:SetPoint("BOTTOM", 0, 42)
-    f.lamp = f:CreateTexture(nil, "ARTWORK", nil, 3); f.lamp:SetTexture(MEDIA .. "mk_tb_glow.tga"); f.lamp:SetBlendMode("ADD")
+    f.lamp = f:CreateTexture(nil, "ARTWORK", nil, 3); f.lamp:SetTexture(MEDIA .. "mk_tb_glow"); f.lamp:SetBlendMode("ADD")
     f.lamp:SetPoint("CENTER", f, "TOPLEFT", 47, -56); f.lamp:SetSize(120, 120)
-    f.flame = f:CreateTexture(nil, "ARTWORK", nil, 4); f.flame:SetTexture(MEDIA .. "mk_tb_flame.tga"); f.flame:SetBlendMode("ADD")
+    f.flame = f:CreateTexture(nil, "ARTWORK", nil, 4); f.flame:SetTexture(MEDIA .. "mk_tb_flame"); f.flame:SetBlendMode("ADD")
     f.flame:SetPoint("CENTER", f, "TOPLEFT", 47, -54); f.flame:SetSize(92, 92); f.flame:SetTexCoord(0, 0.25, 0, 0.5)
     f.close:SetScript("OnClick", function() T:Close(true) end)
     f.accept = button(f, "Sit down", 150, 38, "gold"); f.accept:SetPoint("CENTER", -90, -40)
@@ -701,30 +701,30 @@ function T:Build()
         local t = { tex = f.area:CreateTexture(nil, "ARTWORK"), ico = f.area:CreateTexture(nil, "ARTWORK", nil, 1),
             v = label(f.area, 26, { 0.12, 0.06, 0.02 }, "CENTER"), nm = label(f.area, 14, GOLD, "CENTER"), net = label(f.area, 12, SOFT, "CENTER"),
             ring = f.area:CreateTexture(nil, "OVERLAY"), smoke = f.area:CreateTexture(nil, "OVERLAY") }
-        t.tex:SetTexture(MEDIA .. "mk_tb_dsheet.tga")
-        t.ring:SetTexture(MEDIA .. "mk_tb_ring.tga"); t.ring:SetBlendMode("ADD")
-        t.smoke:SetTexture(MEDIA .. "mk_tb_smoke.tga")
+        t.tex:SetTexture(MEDIA .. "mk_tb_dsheet")
+        t.ring:SetTexture(MEDIA .. "mk_tb_ring"); t.ring:SetBlendMode("ADD")
+        t.smoke:SetTexture(MEDIA .. "mk_tb_smoke")
         f.tiles[i] = t
     end
-    f.banA = f.area:CreateTexture(nil, "ARTWORK"); f.banA:SetTexture(MEDIA .. "mk_tb_banA.tga")
-    f.banB = f.area:CreateTexture(nil, "ARTWORK"); f.banB:SetTexture(MEDIA .. "mk_tb_banB.tga")
-    f.chainA = f.area:CreateTexture(nil, "ARTWORK", nil, -1); f.chainA:SetTexture(MEDIA .. "mk_tb_chain.tga")
-    f.chainB = f.area:CreateTexture(nil, "ARTWORK", nil, -1); f.chainB:SetTexture(MEDIA .. "mk_tb_chain.tga")
-    f.pot = f.area:CreateTexture(nil, "ARTWORK"); f.pot:SetTexture(MEDIA .. "mk_tb_pot.tga")
-    f.boxc = f.area:CreateTexture(nil, "ARTWORK"); f.boxc:SetTexture(MEDIA .. "mk_tb_box_c.tga")
-    f.boxo = f.area:CreateTexture(nil, "ARTWORK"); f.boxo:SetTexture(MEDIA .. "mk_tb_box_o.tga")
-    f.rays = f.area:CreateTexture(nil, "BORDER"); f.rays:SetTexture(MEDIA .. "mk_tb_rays.tga"); f.rays:SetBlendMode("ADD")
+    f.banA = f.area:CreateTexture(nil, "ARTWORK"); f.banA:SetTexture(MEDIA .. "mk_tb_banA")
+    f.banB = f.area:CreateTexture(nil, "ARTWORK"); f.banB:SetTexture(MEDIA .. "mk_tb_banB")
+    f.chainA = f.area:CreateTexture(nil, "ARTWORK", nil, -1); f.chainA:SetTexture(MEDIA .. "mk_tb_chain")
+    f.chainB = f.area:CreateTexture(nil, "ARTWORK", nil, -1); f.chainB:SetTexture(MEDIA .. "mk_tb_chain")
+    f.pot = f.area:CreateTexture(nil, "ARTWORK"); f.pot:SetTexture(MEDIA .. "mk_tb_pot")
+    f.boxc = f.area:CreateTexture(nil, "ARTWORK"); f.boxc:SetTexture(MEDIA .. "mk_tb_box_c")
+    f.boxo = f.area:CreateTexture(nil, "ARTWORK"); f.boxo:SetTexture(MEDIA .. "mk_tb_box_o")
+    f.rays = f.area:CreateTexture(nil, "BORDER"); f.rays:SetTexture(MEDIA .. "mk_tb_rays"); f.rays:SetBlendMode("ADD")
     f.target = label(f.area, 24, { 0.20, 0.10, 0.03 }, "CENTER")
-    f.burst = f.area:CreateTexture(nil, "OVERLAY", nil, 2); f.burst:SetTexture(MEDIA .. "mk_tb_i_burst.tga"); f.burst:SetBlendMode("ADD")
-    f.confetti = f.area:CreateTexture(nil, "OVERLAY", nil, 3); f.confetti:SetTexture(MEDIA .. "mk_tb_confetti.tga")
+    f.burst = f.area:CreateTexture(nil, "OVERLAY", nil, 2); f.burst:SetTexture(MEDIA .. "mk_tb_i_burst"); f.burst:SetBlendMode("ADD")
+    f.confetti = f.area:CreateTexture(nil, "OVERLAY", nil, 3); f.confetti:SetTexture(MEDIA .. "mk_tb_confetti")
     f.fly = {}
-    for i = 1, 5 do local c = f.area:CreateTexture(nil, "OVERLAY", nil, 2); c:SetTexture(MEDIA .. "mk_tb_star.tga"); f.fly[i] = c end
+    for i = 1, 5 do local c = f.area:CreateTexture(nil, "OVERLAY", nil, 2); c:SetTexture(MEDIA .. "mk_tb_star"); f.fly[i] = c end
     f.sparks = {}
-    for i = 1, 3 do local c = f.area:CreateTexture(nil, "OVERLAY", nil, 3); c:SetTexture(MEDIA .. "mk_tb_spark.tga"); c:SetBlendMode("ADD"); f.sparks[i] = c end
+    for i = 1, 3 do local c = f.area:CreateTexture(nil, "OVERLAY", nil, 3); c:SetTexture(MEDIA .. "mk_tb_spark"); c:SetBlendMode("ADD"); f.sparks[i] = c end
     f.chIcons = {}
     for i = 1, 3 do f.chIcons[i] = f:CreateTexture(nil, "ARTWORK") end
-    f.coin = f.area:CreateTexture(nil, "ARTWORK"); f.coin:SetTexture(MEDIA .. "mk_tb_coin_h.tga"); f.coin:SetSize(130, 130)
-    f.cup = f.area:CreateTexture(nil, "OVERLAY"); f.cup:SetTexture(MEDIA .. "mk_tb_cupsheet.tga"); f.cup:SetSize(210, 210)
+    f.coin = f.area:CreateTexture(nil, "ARTWORK"); f.coin:SetTexture(MEDIA .. "mk_tb_coin_h"); f.coin:SetSize(130, 130)
+    f.cup = f.area:CreateTexture(nil, "OVERLAY"); f.cup:SetTexture(MEDIA .. "mk_tb_cupsheet"); f.cup:SetSize(210, 210)
     f.center = label(f.area, 18, GOLD, "CENTER"); f.center:SetWidth(520)
     f.result = label(f.area, 22, GOLD, "CENTER"); f.result:SetPoint("BOTTOM", 0, 88); f.result:SetWidth(560)
     f.want = label(f.area, 13, SOFT, "CENTER"); f.want:SetPoint("BOTTOM", 0, 124); f.want:SetWidth(560)
@@ -829,7 +829,7 @@ function T:Paint()
     for _, b in ipairs(f.choices) do b:Hide() end
     f.guessBox:Hide(); f.guessBg:Hide(); f.guessGo:Hide()
     f.coin:Hide(); f.cup:Hide(); f.center:SetText("")
-    f.boxc:SetTexture(MEDIA .. (s.myGame == "wolf" and "mk_tb_wolfsheet.tga" or "mk_tb_box_c.tga"))
+    f.boxc:SetTexture(MEDIA .. (s.myGame == "wolf" and "mk_tb_wolfsheet" or "mk_tb_box_c"))
     if s.myGame == "wolf" then f.boxc:SetTexCoord(0, 0.25, 0, 0.5) else f.boxc:SetTexCoord(0, 1, 0, 1) end
     for _, o in ipairs({ f.banA, f.banB, f.chainA, f.chainB }) do o:Hide() end
     for _, o in ipairs({ f.pot, f.boxc, f.boxo, f.rays, f.target, f.burst, f.confetti }) do o:Hide() end
@@ -870,11 +870,11 @@ function T:Paint()
             f.choiceL:SetText("Call it!")
             for i = 1, 2 do
                 local b = f.choices[i]; b:Show(); b.value = i; b.label:SetText(T.SIDES[i]); b:ClearAllPoints(); b:SetPoint("CENTER", (i - 1.5) * 150, -50)
-                local ic = f.chIcons[i]; ic:SetTexture(MEDIA .. (i == 1 and "mk_tb_coin_h.tga" or "mk_tb_coin_t.tga")); ic:SetSize(96, 96); ic:ClearAllPoints(); ic:SetPoint("CENTER", f, "CENTER", (i - 1.5) * 150, 30); ic:Show()
+                local ic = f.chIcons[i]; ic:SetTexture(MEDIA .. (i == 1 and "mk_tb_coin_h" or "mk_tb_coin_t")); ic:SetSize(96, 96); ic:ClearAllPoints(); ic:SetPoint("CENTER", f, "CENTER", (i - 1.5) * 150, 30); ic:Show()
             end
         elseif s.myGame == "rps" then
             f.choiceL:SetText("Choose in secret")
-            local icons = { "mk_tb_i_dagger.tga", "mk_tb_i_cloak.tga", "mk_tb_i_pick.tga" }
+            local icons = { "mk_tb_i_dagger", "mk_tb_i_cloak", "mk_tb_i_pick" }
             for i = 1, 3 do
                 local b = f.choices[i]; b:Show(); b.value = i; b.label:SetText(T.RPS[i]); b:ClearAllPoints(); b:SetPoint("CENTER", (i - 2) * 150, -50)
                 local ic = f.chIcons[i]; ic:SetTexture(MEDIA .. icons[i]); ic:SetSize(96, 96); ic:ClearAllPoints(); ic:SetPoint("CENTER", f, "CENTER", (i - 2) * 150, 30); ic:Show()
@@ -911,7 +911,7 @@ function T:Paint()
     end
 end
 
-local ICONS = { "mk_tb_i_dagger.tga", "mk_tb_i_cloak.tga", "mk_tb_i_pick.tga" }
+local ICONS = { "mk_tb_i_dagger", "mk_tb_i_cloak", "mk_tb_i_pick" }
 local floor, sin, cos, abs, min, max = math.floor, math.sin, math.cos, math.abs, math.min, math.max
 
 local function cell(tex, cols, rows, i)
@@ -1027,11 +1027,11 @@ function T:Tick(el)
         local arc = 80 * 4 * k * (1 - k)
         c:SetPoint("CENTER", f, "CENTER", 0, 10 + arc)
         if k < 0.72 then
-            c:SetTexture(MEDIA .. "mk_tb_csheet.tga"); cell(c, 4, 2, floor(k * 30) % 8); c:SetSize(150, 150)
+            c:SetTexture(MEDIA .. "mk_tb_csheet"); cell(c, 4, 2, floor(k * 30) % 8); c:SetSize(150, 150)
         else
             -- landing: the real face turns up out of the spin
             once(s, "land", "coin_land")
-            c:SetTexture(MEDIA .. (r.face == 1 and "mk_tb_coin_h.tga" or "mk_tb_coin_t.tga")); plain(c)
+            c:SetTexture(MEDIA .. (r.face == 1 and "mk_tb_coin_h" or "mk_tb_coin_t")); plain(c)
             local u = min(1, (k - 0.72) / 0.22)
             c:SetSize(max(8, 130 * u), 130)
         end

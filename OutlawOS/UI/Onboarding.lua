@@ -30,7 +30,7 @@ local PAPER = { 0.96, 0.94, 0.88 }
 local DARK  = { 0.16, 0.09, 0.02 }
 local GREY  = { 0.62, 0.60, 0.55 }
 
-local function tex(name) return MEDIA .. name .. ".tga" end
+local function tex(name) return MEDIA .. name end
 
 -- The steps. `art` is the banner panel (ob_art<N>). The first step is the style step: it is the mockup's.
 local STEPS = {

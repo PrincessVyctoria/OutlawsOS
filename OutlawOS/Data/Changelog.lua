@@ -5,8 +5,9 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "2.39.00",
-    text = [[Officers: the weekly backup no longer freezes the game after login.
+    version = "2.40.00",
+    text = [[Much smaller: under 100 MB on disk instead of over 500. Delete your old OutlawOS folder before you put this one in, then fully restart WoW.
+Officers: the weekly backup no longer freezes the game after login.
 Smaller saved data. The cleanup window (Settings > Data and support) finds more old data, and opens by itself when a lot has gathered. Nothing goes unless you say so.
 Faster login and smoother play: less loaded at login, officers no longer repeat each other, pop-ups wait for combat to end. New: /outlawos speed shows how your game ran each month.
 - NEW: tell us what you enjoy in Settings > Profile. Much lighter with the window open. Polls that closed while you were away show their votes.
@@ -14,6 +15,5 @@ Faster login and smoother play: less loaded at login, officers no longer repeat 
 - Officers: your own numbers in Inner Circle > People > Officer Activity, and a meeting report ready to copy.
 - NEW: leave a thank-you on a guildmate's card. See who still needs the Drakefire Amulet in Raids > Audit. Bounty Board claims fill themselves in.
 - Lighter: OutlawOS waits during boss fights, slows down when your frames drop, and has a Low-Power Mode (Settings > Interface). Settings > Data can clean up old data.
-- NEW: Report a Problem. Click the bug icon in the window's corner to report a bug, lag or an idea. You hear back when it is fixed.
-- Text boxes scroll, grayed-out buttons say why, pages you can't use are hidden, Settings has Reset this page, new pages show a one-line tip.]],
+- NEW: Report a Problem. Click the bug icon in the window's corner to report a bug, lag or an idea. You hear back when it is fixed.]],
 }

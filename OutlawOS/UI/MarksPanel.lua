@@ -62,7 +62,7 @@ end
 local function setArt(tex, k)
     local a = ART[k]
     if not a then tex:SetColorTexture(0.2, 0.15, 0.08, 0.8); return end
-    tex:SetTexture(MEDIA .. a[5] .. ".tga"); tex:SetTexCoord(0, a[1] / a[3], 0, a[2] / a[4])
+    tex:SetTexture(MEDIA .. a[5]); tex:SetTexCoord(0, a[1] / a[3], 0, a[2] / a[4])
 end
 local function artTex(parent, k, w, h, layer)
     local t = parent:CreateTexture(nil, layer or "ARTWORK")
@@ -72,7 +72,7 @@ local function artTex(parent, k, w, h, layer)
 end
 local function pic(parent, file, layer, sub)
     local t = parent:CreateTexture(nil, layer or "ARTWORK", nil, sub or 0)
-    t:SetTexture(MEDIA .. file .. ".tga")
+    t:SetTexture(MEDIA .. file)
     return t
 end
 
@@ -107,7 +107,7 @@ local function nine(parent, skin, d, layer, sub)
         local xs, ys = { 0, ix / W, (w - ix) / W, w / W }, { 0, iy / H, (h - iy) / H, h / H }
         for _, t in ipairs(self.tex) do
             local r, c = t.r, t.c
-            t:SetTexture(MEDIA .. a[5] .. ".tga")
+            t:SetTexture(MEDIA .. a[5])
             t:SetTexCoord(xs[c], xs[c + 1], ys[r], ys[r + 1])
             t:ClearAllPoints()
             local L = (c == 1) and "LEFT" or (c == 3 and "RIGHT" or nil)
@@ -731,7 +731,7 @@ local function paintShop(f)
                     local wide = vis.wide or 1
                     c.icon:SetSize(isz, math.max(10, isz / wide))
                 elseif vis.rgb then
-                    c.icon:SetTexture(MEDIA .. "mt_slot_glow.tga"); c.icon:SetVertexColor(vis.rgb[1], vis.rgb[2], vis.rgb[3], 1)
+                    c.icon:SetTexture(MEDIA .. "mt_slot_glow"); c.icon:SetVertexColor(vis.rgb[1], vis.rgb[2], vis.rgb[3], 1)
                 else
                     c.icon:SetTexture(nil)
                 end
@@ -1760,7 +1760,7 @@ local function paintStyle(f)
                 elseif key == "st" then w = tw - 28; h = math.min(40, w / 8)
                 elseif key == "ps" then h = swH; w = swH / 0.84
                 elseif key == "kb" then w = math.min(tw - 28, swH * 2); h = w / 2 end
-                t.art:SetTexture(MEDIA .. "mk_" .. kind .. "_" .. id .. ".tga"); t.art:SetTexCoord(0, 1, 0, 1); t.art:SetVertexColor(1, 1, 1)
+                t.art:SetTexture(MEDIA .. "mk_" .. kind .. "_" .. id); t.art:SetTexCoord(0, 1, 0, 1); t.art:SetVertexColor(1, 1, 1)
                 t.art:SetSize(w, h); t.art:SetPoint("TOP", 0, -14 - (swH - h) / 2); t.art:Show()
             elseif key == "ts" then t.sample:SetText("Cheer!"); t.sample:SetTextColor(c[1], c[2], c[3])
             elseif key == "fo" then
@@ -1772,10 +1772,10 @@ local function paintStyle(f)
                 t.listen = c
             elseif key == "sl" then
                 local w = tw - 28
-                t.art:SetTexture(MEDIA .. "mk_sl_" .. id .. ".tga"); t.art:SetTexCoord(0, 1, 0, 1); t.art:SetVertexColor(1, 1, 1)
+                t.art:SetTexture(MEDIA .. "mk_sl_" .. id); t.art:SetTexCoord(0, 1, 0, 1); t.art:SetVertexColor(1, 1, 1)
                 t.art:SetSize(w, math.min(swH, w / 4)); t.art:SetPoint("TOP", 0, -14 - (swH - math.min(swH, w / 4)) / 2); t.art:Show()
             elseif key == "ng" or key == "pg" then
-                t.glow:SetTexture(MEDIA .. (key == "ng" and "mk_ng_halo.tga" or "mt_slot_glow.tga")); t.glow:SetPoint("CENTER", t, "TOP", 0, -(key == "ng" and 34 or (swH / 2 + 10))); t.glow:SetSize(key == "ng" and swH * 2.6 or swH * 1.8, key == "ng" and swH * 0.9 or swH * 1.5); t.glow:SetVertexColor(c[1], c[2], c[3], 0.9); t.glow:Show()
+                t.glow:SetTexture(MEDIA .. (key == "ng" and "mk_ng_halo" or "mt_slot_glow")); t.glow:SetPoint("CENTER", t, "TOP", 0, -(key == "ng" and 34 or (swH / 2 + 10))); t.glow:SetSize(key == "ng" and swH * 2.6 or swH * 1.8, key == "ng" and swH * 0.9 or swH * 1.5); t.glow:SetVertexColor(c[1], c[2], c[3], 0.9); t.glow:Show()
                 t.sample:SetText(key == "ng" and "Name" or ""); t.sample:SetTextColor(1, 1, 1)
             elseif key == "ps" then
                 t.art:SetSize(swH * 0.95, swH * 1.02); t.art:SetPoint("TOP", 0, -10); setArt(t.art, "mk_ped_silver"); t.art:SetVertexColor(c[1], c[2], c[3]); t.art:Show()
@@ -1881,7 +1881,7 @@ local FRAME_ART_INNER = {   -- the empty window of each reveal-card frame, as fr
 -- its page was built and stayed until the next reload, so a walk through the Shop held them all.
 function P.Heavy(v, tex, file)
     v.heavy = v.heavy or {}
-    v.heavy[tex] = MEDIA .. file .. ".tga"
+    v.heavy[tex] = MEDIA .. file
     if v.heavyOn then tex:SetTexture(v.heavy[tex]) end
 end
 local function heavy(v, on)
@@ -2014,7 +2014,7 @@ local function buildCrates(f)
         c.gift:SetScript("OnClick", function() P:GiftCrateFlow(i) end)
         c.ptrack = c:CreateTexture(nil, "ARTWORK", nil, 1); c.ptrack:SetColorTexture(0, 0, 0, 0.65)
         c.pfill = c:CreateTexture(nil, "ARTWORK", nil, 2); c.pfill:SetColorTexture(0.35, 0.8, 0.45, 0.95)
-        c:SetScript("OnEnter", function() if not (GuildOS.IconAnim and GuildOS.IconAnim.fps["crate" .. i]) then c.pic:SetTexture(MEDIA .. M:CrateOpenIcon(i) .. ".tga") end end)
+        c:SetScript("OnEnter", function() if not (GuildOS.IconAnim and GuildOS.IconAnim.fps["crate" .. i]) then c.pic:SetTexture(MEDIA .. M:CrateOpenIcon(i)) end end)
         -- hover: what is left in each rarity, and what you get when you own it all (pays Shards), plus this week's Featured prize
         c:HookScript("OnEnter", function()
             if not GameTooltip then return end
@@ -2034,7 +2034,7 @@ local function buildCrates(f)
             GameTooltip:Show()
         end)
         c:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-        c:SetScript("OnLeave", function() if not (GuildOS.IconAnim and GuildOS.IconAnim.Reg(c.pic, "crate" .. i)) then c.pic:SetTexture(MEDIA .. M:CrateIcon(i) .. ".tga") end end)
+        c:SetScript("OnLeave", function() if not (GuildOS.IconAnim and GuildOS.IconAnim.Reg(c.pic, "crate" .. i)) then c.pic:SetTexture(MEDIA .. M:CrateIcon(i)) end end)
         v.cards[i] = c
     end
     v.strip = box(v, 0.78)
@@ -2066,7 +2066,7 @@ local function buildCrates(f)
     v.dbtn:SetScript("OnClick", function() P:CrateOdds() end)
     v.sbtn = mkBtn(v.strip, "Shard shop", 120, 32, "dark", 14)
     v.sbtn:SetScript("OnClick", function() if GuildOS.ShardShop then GuildOS.ShardShop:Show() end end)
-    v.shelfIc = v.strip:CreateTexture(nil, "ARTWORK"); v.shelfIc:SetSize(40, 40); v.shelfIc:SetTexture(MEDIA .. "mk_pk_shelf2.tga")
+    v.shelfIc = v.strip:CreateTexture(nil, "ARTWORK"); v.shelfIc:SetSize(40, 40); v.shelfIc:SetTexture(MEDIA .. "mk_pk_shelf2")
     v.shelfT = txt(v.strip, 15, IVORY, "LEFT"); v.shelfT:SetText("Second shelf: five more Showcase pedestals (6 to 10). Needs the 5th slot first.")
     v.shelfB = mkBtn(v.strip, "Buy", 130, 32, "gold", 14)
     v.shelfB:SetScript("OnClick", function() local ok, rr = M:BuyItem("shelf2"); report(ok, rr) end)
@@ -2116,7 +2116,7 @@ local function buildRivals(f)
     v.rows = {}
     for i = 1, 6 do
         local r = box(v, 0.74)
-        r.ic = r:CreateTexture(nil, "ARTWORK"); r.ic:SetSize(44, 44); r.ic:SetTexture(MEDIA .. "mk_pk_wager.tga")
+        r.ic = r:CreateTexture(nil, "ARTWORK"); r.ic:SetSize(44, 44); r.ic:SetTexture(MEDIA .. "mk_pk_wager")
         r.a = txt(r, 18, HEAD, "LEFT", true); r.b = txt(r, 14, IVORY, "LEFT")
         r.btn = mkBtn(r, "Accept", 130, 34, "gold", 14)
         v.rows[i] = r
@@ -2216,9 +2216,9 @@ local function paintCrates(f)
         local cr = M.CRATES[i]
         local c = v.cards[i]
         c:ClearAllPoints(); c:SetPoint("TOPLEFT", pad + (i - 1) * (cw + gap), -top); c:SetSize(cw, ch)
-        c.pic:ClearAllPoints(); c.pic:SetPoint("TOP", 0, -12); c.pic:SetSize(math.min(cw - 30, ch - 190, 190), math.min(cw - 30, ch - 190, 190)); c.pic:SetTexture(MEDIA .. M:CrateIcon(i) .. ".tga")
+        c.pic:ClearAllPoints(); c.pic:SetPoint("TOP", 0, -12); c.pic:SetSize(math.min(cw - 30, ch - 190, 190), math.min(cw - 30, ch - 190, 190)); c.pic:SetTexture(MEDIA .. M:CrateIcon(i))
         if GuildOS.IconAnim then GuildOS.IconAnim.Reg(c.pic, "crate" .. i) end
-        if c.badge then c.badge:ClearAllPoints(); c.badge:SetPoint("TOPRIGHT", c, "TOPRIGHT", -8, -8); c.badge:SetTexture(MEDIA .. M:CrateBadge() .. ".tga") end
+        if c.badge then c.badge:ClearAllPoints(); c.badge:SetPoint("TOPRIGHT", c, "TOPRIGHT", -8, -8); c.badge:SetTexture(MEDIA .. M:CrateBadge()) end
         c.name:ClearAllPoints(); c.name:SetPoint("TOP", c.pic, "BOTTOM", 0, -6); c.name:SetWidth(cw - 16); c.name:SetText(cr.name)
         c.what:ClearAllPoints(); c.what:SetPoint("TOP", c.name, "BOTTOM", 0, -8); c.what:SetWidth(cw - 28); c.what:SetText(cr.what)
         c.odds:ClearAllPoints(); c.odds:SetPoint("BOTTOM", c, "BOTTOM", 0, 58); c.odds:SetWidth(cw - 10)
@@ -2312,7 +2312,7 @@ function P:PassPreview(st, T, label)
         for i = 1, 4 do
             local r = CreateFrame("Frame", nil, d)
             r.well = r:CreateTexture(nil, "BACKGROUND"); r.well:SetColorTexture(0, 0, 0, 0.45); r.well:SetPoint("TOPLEFT", 0, 0); r.well:SetSize(200, 92)
-            r.glow = r:CreateTexture(nil, "ARTWORK"); r.glow:SetTexture(MEDIA .. "mk_ng_halo.tga"); r.glow:SetBlendMode("ADD"); r.glow:Hide()
+            r.glow = r:CreateTexture(nil, "ARTWORK"); r.glow:SetTexture(MEDIA .. "mk_ng_halo"); r.glow:SetBlendMode("ADD"); r.glow:Hide()
             r.pic = r:CreateTexture(nil, "ARTWORK", nil, 1); r.pic:Hide()
             r.sample = txt(r, 22, IVORY, "CENTER", true); r.sample:SetPoint("CENTER", r.well, "CENTER", 0, 0); r.sample:SetWidth(190)
             r.t1 = txt(r, 17, HEAD, "LEFT", true); r.t1:SetPoint("TOPLEFT", 216, -14); r.t1:SetWidth(340)
@@ -2334,7 +2334,7 @@ function P:PassPreview(st, T, label)
             r.glow:Hide(); r.pic:Hide(); r.sample:SetText(""); r.sample:SetTextColor(1, 0.95, 0.8)
             local k = it[1]
             if k == "marks" then r.sample:SetText(T.marks); r.sample:SetTextColor(1, 0.82, 0.35)
-                r.pic:SetTexture(MEDIA .. "mk_coin.tga"); r.pic:SetTexCoord(0, 1, 0, 1); r.pic:SetSize(34, 34); r.pic:ClearAllPoints(); r.pic:SetPoint("RIGHT", r.well, "CENTER", -26, 0)
+                r.pic:SetTexture(MEDIA .. "mk_coin"); r.pic:SetTexCoord(0, 1, 0, 1); r.pic:SetSize(34, 34); r.pic:ClearAllPoints(); r.pic:SetPoint("RIGHT", r.well, "CENTER", -26, 0)
                 r.sample:ClearAllPoints(); r.sample:SetPoint("LEFT", r.well, "CENTER", -14, 0); r.sample:SetJustifyH("LEFT"); r.pic:Show()
             else
                 r.sample:ClearAllPoints(); r.sample:SetPoint("CENTER", r.well, "CENTER", 0, 0); r.sample:SetJustifyH("CENTER")
@@ -2345,9 +2345,9 @@ function P:PassPreview(st, T, label)
                 r.sample:SetText(who); r.sample:SetTextColor(1, 0.95, 0.8)
                 r.glow:ClearAllPoints(); r.glow:SetPoint("CENTER", r.well, "CENTER", 0, 0); r.glow:SetSize(190, 70); r.glow:SetVertexColor(sn.rgb[1], sn.rgb[2], sn.rgb[3]); r.glow:Show()
             elseif k == "keep" then
-                r.pic:SetTexture(MEDIA .. "mk_sd_" .. sn.key:sub(5, 6) .. ".tga"); r.pic:SetTexCoord(0, 1, 0, 1); r.pic:SetSize(80, 80); r.pic:ClearAllPoints(); r.pic:SetPoint("CENTER", r.well, "CENTER", 0, 0); r.pic:Show()
+                r.pic:SetTexture(MEDIA .. "mk_sd_" .. sn.key:sub(5, 6)); r.pic:SetTexCoord(0, 1, 0, 1); r.pic:SetSize(80, 80); r.pic:ClearAllPoints(); r.pic:SetPoint("CENTER", r.well, "CENTER", 0, 0); r.pic:Show()
             elseif k == "kb" then
-                r.pic:SetTexture(MEDIA .. "mk_kb_" .. tostring(T.kb) .. ".tga"); r.pic:SetTexCoord(0, 1, 0, 1); r.pic:SetSize(176, 88); r.pic:ClearAllPoints(); r.pic:SetPoint("CENTER", r.well, "CENTER", 0, 0); r.pic:Show()
+                r.pic:SetTexture(MEDIA .. "mk_kb_" .. tostring(T.kb)); r.pic:SetTexCoord(0, 1, 0, 1); r.pic:SetSize(176, 88); r.pic:ClearAllPoints(); r.pic:SetPoint("CENTER", r.well, "CENTER", 0, 0); r.pic:Show()
             end
             r.t1:SetText(it[2]); r.t2:SetText(it[3])
         end
@@ -2433,8 +2433,8 @@ local function paintPass(f)
     end
     local winter = (st.sn.key == "202612")
     local function icon(i, track)
-        if winter then return MEDIA .. (track == "free" and "mk_pt_3" or ("mk_pt_" .. i)) .. ".tga" end
-        return MEDIA .. "mk_sd_" .. st.sn.key:sub(5, 6) .. ".tga"
+        if winter then return MEDIA .. (track == "free" and "mk_pt_3" or ("mk_pt_" .. i)) end
+        return MEDIA .. "mk_sd_" .. st.sn.key:sub(5, 6)
     end
     for i = 1, 5 do
         local x = PASS_X[i]
@@ -2641,7 +2641,7 @@ local function paintInventory(f)
         if not g or i > fit then r:Hide() else
             r:Show(); r:ClearAllPoints(); r:SetPoint("TOPLEFT", 14, -58 - (i - 1) * 74); r:SetPoint("TOPRIGHT", -14, -58 - (i - 1) * 74); r:SetHeight(68)
             local cr = M.CRATES[g.tier]
-            r.ic:SetTexture(MEDIA .. M:CrateIcon(g.tier) .. ".tga")
+            r.ic:SetTexture(MEDIA .. M:CrateIcon(g.tier))
             if GuildOS.IconAnim then if g.tier <= 5 then GuildOS.IconAnim.Reg(r.ic, "crate" .. g.tier) else GuildOS.IconAnim.Clear(r.ic) end end
             r.t:SetText((cr and cr.name or "Crate") .. " from " .. M:Proper(g.from))
             r.s:SetWidth(lw - 74 - 150); r.s:SetText(date("%d %b", g.at) .. (g.note and ("  -  " .. g.note) or ""))
@@ -2694,8 +2694,8 @@ local function buildEarn(f)
     v.lrule = v.left:CreateTexture(nil, "ARTWORK"); v.lrule:SetColorTexture(0.80, 0.60, 0.25, 0.5); v.lrule:SetHeight(1)
     v.lrule:SetPoint("TOPLEFT", 16, -46); v.lrule:SetPoint("TOPRIGHT", -16, -46)
     v.wheel = v.left:CreateTexture(nil, "ARTWORK"); P.Heavy(v, v.wheel, "mk_spin_wheel_sheet"); v.wheel:SetTexCoord(0, 0.125, 0, 0.125)
-    v.ptr = v.left:CreateTexture(nil, "OVERLAY"); v.ptr:SetTexture(MEDIA .. "mk_pointer.tga")
-    v.burst = v.left:CreateTexture(nil, "OVERLAY", nil, 2); v.burst:SetTexture(MEDIA .. "mk_burst.tga"); v.burst:SetBlendMode("ADD"); v.burst:Hide()
+    v.ptr = v.left:CreateTexture(nil, "OVERLAY"); v.ptr:SetTexture(MEDIA .. "mk_pointer")
+    v.burst = v.left:CreateTexture(nil, "OVERLAY", nil, 2); v.burst:SetTexture(MEDIA .. "mk_burst"); v.burst:SetBlendMode("ADD"); v.burst:Hide()
     v.big = txt(v.left, 44, GOLD, "CENTER", true)
     -- The prize on each wedge (clockwise from the top at rest). The wheel stops with the prize you won under the pointer.
     v.WEDGE = { 50, 300, 100, 1000, 150, 50, 250, 2500, 200, 500 }
@@ -3068,12 +3068,12 @@ local function addFlames(f)
         local pv = f[page]
         for _, fl in ipairs(FLAMES[page] or {}) do
             local g = pv:CreateTexture(nil, "ARTWORK", nil, 1)
-            g:SetTexture(MEDIA .. "mt_slot_glow.tga"); g:SetBlendMode("ADD"); g:SetVertexColor(1, 0.66, 0.25); g:SetAlpha(0)
+            g:SetTexture(MEDIA .. "mt_slot_glow"); g:SetBlendMode("ADD"); g:SetVertexColor(1, 0.66, 0.25); g:SetAlpha(0)
             f.flames[#f.flames + 1] = { g = g, page = pv, fx = fl[1], fy = fl[2], sz = fl[3], k = fl[4], ph = math.random() * 6.28 }
         end
     end
     local g = f:CreateTexture(nil, "ARTWORK", nil, 5)   -- the lantern in the corner of the window
-    g:SetTexture(MEDIA .. "mt_slot_glow.tga"); g:SetBlendMode("ADD"); g:SetVertexColor(1, 0.66, 0.25); g:SetAlpha(0)
+    g:SetTexture(MEDIA .. "mt_slot_glow"); g:SetBlendMode("ADD"); g:SetVertexColor(1, 0.66, 0.25); g:SetAlpha(0)
     f.flames[#f.flames + 1] = { g = g, corner = true, sz = 90, k = 0.9, ph = math.random() * 6.28 }
     f:SetScript("OnUpdate", function(self, el)
         self._fl = (self._fl or 0) + (el or 0)

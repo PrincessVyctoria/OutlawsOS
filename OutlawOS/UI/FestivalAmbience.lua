@@ -22,21 +22,21 @@ local WHITE = "Interface\\Buttons\\WHITE8x8"
 -- edge colour, its emblem, the greeting, the Gazette theme and the label on its effects button.
 A.PRESETS = {
     winterveil = { label = "Winter Veil", fxLabel = "Snow", fx = { { kind = "snow", n = 190 } },
-        tracks = { { VEIL .. "wv_music1.mp3", 77.5 }, { VEIL .. "wv_music2.mp3", 111.4 }, { VEIL .. "wv_music3.mp3", 105.0 },
-            { VEIL .. "wv_music4.mp3", 133.4 }, { VEIL .. "wv_music5.mp3", 64.1 } },
+        tracks = { { VEIL .. "wv_music1.ogg", 77.5 }, { VEIL .. "wv_music2.ogg", 111.4 }, { VEIL .. "wv_music3.ogg", 105.0 },
+            { VEIL .. "wv_music4.ogg", 133.4 }, { VEIL .. "wv_music5.ogg", 64.1 } },
         edge = { 0.82, 0.92, 1.00 }, emblem = "navicon_veil", gazette = "winterveil", window = "icicles",
         greet = "Merry Winter Veil, %s!" },
     newyear = { label = "New Year", fxLabel = "Fireworks", fx = { { kind = "fireworks" }, { kind = "glitter", n = 45 } },
-        tracks = { { FX .. "ny_music1.mp3", 85.0 }, { FX .. "ny_music2.mp3", 43.4 } },
+        tracks = { { FX .. "ny_music1.ogg", 85.0 }, { FX .. "ny_music2.ogg", 43.4 } },
         edge = { 1.00, 0.84, 0.45 }, emblem = "navicon_newyear", gazette = "newyear", greet = "Happy New Year, %s!" },
     lunar = { label = "Lunar New Year", fxLabel = "Lanterns", fx = { { kind = "lanterns", n = 24 }, { kind = "embers", n = 28, col = { 1.0, 0.55, 0.20 } } },
-        tracks = { { FX .. "lny_music1.mp3", 112.7 }, { FX .. "lny_music2.mp3", 103.9 }, { FX .. "lny_music3.mp3", 170.7 } },
+        tracks = { { FX .. "lny_music1.ogg", 112.7 }, { FX .. "lny_music2.ogg", 103.9 }, { FX .. "lny_music3.ogg", 170.7 } },
         edge = { 1.00, 0.42, 0.30 }, emblem = "navicon_lunar", gazette = "lunar", greet = "Happy Lunar New Year, %s!" },
     love = { label = "Love Is in the Air", fxLabel = "Hearts", fx = { { kind = "hearts", n = 30 }, { kind = "petals", n = 46, col = { 1.0, 0.55, 0.65 } } },
-        tracks = { { FX .. "love_music1.mp3", 97.2 }, { FX .. "love_music2.mp3", 94.2 }, { FX .. "love_music3.mp3", 118.5 } },
+        tracks = { { FX .. "love_music1.ogg", 97.2 }, { FX .. "love_music2.ogg", 94.2 }, { FX .. "love_music3.ogg", 118.5 } },
         edge = { 1.00, 0.60, 0.75 }, emblem = "navicon_love", gazette = "love", greet = "Love is in the air, %s!" },
     egghunt = { label = "Egg Hunt", fxLabel = "Petals", fx = { { kind = "petals", n = 56, pastel = true }, { kind = "butterflies", n = 9 } },
-        tracks = { { FX .. "egg_music1.mp3", 128.8 }, { FX .. "egg_music2.mp3", 146.1 }, { FX .. "egg_music3.mp3", 141.1 } },
+        tracks = { { FX .. "egg_music1.ogg", 128.8 }, { FX .. "egg_music2.ogg", 146.1 }, { FX .. "egg_music3.ogg", 141.1 } },
         edge = { 0.75, 0.95, 0.60 }, emblem = "navicon_egg", gazette = "egg", greet = "Happy hunting, %s! The eggs are out." },
     childrensweek = { label = "Children's Week", fxLabel = "Confetti", fx = { { kind = "confetti", n = 90 } }, tracks = {},
         edge = { 0.60, 0.85, 1.00 }, emblem = "navicon_cw", greet = "Happy Children's Week, %s!" },
@@ -196,7 +196,7 @@ end)
 -- ("OutlawOS music"), the note button in the window's header, or /oosmusic. It has its own switch, apart from
 -- "Festival music" (the festival tabs' playlists).
 ----------------------------------------------------------------------
-A.windowAtt = { id = "window", preset = { tracks = { { FX .. "xmas_window.mp3", 111.4 } } } }
+A.windowAtt = { id = "window", preset = { tracks = { { FX .. "xmas_window.ogg", 111.4 } } } }
 function A:WindowMusicOn() local s = S() return not self:QuietOn() and not (s and s.windowMusicOff) end
 function A:WindowSong()
     local nf = GuildOS.NowFestive

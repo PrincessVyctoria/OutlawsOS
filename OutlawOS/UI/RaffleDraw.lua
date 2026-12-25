@@ -86,7 +86,7 @@ local function build()
     -- The picture holds the frame, the title plate, the laurels, the flourishes and the coins; everything that
     -- changes with the draw (place, tickets, winner, prize, roll) is drawn over it.
     f.bgTex = f:CreateTexture(nil, "BACKGROUND")
-    f.bgTex:SetTexture(MEDIA .. "rd_bg.tga")
+    f.bgTex:SetTexture(MEDIA .. "rd_bg")
     f.bgTex:SetAllPoints()
 
     f.place = label(f, 42, 0.98, 0.82, 0.42)
@@ -100,7 +100,7 @@ local function build()
 
     -- A warm glow behind the ticket that is pulled out.
     f.glow = drum:CreateTexture(nil, "ARTWORK")
-    f.glow:SetTexture(MEDIA .. "rd_glow.tga")
+    f.glow:SetTexture(MEDIA .. "rd_glow")
     f.glow:SetBlendMode("ADD")
     f.glow:SetSize(520, 260)
     f.glow:SetPoint("CENTER", drum, "CENTER", 0, 0)
@@ -160,7 +160,7 @@ local function ticketFrame(f, i)
     t = CreateFrame("Frame", nil, f.drum)
     t:SetSize(TICKET_W, TICKET_H)
     t.bg = t:CreateTexture(nil, "BACKGROUND")
-    t.bg:SetTexture(MEDIA .. "rd_ticket.tga")
+    t.bg:SetTexture(MEDIA .. "rd_ticket")
     t.bg:SetAllPoints()
     t.fs = label(t, 11, 0.16, 0.08, 0.02)
     t.fs:SetShadowOffset(0, 0)

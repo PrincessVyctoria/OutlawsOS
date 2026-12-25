@@ -128,7 +128,7 @@ local function shopCatalog()
             flavor = r[5], how = "Buy it in the Marks Shop when it is on the shelf (the shelf changes every week)." }
     end
     for i, r in ipairs(M.LIMITED) do
-        out[#out + 1] = { id = r[1], name = r[2], cat = "shop", rarity = "epic", tex = "Interface\\AddOns\\OutlawOS\\Media\\mk_lm_" .. r[1] .. ".tga", src = "Limited drop", limited = true,
+        out[#out + 1] = { id = r[1], name = r[2], cat = "shop", rarity = "epic", tex = "Interface\\AddOns\\OutlawOS\\Media\\mk_lm_" .. r[1], src = "Limited drop", limited = true,
             flavor = r[4], how = "A limited drop: on sale in the Marks Shop for a short time only (drop " .. i .. "), never again." }
     end
     out[#out + 1] = { id = "tbhigh", name = "High Roller's Gilded Die", cat = "milestones", rarity = "legendary", icon = "ks_dice", src = "Marks table",
@@ -136,7 +136,7 @@ local function shopCatalog()
     out[#out + 1] = { id = "tblow", name = "Gambler's Bent Horseshoe", cat = "milestones", rarity = "epic", icon = "ks_horseshoe", src = "Marks table",
         flavor = "Lost five hundred and kept the horseshoe. It is somehow lucky.", how = "Lose a game at the Marks table with a 500 Marks stake." }
     for _, sn in pairs(M.SEASONS) do
-        out[#out + 1] = { id = sn.keepId, name = sn.keepName, cat = "shop", rarity = "epic", tex = "Interface\\AddOns\\OutlawOS\\Media\\mk_sd_" .. sn.key:sub(5, 6) .. ".tga", src = "Season Pass",
+        out[#out + 1] = { id = sn.keepId, name = sn.keepName, cat = "shop", rarity = "epic", tex = "Interface\\AddOns\\OutlawOS\\Media\\mk_sd_" .. sn.key:sub(5, 6), src = "Season Pass",
             flavor = "Earned in the " .. sn.name .. ".", how = "Reach the last reward of the " .. sn.name .. " Pass (80 Notoriety that month)." }
     end
     return out

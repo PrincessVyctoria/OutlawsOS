@@ -3384,7 +3384,7 @@ local ABOUT_SECTIONS = {
 local ABOUT_TILES = {
     { "Bounty Board", "Six dungeons every Monday. Clear one with 3+ Outlaws for points and raffle entries.", "ev_medal_bounty", { "guild", "wanted" } },
     { "Location of the Week", "New spots every Friday. Find them first and win gold.", "ev_medal_pin", { "guild", "wanted" } },
-    { "Raids", "Raids from December 9, plus a Raid of the Month on the 1st.", "medal_raids", { "raids" }, "raidglyph_swords" },
+    { "Raids", "Raids from December 9, plus a Raid of the Month on the 1st.", "medal_guild", { "raids" }, "raidglyph_swords" },
     { "Movie Night", "A movie on Discord on weekends. Vote on what's next.", "ev_medal_reel", { "guild", "movies" } },
 }
 local function layoutAboutArt(child, sections, width)

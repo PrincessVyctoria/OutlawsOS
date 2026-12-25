@@ -90,7 +90,7 @@ function K.headButton(header, h, x, w, label, size)
     b.fs = K.text(b, size or 15, GOLD[1], GOLD[2], GOLD[3], "serifBold"); b.fs:SetPoint("LEFT"); b.fs:SetJustifyH("LEFT")
     b.fs:SetText(label)
     b.arrow = b:CreateTexture(nil, "OVERLAY"); b.arrow:SetSize(12, 8); b.arrow:Hide()
-    b.arrow:SetTexture(((art() and art().Media) or "Interface\\AddOns\\OutlawOS\\Media\\") .. "al_caret.tga")
+    b.arrow:SetTexture(((art() and art().Media) or "Interface\\AddOns\\OutlawOS\\Media\\") .. "al_caret")
     b.arrow:SetVertexColor(GOLD[1], GOLD[2], GOLD[3])
     b.arrow:SetPoint("LEFT", b.fs, "RIGHT", 6, 0)
     return b
@@ -801,7 +801,7 @@ function X.BuildCalendar(panel)
         b.ct = K.text(b, 15, 1, 1, 1); b.ct:SetPoint("BOTTOMLEFT", 14, 8)
         -- a tick drawn as a texture (the type has no check mark glyph)
         b.ok = b:CreateTexture(nil, "OVERLAY"); b.ok:SetSize(14, 14); b.ok:SetPoint("TOPRIGHT", -10, -10)
-        b.ok:SetTexture(((art() and art().Media) or "Interface\\AddOns\\OutlawOS\\Media\\") .. "status_ok.tga")
+        b.ok:SetTexture(((art() and art().Media) or "Interface\\AddOns\\OutlawOS\\Media\\") .. "status_ok")
         b:SetScript("OnClick", function(self) if self.ev and X.copyBox then X.copyBox(AP().EventText(self.ev)) end end)
         b:SetScript("OnEnter", function(self)
             local ev = self.ev
@@ -958,7 +958,7 @@ function X.BuildRaids(panel)
     -- One line per guild, each with its own mark. `status` is only for an error the form itself has to say.
     local status = K.text(left, 14, C.textSoft.r, C.textSoft.g, C.textSoft.b)
     status:SetPoint("TOPLEFT", 16, -540); status:SetPoint("TOPRIGHT", -16, -540); status:SetJustifyH("LEFT"); status:SetWordWrap(true); status:SetSpacing(6)
-    local MARK = { ok = "status_ok.tga", warn = "status_warn.tga", info = "bullet_gold.tga" }
+    local MARK = { ok = "status_ok", warn = "status_warn", info = "bullet_gold" }
     local lineRows = {}
     local function showLines(list)
         local Media = (art() and art().Media) or "Interface\\AddOns\\OutlawOS\\Media\\"

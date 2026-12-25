@@ -354,7 +354,7 @@ local function buildNight(s, v, ui)
     local sh = fill(f, 0.02, 0.02, 0.08, 0.55, "BORDER"); sh:SetAllPoints()
     edge(f, 0.80, 0.60, 0.25, 0.8)
     local g = KU.glow(f, 300, 1, 0.8, 0.45, 0.35, "ARTWORK", 0); g:SetPoint("CENTER", f, "TOPLEFT", 150, -170)
-    local book = f:CreateTexture(nil, "ARTWORK", nil, 1); book:SetTexture(MEDIA .. "storybook"); book:SetSize(200, 200); book:SetPoint("CENTER", f, "TOPLEFT", 150, -170)
+    local book = f:CreateTexture(nil, "ARTWORK", nil, 1); book:SetTexture("Interface\\AddOns\\OutlawOS\\Media\\ks_cwstorybook"); book:SetSize(200, 200); book:SetPoint("CENTER", f, "TOPLEFT", 150, -170)
     local n = {}
     local t = txt(f, 30, "serifBold", GOLD); at(t, f, 300, 20); t:SetText("Story Night")
     n.when = txt(f, 18, "serifBold", CREAM); n.when:SetWidth(560); n.when:SetWordWrap(true); at(n.when, f, 302, 62)
@@ -363,7 +363,7 @@ local function buildNight(s, v, ui)
     n.body:SetText("Meet at " .. CW.NIGHT_PLACE .. ", and hop in Goldshire voice on Discord. We'll read the Story Contest winner and the final chapter of The Little Outlaw, and find out which ending the guild chose.\n\n"
         .. "Everyone who comes gets the |cff0070ddBedtime Storybook|r keepsake from an officer.")
     n.win = txt(f, 16, "serifBold", CREAM); n.win:SetWidth(820); n.win:SetWordWrap(true); at(n.win, f, 30, 330)
-    n.gb = f:CreateTexture(nil, "ARTWORK"); n.gb:SetTexture(MEDIA .. "goldbook"); n.gb:SetSize(64, 64); at(n.gb, f, 30, 370)
+    n.gb = f:CreateTexture(nil, "ARTWORK"); n.gb:SetTexture("Interface\\AddOns\\OutlawOS\\Media\\ks_cwauthor"); n.gb:SetSize(64, 64); at(n.gb, f, 30, 370)
     n.win2 = txt(f, 14, "italic", DIM); n.win2:SetWidth(740); n.win2:SetWordWrap(true); at(n.win2, f, 104, 380)
     s.n, s.niF = n, f
 end

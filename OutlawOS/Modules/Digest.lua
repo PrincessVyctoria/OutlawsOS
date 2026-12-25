@@ -563,7 +563,7 @@ local function gildedSkin(f, on)
         g.grain = f:CreateTexture(nil, "BACKGROUND", nil, 2)
         g.grain:SetPoint("TOPLEFT", 0, 0)
         g.grain:SetPoint("BOTTOMRIGHT", 0, 0)
-        g.grain:SetTexture(MEDIA_DIR .. "leather.tga", "REPEAT", "REPEAT")
+        g.grain:SetTexture(MEDIA_DIR .. "leather", "REPEAT", "REPEAT")
         if g.grain.SetHorizTile then g.grain:SetHorizTile(true); g.grain:SetVertTile(true) end
         g.grain:SetVertexColor(1, 1, 1)
         g.grain:SetAlpha(0.55)
@@ -571,11 +571,11 @@ local function gildedSkin(f, on)
         g.plank:SetPoint("TOPLEFT", 0, 0)
         g.plank:SetPoint("TOPRIGHT", 0, 0)
         g.plank:SetHeight(62)
-        g.plank:SetTexture(MEDIA_DIR .. "titlebar2.tga")
+        g.plank:SetTexture(MEDIA_DIR .. "titlebar2")
         g.emblem = f:CreateTexture(nil, "ARTWORK")
         g.emblem:SetSize(34, 34)
         g.emblem:SetPoint("TOPLEFT", 10, -12)
-        g.emblem:SetTexture(MEDIA_DIR .. "emblem.tga")
+        g.emblem:SetTexture(MEDIA_DIR .. "emblem")
         g.rule = f:CreateTexture(nil, "ARTWORK")
         g.rule:SetColorTexture(0.95, 0.78, 0.50, 0.85)
         g.rule:SetHeight(1)
@@ -628,7 +628,7 @@ local function paperCard(f, top, h)
         return t
     end
     local paper = body:CreateTexture(nil, "BACKGROUND", nil, 1)
-    paper:SetTexture(MEDIA_DIR .. "parchment.tga")
+    paper:SetTexture(MEDIA_DIR .. "parchment")
     paper:SetPoint("TOPLEFT", body, "TOPLEFT", -OUT, -top)
     paper:SetPoint("BOTTOMRIGHT", body, "TOPRIGHT", OUT, -(top + h))
     local t1 = edge()
@@ -672,7 +672,7 @@ function Digest:ShowArt(lines)
     end
     local function tx(parent, name, layer, sub)
         local t = parent:CreateTexture(nil, layer or "ARTWORK", nil, sub or 0)
-        t:SetTexture(MEDIA_DIR .. name .. ".tga")
+        t:SetTexture(MEDIA_DIR .. name)
         return t
     end
     if not f then
@@ -770,13 +770,13 @@ function Digest:ShowArt(lines)
             local card = CreateFrame("Frame", nil, f.body)
             card:SetPoint("TOPLEFT", 0, -y); card:SetWidth(cardW)
             local bg = card:CreateTexture(nil, "BACKGROUND")
-            bg:SetTexture(MEDIA_DIR .. "dg_card_" .. sec .. ".tga")
+            bg:SetTexture(MEDIA_DIR .. "dg_card_" .. sec)
             -- Nine-cut: the gilded corners keep their size, the paper stretches with the lines.
             do
                 local fx, fy = 22 / 1024, 18 / 128
                 local cw, ch = 12, 14
                 local function mk(l, r, t, b)
-                    local x = card:CreateTexture(nil, "BACKGROUND"); x:SetTexture(MEDIA_DIR .. "dg_card_" .. sec .. ".tga"); x:SetTexCoord(l, r, t, b); return x
+                    local x = card:CreateTexture(nil, "BACKGROUND"); x:SetTexture(MEDIA_DIR .. "dg_card_" .. sec); x:SetTexCoord(l, r, t, b); return x
                 end
                 bg:Hide()
                 local TL, TR, BL, BR = mk(0, fx, 0, fy), mk(1 - fx, 1, 0, fy), mk(0, fx, 1 - fy, 1), mk(1 - fx, 1, 1 - fy, 1)
@@ -798,7 +798,7 @@ function Digest:ShowArt(lines)
                 firstTab = firstTab or m.tab
                 -- The line's text and bullet live on its own button, so nothing of the card's can draw over them.
                 local row = CreateFrame("Button", nil, card)
-                local dot = row:CreateTexture(nil, "ARTWORK"); dot:SetTexture(MEDIA_DIR .. "dg_bullet.tga"); dot:SetSize(10, 10)
+                local dot = row:CreateTexture(nil, "ARTWORK"); dot:SetTexture(MEDIA_DIR .. "dg_bullet"); dot:SetSize(10, 10)
                 local fs = T(row, 15, "serif", INKC); fs:SetWidth(textW); fs:SetWordWrap(true)
                 if fs.SetMaxLines then fs:SetMaxLines(2) end
                 local shown = plainText(it.text):gsub("%.?$", ".", 1)
@@ -825,14 +825,14 @@ function Digest:ShowArt(lines)
             end
             local cardH = math.max(ly + 12, 78)
             card:SetHeight(cardH)
-            local ic = card:CreateTexture(nil, "ARTWORK"); ic:SetTexture(MEDIA_DIR .. spec[3] .. ".tga")
+            local ic = card:CreateTexture(nil, "ARTWORK"); ic:SetTexture(MEDIA_DIR .. spec[3])
             local isz = math.min(cardH - 14, 72)
             ic:SetSize(spec[4] == 0.5 and math.floor(isz * 1.6) or isz, spec[4] == 0.5 and math.floor(isz * 0.85) or isz)
             ic:SetPoint("CENTER", card, "LEFT", 56, 0)
             if firstTab then
                 local ar = CreateFrame("Button", nil, card); ar:SetSize(20, 36); ar:SetPoint("RIGHT", -12, 0)
-                local at = ar:CreateTexture(nil, "ARTWORK"); at:SetTexture(MEDIA_DIR .. "dg_arrow.tga"); at:SetAllPoints()
-                local ahl = ar:CreateTexture(nil, "HIGHLIGHT"); ahl:SetTexture(MEDIA_DIR .. "dg_arrow.tga"); ahl:SetAllPoints(); ahl:SetBlendMode("ADD"); ahl:SetAlpha(0.5)
+                local at = ar:CreateTexture(nil, "ARTWORK"); at:SetTexture(MEDIA_DIR .. "dg_arrow"); at:SetAllPoints()
+                local ahl = ar:CreateTexture(nil, "HIGHLIGHT"); ahl:SetTexture(MEDIA_DIR .. "dg_arrow"); ahl:SetAllPoints(); ahl:SetBlendMode("ADD"); ahl:SetAlpha(0.5)
                 ar:SetScript("OnClick", function() f:Hide(); UI:OpenWindow(firstTab[1], firstTab[2]) end)
                 ar:SetScript("OnEnter", function(self2)
                     GameTooltip:SetOwner(self2, "ANCHOR_RIGHT"); GameTooltip:SetText(label, 1, 0.82, 0.2)

@@ -146,7 +146,7 @@ function EKO:SkinWindow(f)
     local C = GuildOS.Colors
 
     -- Leather grain over the window's own background.
-    local leatherPath = media("leather.tga")
+    local leatherPath = media("leather")
     local grainPath = leatherPath or firstTex({ "Interface\\FrameGeneral\\UI-Background-Rock", "Interface\\DialogFrame\\UI-DialogBox-Background-Dark", "Interface\\FrameGeneral\\UI-Background-Marble" })
     if grainPath then
         local grain = f:CreateTexture(nil, "BACKGROUND", nil, 2)
@@ -190,7 +190,7 @@ function EKO:SkinWindow(f)
         -- The Outlaw theme's navy grain header is painted by UI/Art.lua; the older brown plank
         -- remains available to the other leather-style surfaces but must not cover that header.
         local plank
-        if not (GuildOS.Art and GuildOS.Art.Active()) then plank = media("titlebar2.tga") end
+        if not (GuildOS.Art and GuildOS.Art.Active()) then plank = media("titlebar2") end
         if plank then
             local pt = bar:CreateTexture(nil, "BACKGROUND", nil, 1)
             pt:SetAllPoints(bar)
@@ -202,7 +202,7 @@ function EKO:SkinWindow(f)
         local em = CreateFrame("Frame", nil, bar)
         em:SetSize((GuildOS.Art and GuildOS.Art.Active()) and 72 or 48, (GuildOS.Art and GuildOS.Art.Active()) and 64 or 48)
         em:SetPoint("LEFT", 8, 0)
-        local emblemPath = media((GuildOS.Art and GuildOS.Art.Active()) and "header_crest.tga" or "emblem.tga")
+        local emblemPath = media((GuildOS.Art and GuildOS.Art.Active()) and "header_crest" or "emblem")
         local icon = em:CreateTexture(nil, "ARTWORK")
         icon:SetAllPoints(em)
         if emblemPath then
@@ -262,11 +262,11 @@ function EKO:ShowBannerArt(greeting)
         b:SetScale(0.85)   -- 15% smaller (17 Dec 2026)
         b:EnableMouse(false)
         local glow = b:CreateTexture(nil, "BACKGROUND")
-        glow:SetTexture(MEDIA .. "mb_glow.tga"); glow:SetBlendMode("ADD")
+        glow:SetTexture(MEDIA .. "mb_glow"); glow:SetBlendMode("ADD")
         glow:SetSize(BW * 1.25, BH * 1.9); glow:SetPoint("CENTER", 0, 0); glow:SetAlpha(0.55)
         b.glow = glow
         local art = b:CreateTexture(nil, "ARTWORK")
-        art:SetTexture(MEDIA .. "mb_banner.tga"); art:SetAllPoints()
+        art:SetTexture(MEDIA .. "mb_banner"); art:SetAllPoints()
         local function fs(size, kind, r, g, bl, y, xo)
             local f = b:CreateFontString(nil, "OVERLAY")
             Art.SetSerif(f, size, "", kind)
@@ -342,7 +342,7 @@ function EKO:ShowRise()
         r:SetPoint("CENTER", UIParent, "CENTER", 0, -200)
         r:SetFrameStrata("HIGH")
         r:EnableMouse(false)
-        local t = r:CreateTexture(nil, "ARTWORK"); t:SetTexture(MEDIA .. "mb_rise.tga"); t:SetAllPoints()
+        local t = r:CreateTexture(nil, "ARTWORK"); t:SetTexture(MEDIA .. "mb_rise"); t:SetAllPoints()
         r.text = r:CreateFontString(nil, "OVERLAY")
         GuildOS.Art.SetSerif(r.text, 26, "", "serif")
         r.text:SetTextColor(1, 0.92, 0.72); r.text:SetShadowOffset(2, -2); r.text:SetShadowColor(0, 0, 0, 1)
@@ -941,10 +941,10 @@ local function buildCircleArt(EKO, root)
     local ORDER = { none = 0, outlaw = 1, confirmed = 2 }
     -- The same symbols as guild chat (Media/rank_*.tga).
     local RM = "Interface\\AddOns\\OutlawOS\\Media\\"
-    local ROLE_ICON = { ["Guild Master"] = RM .. "rank_gm.tga", ["Co-Guild Master"] = RM .. "rank_cogm.tga", ["GM Alt"] = RM .. "rank_gmalt.tga",
-        ["Officer"] = RM .. "rank_officer.tga", ["Raid Leader"] = RM .. "rank_raidmarshal.tga",
-        ["Raid Marshal"] = RM .. "rank_raidmarshal.tga", ["Event Organizer"] = RM .. "rank_eventorganizer.tga",
-        ["Recruiter"] = RM .. "rank_recruiter.tga", ["Mentor"] = RM .. "rank_mentor.tga" }
+    local ROLE_ICON = { ["Guild Master"] = RM .. "rank_gm", ["Co-Guild Master"] = RM .. "rank_cogm", ["GM Alt"] = RM .. "rank_gmalt",
+        ["Officer"] = RM .. "rank_officer", ["Raid Leader"] = RM .. "rank_raidmarshal",
+        ["Raid Marshal"] = RM .. "rank_raidmarshal", ["Event Organizer"] = RM .. "rank_eventorganizer",
+        ["Recruiter"] = RM .. "rank_recruiter", ["Mentor"] = RM .. "rank_mentor" }
     local refresh
     EKO._circleSort = EKO._circleSort or "role"
     EKO._circleArm = EKO._circleArm or {}
@@ -4784,7 +4784,7 @@ function EKO:HunterBanner(parent, y, width, h)
             ag:Play()
         end)
     end
-    local iconPath = media("bounty_hunter.tga")
+    local iconPath = media("bounty_hunter")
     for _, side in ipairs({ "LEFT", "RIGHT" }) do
         local ic = f:CreateTexture(nil, "OVERLAY")
         ic:SetSize(56, 56)
@@ -7638,7 +7638,7 @@ function EKO:BuildWantedSub(panel)
                 card:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 2 })
                 card:SetBackdropColor(0.80, 0.70, 0.50, 0.95)   -- parchment
                 card:SetBackdropBorderColor(0.40, 0.27, 0.12, 1)
-                local ourPaper = media("parchment.tga")
+                local ourPaper = media("parchment")
                 local paper = ourPaper or firstTex({ "Interface\\QuestFrame\\QuestBG", "Interface\\Stationery\\StationeryTest1" })
                 if paper then
                     local pt = card:CreateTexture(nil, "BORDER")
@@ -9321,7 +9321,7 @@ function EKO:BuildTavernSub(panel)
         clear(child)
         local width = math.max(400, (child:GetWidth() or 0) > 1 and child:GetWidth() or 760)
         local y = 0
-        local emblem = media("emblem.tga")
+        local emblem = media("emblem")
 
         -- Online by zone
         local zones, online = {}, 0
@@ -9824,7 +9824,7 @@ function EKO:BuildLeadershipSub(panel)
         local y = 8
         -- Header: laurels, the title and a line under it.
         local lau = child:CreateTexture(nil, "ARTWORK")
-        lau:SetSize(56, 56); lau:SetPoint("TOPLEFT", 12, -y); lau:SetTexture(media("lead_laurel.tga"))
+        lau:SetSize(56, 56); lau:SetPoint("TOPLEFT", 12, -y); lau:SetTexture(media("lead_laurel"))
         local t = txt(child, "GILDED FEATHER \226\128\148 LEADERSHIP", 76, y + 2, nil, 24, { r = 0.96, g = 0.88, b = 0.7 })
         face(t, 24)
         txt(child, "The Outlaws who run the guild, by role. Main characters only.", 78, y + 36, width - 100, 12, C.textSoft)
@@ -9858,7 +9858,7 @@ function EKO:BuildLeadershipSub(panel)
                 inner:SetBackdrop({ edgeFile = WHITE, edgeSize = 1 })
                 inner:SetBackdropBorderColor(0.72, 0.55, 0.25, 0.35)
                 local ic = card:CreateTexture(nil, "ARTWORK")
-                ic:SetSize(52, 52); ic:SetPoint("TOPLEFT", 16, -14); ic:SetTexture(media(def.icon .. ".tga"))
+                ic:SetSize(52, 52); ic:SetPoint("TOPLEFT", 16, -14); ic:SetTexture(media(def.icon))
                 local ttl = txt(card, string.upper(def.title) .. "  |cffe8c78a" .. #list .. "|r", 78, 18, nil, 20, { r = 0.96, g = 0.88, b = 0.7 })
                 face(ttl, 20)
                 txt(card, def.text, 78, 46, cardW - 78 - 170, 12, { r = 0.88, g = 0.85, b = 0.78 })
@@ -9927,7 +9927,7 @@ function EKO:BuildLeadershipSub(panel)
                 local x = 20 + n * (jw + gap)
                 n = n + 1
                 local ic = jc:CreateTexture(nil, "ARTWORK")
-                ic:SetSize(36, 36); ic:SetPoint("TOPLEFT", x, -76); ic:SetTexture(media(def.icon .. ".tga"))
+                ic:SetSize(36, 36); ic:SetPoint("TOPLEFT", x, -76); ic:SetTexture(media(def.icon))
                 txt(jc, def.title, x + 46, 78, jw - 140, 14, { r = 0.96, g = 0.88, b = 0.7 })
                 local url = EKO.APPLY_URL[def.role]
                 -- 1.51.62: Mentors apply in-game on the Mentorship tab, so that card is always open and goes there.
