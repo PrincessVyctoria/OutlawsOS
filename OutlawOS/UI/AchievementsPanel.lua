@@ -701,7 +701,7 @@ function GuildOS:CreateAchievementsPanel(parent)
         line(L["Hover for details. A dim pill is the next tier."], C.label)
         local block = GuildOS.CompanionImport and GuildOS.CompanionImport:GuildBlock()
         local at = block and tonumber(block.at) or nil
-        if at and at > 0 then line(string.format(L["Synced %s"], date("%Y-%m-%d %H:%M", at)), C.label) end
+        if at and at > 0 then line(string.format(L["Synced %s"], GuildOS:Stamp(at)), C.label) end
 
         local nearest = A:Next()
         local earned = A:Earned()
@@ -1090,7 +1090,7 @@ function GuildOS:CreateAchievementsPanelArt(parent)
         W.l1:SetText(L["Hover for details. A dim pill is the next tier."])
         local block = GuildOS.CompanionImport and GuildOS.CompanionImport:GuildBlock()
         local at = block and tonumber(block.at) or nil
-        W.l2:SetText(at and at > 0 and string.format(L["Last synced: %s"], date("%Y-%m-%d %H:%M", at)) or "")
+        W.l2:SetText(at and at > 0 and string.format(L["Last synced: %s"], GuildOS:Stamp(at)) or "")
         local nearest, earned = A:Next(), A:Earned()
         local last
         for _, e in ipairs(earned) do if e.at > 0 and (not last or e.at > last.at) then last = e end end

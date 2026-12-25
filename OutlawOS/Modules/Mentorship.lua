@@ -539,6 +539,31 @@ function M:LastActive(p)
     return t
 end
 
+-- A Mentor hears about each mentee they have not logged anything with for CHECK_DAYS, every CHECK_DAYS and no more
+-- (2.43.00; it was once a login, after a week). At login, and once a day for who stays on.
+M.CHECK_DAYS = 3
+function M:CheckIn()
+    local d, t = self:DB(), now()
+    if not d or not self:IsMentor(me()) then return 0 end
+    local told, names = GuildOS.db.mentorTold or {}, {}
+    GuildOS.db.mentorTold = told
+    local mine = {}
+    for _, p in ipairs(self:MenteesOf(me())) do
+        local k = key(p.mentee)
+        mine[k] = true
+        local quiet = math.floor((t - self:LastActive(p)) / 86400)
+        if quiet >= self.CHECK_DAYS and t - (told[k] or 0) >= self.CHECK_DAYS * 86400 - 3600 then
+            told[k] = t
+            names[#names + 1] = p.mentee .. " (" .. quiet .. " days)"
+        end
+    end
+    for k in pairs(told) do if not mine[k] then told[k] = nil end end
+    if #names > 0 then
+        GuildOS:Print("Mentorship: time to check in with " .. table.concat(names, ", ") .. ". Say hi, then log it on the Mentorship tab.")
+    end
+    return #names
+end
+
 ----------------------------------------------------------------------
 -- Points
 ----------------------------------------------------------------------
@@ -1093,6 +1118,7 @@ local function applySnapshot(list)
     if any then changed() end
 end
 M._applySnapshot = applySnapshot
+GuildOS.Compat.NewTicker(6 * 3600, function() GuildOS:SafeCall(function() if GuildOS.db and IsInGuild and IsInGuild() then M:CheckIn() end end) end)
 
 if GuildOS.SyncService then
     GuildOS.SyncService.GUILD_ONLY_DOMAINS.mentor = true
@@ -1105,10 +1131,10 @@ if GuildOS.SyncService then
             local t = GetTime and GetTime() or 0
             if askedAt[who] and t - askedAt[who] < 60 then return end
             askedAt[who] = t
-            C_Timer.After(1 + math.random() * 8, function()
+            C_Timer.After(GuildOS.SyncService:WaitFor(env.data and env.data.to, 1, 8), function()
                 GuildOS:SafeCall(function()
                     -- Somebody else answered first: stay quiet.
-                    if (GetTime and GetTime() or 0) - lastSnap < 12 then return end
+                    if (GetTime and GetTime() or 0) - lastSnap < 12 or lastSnap > t then return end
                     local list = snapshotSince(d, since)
                     if #list > 0 then publish("snap", { list = list }, "BULK") end
                 end)
@@ -1130,14 +1156,8 @@ if GuildOS.SyncService then
             GuildOS:SafeCall(function()
                 if not (IsInGuild and IsInGuild()) then return end
                 local d = M:DB()
-                if d then publish("ask", { since = d.lastRev or 0 }, "NORMAL") end
-                -- A Mentor whose pair has gone quiet for a week hears about it once a login.
-                for _, p in ipairs(M:MenteesOf(me())) do
-                    local quiet = math.floor((now() - M:LastActive(p)) / 86400)
-                    if quiet >= 7 then
-                        GuildOS:Print(string.format("Mentorship: nothing logged with %s for %d days. Whisper them, or log a session on the Mentorship tab.", p.mentee, quiet))
-                    end
-                end
+                if d then publish("ask", { since = d.lastRev or 0, to = GuildOS.SyncService:PickOne() }, "NORMAL") end
+                M:CheckIn()
                 if M:IsGM() and #M:OpenApplications() > 0 then
                     GuildOS:Print(#M:OpenApplications() .. " Mentor application(s) waiting: the Mentorship tab > Requests.")
                 end

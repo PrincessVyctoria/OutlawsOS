@@ -105,6 +105,7 @@ function W:Show(m)
     local b = self.banner
     if not b then
         b = CreateFrame("Frame", "OutlawOSCoreWelcome", UIParent, "BackdropTemplate")
+        GuildOS:RightClose(b, "ok")
         b:SetSize(560, 128); b:SetPoint("TOP", 0, -110)
         b:SetFrameStrata("HIGH"); b:SetToplevel(true); b:EnableMouse(true); b:SetMovable(true); b:SetClampedToScreen(true)
         b:RegisterForDrag("LeftButton"); b:SetScript("OnDragStart", b.StartMoving); b:SetScript("OnDragStop", b.StopMovingOrSizing)

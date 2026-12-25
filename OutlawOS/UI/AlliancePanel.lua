@@ -570,6 +570,7 @@ local function ensureAllyCard()
     if allyCard then return allyCard end
 
     local f = CreateFrame("Frame", "GuildOSAllyCard", UIParent, "BackdropTemplate")
+    GuildOS:RightClose(f, nil, true)
     f:SetSize(260, 200)
     -- Above the OutlawOS window, which is itself a dialog: a card opened from it must never sit behind it.
     f:SetFrameStrata("FULLSCREEN_DIALOG"); f:SetToplevel(true)

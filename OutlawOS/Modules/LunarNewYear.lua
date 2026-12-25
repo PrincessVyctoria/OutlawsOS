@@ -699,7 +699,7 @@ function LN:OnSync(env, sender)
             any = takeDraw(d.d)
         end
     elseif act == "pull" then
-        self:_AnswerPull()
+        self:_AnswerPull(type(d) == "table" and d or nil)
     elseif act == "snap" then
         self._snapSeenAt = GetTime and GetTime() or 0
         any = self:TakeSnapshot(d)
@@ -707,19 +707,19 @@ function LN:OnSync(env, sender)
     if any then changed() end
 end
 
-function LN:_AnswerPull()
+function LN:_AnswerPull(d)
     local s = self:Store()
     if not (next(s.env) or next(s.wishes) or next(s.prog)) then return end
     local t = GetTime and GetTime() or 0
     if self._answeredAt and t - self._answeredAt < 120 then return end
     local asked = t
-    GuildOS.Compat.After(2 + math.random() * 8, function()
+    GuildOS.Compat.After(GuildOS.SyncService:WaitFor(d and d.to, 2, 8), function()
         if (self._snapSeenAt or -1) >= asked then return end
         self._answeredAt = GetTime and GetTime() or 0
         publish("snap", self:Snapshot())
     end)
 end
-function LN:Pull() publish("pull", {}) end
+function LN:Pull() publish("pull", { to = GuildOS.SyncService and GuildOS.SyncService:PickOne() }) end
 
 -- This character's own envelopes, opens and wish, sent again at login: what it did while alone online
 -- reaches the guild.

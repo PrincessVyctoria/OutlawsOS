@@ -423,7 +423,7 @@ local function createWindow()
         local q = quietEnd()
         t:AddLine(L["Group notices"], C.gold.r, C.gold.g, C.gold.b)
         if q then
-            t:AddLine("Quiet until " .. date("%H:%M", q) .. ". Click to turn them back on.", 1, 1, 1, true)
+            t:AddLine("Quiet until " .. GuildOS:Clock(q) .. ". Click to turn them back on.", 1, 1, 1, true)
         else
             t:AddLine("On. Click to quiet them (and their sound) for an hour.", 1, 1, 1, true)
         end

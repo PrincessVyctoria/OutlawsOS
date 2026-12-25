@@ -284,7 +284,7 @@ function AO:PrintList()
     GuildOS:Print(L["Observers of your alliance:"])
     for _, key in ipairs(names) do
         GuildOS:Print(string.format(L["  %s (since %s)"], list[key].name or key,
-            date("%d %b %H:%M", list[key].since or 0)))
+            GuildOS:Stamp(list[key].since or 0)))
     end
 end
 
@@ -459,7 +459,7 @@ function AO:Refresh()
     for i, e in ipairs(rec.events) do
         if i > 8 then break end
         lines[#lines + 1] = string.format("  %s  %s  (%s)  %s",
-            date("%a %d %b %H:%M", e.when or 0), e.title or "", e.guild or "",
+            GuildOS:BothTimes(e.when or 0), e.title or "", e.guild or "",
             string.format(L["%d signed up"], e.yes or 0))
         if e.names and #e.names > 0 then
             lines[#lines + 1] = "      " .. table.concat(e.names, ", ")

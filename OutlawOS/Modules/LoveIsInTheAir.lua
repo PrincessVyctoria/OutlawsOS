@@ -237,7 +237,7 @@ function LV:OnSync(env, sender)
             for from, at in pairs(type(d.opens) == "table" and d.opens or {}) do any = takeOpen(sk, from, at) or any end
         end
     elseif act == "pull" then
-        self:_AnswerPull()
+        self:_AnswerPull(type(d) == "table" and d or nil)
     elseif act == "snap" then
         self._snapSeenAt = GetTime and GetTime() or 0
         any = self:TakeSnapshot(d)
@@ -245,18 +245,18 @@ function LV:OnSync(env, sender)
     if any then changed() end
 end
 
-function LV:_AnswerPull()
+function LV:_AnswerPull(d)
     if not next(self:Store().cards) then return end
     local t = GetTime and GetTime() or 0
     if self._answeredAt and t - self._answeredAt < 120 then return end
     local asked = t
-    GuildOS.Compat.After(2 + math.random() * 8, function()
+    GuildOS.Compat.After(GuildOS.SyncService:WaitFor(d and d.to, 2, 8), function()
         if (self._snapSeenAt or -1) >= asked then return end
         self._answeredAt = GetTime and GetTime() or 0
         publish("snap", self:Snapshot())
     end)
 end
-function LV:Pull() publish("pull", {}) end
+function LV:Pull() publish("pull", { to = GuildOS.SyncService and GuildOS.SyncService:PickOne() }) end
 
 -- This character's own cards and opens, sent again: what it sent while alone online reaches the guild.
 function LV:PushMine()

@@ -2321,6 +2321,72 @@ end
 local OFFICER_PAGES = { rules = true, web = true }
 local function pageOk(key) return not OFFICER_PAGES[key] or GuildOS:IsOfficer() end
 
+-- From a search result straight to its switch (2.43.00): the row whose words were found is scrolled into view and lit for
+-- two seconds. The words are looked for on the page itself, so nothing about where a row sits is kept.
+local function findText(o, text)
+    for _, r in ipairs({ o:GetRegions() }) do
+        if r.GetText and r:GetObjectType() == "FontString" then
+            local t = r:GetText()
+            if type(t) == "string" and t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") == text then return r, o end
+        end
+    end
+    for _, c in ipairs({ o:GetChildren() }) do
+        local r, on = findText(c, text)
+        if r then return r, on end
+    end
+end
+local glow
+local function showSetting(info, text)
+    local F = info and info.form
+    if not (F and info.content) then return end
+    local r = findText(info.content, text)
+    if not r then return end
+    if not r:IsVisible() then   -- in a folded section: open them
+        local S = GuildOS.db and GuildOS.db.settings
+        if S and S.rulesCollapsed then wipe(S.rulesCollapsed); F:Refresh() end
+        if not r:IsVisible() then return end
+    end
+    GuildOS.Compat.After(0.05, function()   -- the page has its size by then
+        local top, y = info.content:GetTop(), r:GetTop()
+        if not (top and y and r:IsVisible()) then return end
+        setScroll(info.scroll, top - y - 90)
+        glow = glow or CreateFrame("Frame")
+        glow:SetParent(info.content); glow:ClearAllPoints()
+        glow:SetPoint("TOPLEFT", r, "TOPLEFT", -10, 7); glow:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", 10, -7)
+        if not glow.tex then glow.tex = glow:CreateTexture(nil, "BACKGROUND"); glow.tex:SetAllPoints(); glow.tex:SetColorTexture(1, 0.8, 0.35, 0.35) end
+        glow.left = 2.2
+        glow:SetScript("OnUpdate", function(self, e)
+            self.left = self.left - e
+            self:SetAlpha(math.max(0, math.min(1, self.left)))
+            if self.left <= 0 then self:SetScript("OnUpdate", nil); self:Hide() end
+        end)
+        glow:Show()
+    end)
+end
+-- The search waits for a pause in the typing, then builds the pages it has not read yet, one a frame, and looks.
+local function searchSoon(box, parent, run)
+    local turn = 0
+    return function()
+        turn = turn + 1
+        local mine = turn
+        if #(box:GetText() or "") < 2 then run("") return end
+        local function go()
+            if mine ~= turn or not box:IsVisible() then return end
+            for _, s2 in ipairs(SUBS) do
+                local info = parent.subPanels[s2.key]
+                if info and not INDEX[s2.key] and s2.key ~= "web" and not info.searchTried then
+                    info.searchTried = true
+                    GuildOS:SafeCall(function() info.form = GuildOS:RefreshSettingsPanel(info.content, s2.key) end)
+                    GuildOS.Compat.After(0, go)
+                    return
+                end
+            end
+            run(box:GetText())
+        end
+        GuildOS.Compat.After(0.25, go)
+    end
+end
+
 local function buildSettingsArt(parent)
     local Art = GuildOS.Art
     parent.subPanels = {}
@@ -2367,12 +2433,6 @@ local function buildSettingsArt(parent)
         text = (text or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
         for _, r in ipairs(resultRows) do r:Hide() end
         if #text < 2 then results:Hide(); return end
-        for _, s2 in ipairs(SUBS) do
-            local info = parent.subPanels[s2.key]
-            if info and not INDEX[s2.key] and s2.key ~= "web" then
-                GuildOS:SafeCall(function() info.form = GuildOS:RefreshSettingsPanel(info.content, s2.key) end)
-            end
-        end
         local found = {}
         for _, s2 in ipairs(SUBS) do
             for _, line in ipairs(pageOk(s2.key) and INDEX[s2.key] or {}) do
@@ -2398,7 +2458,7 @@ local function buildSettingsArt(parent)
             local r = row(i)
             r.label:SetText("|cffd9b46a" .. pageLabel(hit.key) .. "|r  \226\128\186  " .. string.sub(hit.text, 1, 60))
             r:SetScript("OnClick", function()
-                results:Hide(); searchBox:SetText(""); searchBox:ClearFocus(); selectSub(hit.key)
+                results:Hide(); searchBox:SetText(""); searchBox:ClearFocus(); selectSub(hit.key); showSetting(parent.subPanels[hit.key], hit.text)
             end)
             r:Show()
         end
@@ -2410,7 +2470,7 @@ local function buildSettingsArt(parent)
         results:SetHeight(10 + #found * 28)
         results:Show()
     end
-    searchBox:SetScript("OnTextChanged", function(self) runSearch(self:GetText()) end)
+    searchBox:SetScript("OnTextChanged", searchSoon(searchBox, parent, runSearch))
     searchBox:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus(); results:Hide() end)
     searchBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
 
@@ -2541,13 +2601,6 @@ function GuildOS:CreateSettingsPanel(parent, _mainFrame)
         text = (text or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
         for _, r in ipairs(resultRows) do r:Hide() end
         if #text < 2 then results:Hide(); return end
-        -- A page is indexed once it has been built: build the rest, once, so the search covers all of them.
-        for _, s2 in ipairs(SUBS) do
-            local info = parent.subPanels[s2.key]
-            if info and not INDEX[s2.key] and s2.key ~= "web" then
-                GuildOS:SafeCall(function() info.form = GuildOS:RefreshSettingsPanel(info.content, s2.key) end)
-            end
-        end
         local found = {}
         for _, s2 in ipairs(SUBS) do
             local list = INDEX[s2.key]
@@ -2573,6 +2626,7 @@ function GuildOS:CreateSettingsPanel(parent, _mainFrame)
                 searchBox:SetText("")
                 searchBox:ClearFocus()
                 selectSub(hit.key)
+                showSetting(parent.subPanels[hit.key], hit.text)
             end)
             row:Show()
         end
@@ -2591,7 +2645,7 @@ function GuildOS:CreateSettingsPanel(parent, _mainFrame)
         results:SetHeight(10 + #found * 22)
         results:Show()
     end
-    searchBox:HookScript("OnTextChanged", function(self) runSearch(self:GetText()) end)
+    searchBox:HookScript("OnTextChanged", searchSoon(searchBox, parent, runSearch))
     searchBox:HookScript("OnEscapePressed", function(self) self:SetText(""); results:Hide() end)
 
     local function anchorScroll(info, stripShown)

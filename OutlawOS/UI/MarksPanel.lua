@@ -2873,12 +2873,12 @@ function P:SendCrateFlow(to, at)
             local target = to and to or "everyone"
             local function go()
                 local ok, a, n = M:SendCrates(to, tiers, note ~= "" and note or nil, at)
-                report(ok, ok and (tostring(n) .. " crate" .. (n == 1 and "" or "s") .. (at and " scheduled for " or " to ") .. (at and (date("%d %b %H:%M", at) .. " for ") or "") .. tostring(a)) or a)
+                report(ok, ok and (tostring(n) .. " crate" .. (n == 1 and "" or "s") .. (at and " scheduled for " or " to ") .. (at and (GuildOS:Stamp(at) .. " for ") or "") .. tostring(a)) or a)
             end
             P:Confirm((at and "Schedule " or "Send ") .. #tiers .. " crate" .. (#tiers == 1 and "" or "s") .. " to " .. target .. "?", "Yes, " .. (at and "schedule" or "send") .. " them to " .. target, function()
                 -- a drop to the whole guild of a full set (or a scheduled one) asks once more
                 if not to and (#tiers >= 5 or at) then
-                    P:Ask("Type SEND to confirm", "This puts " .. #tiers .. " crate" .. (#tiers == 1 and "" or "s") .. " in every member's Inventory" .. (at and (" on " .. date("%d %b %H:%M", at)) or "") .. ".", "SEND", 4, function(v)
+                    P:Ask("Type SEND to confirm", "This puts " .. #tiers .. " crate" .. (#tiers == 1 and "" or "s") .. " in every member's Inventory" .. (at and (" on " .. GuildOS:Stamp(at)) or "") .. ".", "SEND", 4, function(v)
                         if (v or ""):upper() == "SEND" then go() else say("Cancelled: nothing was sent.", true) end
                     end)
                 else go() end
@@ -2917,7 +2917,7 @@ local function adminAct(id)
         if #list == 0 then say("Nothing is scheduled.") return end
         for i2 = 1, math.min(#list, 10) do
             local d = list[i2]
-            opts[#opts + 1] = { tostring(d.id), date("%d %b %H:%M", d.at) .. "  " .. #tostring(d.arg or "") .. " crate" .. (#tostring(d.arg or "") == 1 and "" or "s") .. " to " .. (d.to == "*" and "everyone" or tostring(d.to)) }
+            opts[#opts + 1] = { tostring(d.id), GuildOS:Stamp(d.at) .. "  " .. #tostring(d.arg or "") .. " crate" .. (#tostring(d.arg or "") == 1 and "" or "s") .. " to " .. (d.to == "*" and "everyone" or tostring(d.to)) }
         end
         P:Choose("Scheduled drops", opts, function(pick)
             P:Confirm("Cancel this drop?", "Yes, cancel it", function() local ok, r = M:CancelDrop(tonumber(pick)); report(ok, ok and "drop cancelled" or r) end)
@@ -3136,8 +3136,9 @@ local function build(parent)
             frame:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
         end
         f.balTip = CreateFrame("Frame", nil, f); f.balTip:SetSize(300, 34); f.balTip:SetPoint("TOPLEFT", 316, -18)
+        f.balTip:SetScript("OnMouseUp", function() P:Recent() end)
         tip(f.balTip, function()
-            return { "Your Marks balance",
+            return { "Your Marks balance", "|cffffd070Click to see the last five changes.|r",
                 "Notoriety you earn, plus mentoring, claims and gifts, minus what you have spent in the Shop.",
                 "Your rank follows what you have earned, so spending never lowers it.",
                 "Pity: after a run of crates with no Rare or better, the next one is guaranteed to be one. The bar on each crate shows how close you are.",
@@ -3179,6 +3180,39 @@ local function build(parent)
     P.frame = f
     M.onChange = function() if f:IsVisible() then P:Paint() end end
     return f
+end
+
+-- What moved the balance last (2.43.00): the newest five rows of the history that changed it, on a click on the number.
+function P:Recent()
+    local d = P.recentDlg
+    if not d then
+        d = dialog("OutlawOSMarksRecent", 460, 262)
+        P.recentDlg = d
+        d.title = txt(d, 18, HEAD, "LEFT", true); d.title:SetPoint("TOPLEFT", 22, -20); d.title:SetText("Your last five changes")
+        d.rows = {}
+        for i = 1, 5 do
+            local a, t = txt(d, 15, IVORY, "RIGHT"), txt(d, 14, SOFT, "LEFT")
+            a:SetPoint("TOPLEFT", 14, -54 - (i - 1) * 29); a:SetWidth(66)
+            t:SetPoint("TOPLEFT", 92, -55 - (i - 1) * 29); t:SetWidth(344); t:SetWordWrap(false)
+            d.rows[i] = { a, t }
+        end
+        d.all = mkBtn(d, "See all", 110, 30, "dark", 13); d.all:SetPoint("BOTTOMRIGHT", -22, 16)
+        d.all:SetScript("OnClick", function() d:Hide(); P:Tab("history") end)
+        d.ok = mkBtn(d, "Close", 110, 30, "dark", 13); d.ok:SetPoint("RIGHT", d.all, "LEFT", -8, 0)
+        d.ok:SetScript("OnClick", function() d:Hide() end)
+    end
+    if d:IsShown() then d:Hide() return end
+    local n = 0
+    for _, x in ipairs(M:HistoryRows(M.me())) do
+        if (x.delta or 0) ~= 0 and not x.void then
+            n = n + 1
+            d.rows[n][1]:SetText(x.delta > 0 and ("|cff7fe08f+" .. fmt(x.delta) .. "|r") or ("|cffff9a7a-" .. fmt(-x.delta) .. "|r"))
+            d.rows[n][2]:SetText(tostring(x.text) .. "  |cff8f8a80" .. GuildOS:TimeAgo(x.at) .. "|r")
+            if n == 5 then break end
+        end
+    end
+    for i = n + 1, 5 do d.rows[i][1]:SetText(""); d.rows[i][2]:SetText(i == 1 and "Nothing yet. Marks from Notoriety are added by themselves." or "") end
+    d:Show()
 end
 
 function P:Tab(id)

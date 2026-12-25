@@ -4,6 +4,7 @@
 --   "full"  as always.
 --   "slow"  frames have dropped, or Low-Power Mode is on: guild messages are read a few milliseconds a frame instead
 --           of all at once, and background sending is spaced out.
+--   "pvp"   a battleground or arena: background sending waits, and guild messages are read a few milliseconds a frame.
 --   "boss"  a boss fight: background sending waits, and guild messages are kept as they came and read afterwards.
 --
 -- What waits is only background sync: no target, no hurry (CommSystem's default BULK). Whispers, sign-ups, loot and
@@ -25,7 +26,7 @@ Pace.IN_MAX = 3000        -- waiting messages; past it the oldest are read even 
 Pace.state = "full"
 Pace.inbox, Pace.inFrom, Pace.inTo = {}, 1, 0
 Pace.outbox = {}
-Pace.stats = { slow = 0, boss = 0, heldOut = 0, heldIn = 0 }
+Pace.stats = { slow = 0, boss = 0, pvp = 0, heldOut = 0, heldIn = 0 }
 
 local function settings() return GuildOS.db and GuildOS.db.settings end
 function Pace:Low() local s = settings() return (s and s.lowPower) and true or false end
@@ -48,14 +49,14 @@ end
 local worker
 function Pace:Decide()
     local want = "full"
-    if self.boss then want = "boss" elseif self.dropped or self:Low() then want = "slow" end
+    if self.boss then want = "boss" elseif self.pvp then want = "pvp" elseif self.dropped or self:Low() then want = "slow" end
     -- With a crowd on, everybody's background sending is spaced a little: it reaches everybody else at once.
     local _, on = (GetNumGuildMembers or function() end)()
     self.crowd = (tonumber(on) or 0) >= self.CROWD
     if want == self.state then return end
     self.state = want
     if want ~= "full" then self.stats[want] = self.stats[want] + 1 end
-    if want ~= "boss" and (self.inTo >= self.inFrom or #self.outbox > 0) then worker:Show() end
+    if want ~= "boss" and (want ~= "pvp" or self.inTo >= self.inFrom) and (self.inTo >= self.inFrom or #self.outbox > 0) then worker:Show() end
 end
 
 function Pace:Boss(on)
@@ -100,7 +101,7 @@ function Pace:HoldOut(msgType, data, target, priority, kind, now)
         for i, o in ipairs(self.outbox) do if o[1] == msgType then self.outbox[i] = item return true end end
     end
     self.outbox[#self.outbox + 1] = item
-    if self.state ~= "boss" then worker:Show() end
+    if self.state ~= "boss" and self.state ~= "pvp" then worker:Show() end
     return true
 end
 
@@ -134,25 +135,32 @@ worker:SetScript("OnUpdate", function(f, e)
     end
     if waiting == 0 then Pace.inFrom, Pace.inTo = 1, 0 end
     Pace.acc = (Pace.acc or 0) + e
-    if Pace.state ~= "boss" and Pace.outbox[1] and not any and Pace.acc >= (Pace.SEND_GAP[Pace.crowd and Pace.state == "full" and "crowd" or Pace.state] or 1) then
+    local wait = Pace.state == "boss" or Pace.state == "pvp"
+    if not wait and Pace.outbox[1] and not any and Pace.acc >= (Pace.SEND_GAP[Pace.crowd and Pace.state == "full" and "crowd" or Pace.state] or 1) then
         Pace.acc = 0
         local o = table.remove(Pace.outbox, 1)
         Pace.sending = true
         GuildOS:SafeCall(GuildOS.CommSystem.SendMessage, GuildOS.CommSystem, o[1], o[2], nil, o[3], o[4])
         Pace.sending = nil
     end
-    if waiting <= floor and (Pace.state == "boss" or not Pace.outbox[1]) then f:Hide() end
+    if waiting <= floor and (wait or not Pace.outbox[1]) then f:Hide() end
 end)
 
 do
     local f = CreateFrame("Frame")
     for _, ev in ipairs({ "ENCOUNTER_START", "ENCOUNTER_END", "PLAYER_ENTERING_WORLD" }) do GuildOS.Compat.RegisterEvent(f, ev) end
-    f:SetScript("OnEvent", function(_, ev) Pace:Boss(ev == "ENCOUNTER_START") end)
-    C_Timer.NewTicker(Pace.CHECK, function() GuildOS:SafeCall(Pace.Look, Pace) end)
+    f:SetScript("OnEvent", function(_, ev)
+        if ev == "PLAYER_ENTERING_WORLD" and IsInInstance then
+            local inside, kind = IsInInstance()
+            Pace.pvp = inside and (kind == "pvp" or kind == "arena") or nil
+        end
+        Pace:Boss(ev == "ENCOUNTER_START")
+    end)
+    GuildOS.Compat.NewTicker(Pace.CHECK, function() GuildOS:SafeCall(Pace.Look, Pace) end)
 end
 
 -- For /outlawos perf.
 function Pace:Line()
-    return string.format("OutlawOS pace: %s%s; slowed down %d times, waited for %d boss fights (%d messages held back, %d read later)", self.state,
-        self:Low() and " (Low-Power Mode)" or "", self.stats.slow, self.stats.boss, self.stats.heldOut, self.stats.heldIn)
+    return string.format("OutlawOS pace: %s%s; slowed down %d times, waited for %d boss fights and %d battlegrounds (%d messages held back, %d read later)", self.state,
+        self:Low() and " (Low-Power Mode)" or "", self.stats.slow, self.stats.boss, self.stats.pvp, self.stats.heldOut, self.stats.heldIn)
 end

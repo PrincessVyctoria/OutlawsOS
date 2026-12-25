@@ -1232,7 +1232,7 @@ local function BuildPanel(panel)
           local c = changes[i]
           local was = c.h.from_ms and (" (" .. L["was"] .. " " .. (SPECS[c.h.from_ms] and labelOf(SPECS[c.h.from_ms]) or "?") .. ")") or ""
           local raid = c.h.raid and (" [" .. L["in raid"] .. "]") or ""
-          lines[#lines + 1] = ("%s  %s: %s%s%s"):format(date("%m-%d %H:%M", c.h.t or 0), c.who,
+          lines[#lines + 1] = ("%s  %s: %s%s%s"):format(GuildOS:Stamp(c.h.t or 0, "%b %d"), c.who,
             labelOf(SPECS[c.h.ms]), was, raid)
         end
         items[#items + 1] = { L["Recent changes"], table.concat(lines, "\n") }
@@ -1243,7 +1243,7 @@ local function BuildPanel(panel)
       for i = 1, math.min(5, #swaps) do
         local s = swaps[i]
         if SPECS[s.ms] then
-          swapLines[#swapLines + 1] = ("%s  %s: %s"):format(date("%m-%d %H:%M", s.t or 0), s.who or "?", labelOf(SPECS[s.ms]))
+          swapLines[#swapLines + 1] = ("%s  %s: %s"):format(GuildOS:Stamp(s.t or 0, "%b %d"), s.who or "?", labelOf(SPECS[s.ms]))
         end
       end
       if #swapLines > 0 then

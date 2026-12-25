@@ -491,7 +491,7 @@ function NY:OnSync(env, sender)
     elseif act == "draw" then
         if GuildOS:IsOfficerByName(sender) then any = takeDraw(d.d) end
     elseif act == "pull" then
-        self:_AnswerPull()
+        self:_AnswerPull(type(d) == "table" and d or nil)
     elseif act == "snap" then
         self._snapSeenAt = GetTime and GetTime() or 0
         any = self:TakeSnapshot(d)
@@ -499,19 +499,19 @@ function NY:OnSync(env, sender)
     if any then changed() end
 end
 
-function NY:_AnswerPull()
+function NY:_AnswerPull(d)
     local s = self:Store()
     if not next(s.toasts) and not next(s.res) and not next(s.days) then return end
     local t = GetTime and GetTime() or 0
     if self._answeredAt and t - self._answeredAt < 120 then return end
     local asked = t
-    GuildOS.Compat.After(2 + math.random() * 8, function()
+    GuildOS.Compat.After(GuildOS.SyncService:WaitFor(d and d.to, 2, 8), function()
         if (self._snapSeenAt or -1) >= asked then return end
         self._answeredAt = GetTime and GetTime() or 0
         publish("snap", self:Snapshot())
     end)
 end
-function NY:Pull() publish("pull", {}) end
+function NY:Pull() publish("pull", { to = GuildOS.SyncService and GuildOS.SyncService:PickOne() }) end
 
 function NY:PushMine()
     local s, k = self:Store(), keyOf(me())

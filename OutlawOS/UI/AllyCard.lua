@@ -151,6 +151,7 @@ end
 local function build()
     if card then return card end
     local f = CreateFrame("Frame", "GuildOSAllyCardV2", UIParent, "BackdropTemplate")
+    GuildOS:RightClose(f, nil, true)
     f:SetSize(W, 220)
     f:SetFrameStrata("FULLSCREEN_DIALOG"); f:SetToplevel(true)
     f:SetClampedToScreen(true)

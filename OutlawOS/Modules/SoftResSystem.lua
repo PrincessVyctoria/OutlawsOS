@@ -354,7 +354,7 @@ function SoftRes:HookTooltips()
         if not link then return end
         local itemId = tonumber(link:match("item:(%d+)"))
         if not itemId then return end
-        local reserves = SoftRes:OwnOnly(SoftRes:GetReservesForDisplay(itemId))
+        local reserves = GuildOS.Compat.TipOnce("softres", itemId, function(_, id) return SoftRes:OwnOnly(SoftRes:GetReservesForDisplay(id)) end)
         if #reserves == 0 then return end
 
         tt:AddLine(" ")

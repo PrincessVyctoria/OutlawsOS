@@ -1,3 +1,22 @@
+## 2.43.00 (25 Dec 2026) — The 25 picks
+
+- Lighter: Settings opens about 20 times lighter, and waiting in the background takes about a third of the work it did. The Ledger is not redrawn while another page is open and keeps its last order when sorting.
+- Every My Toon profile effect runs on one clock, and effects rest while another window covers them.
+- Battlegrounds and arenas: background sending waits until you are out.
+- Item tooltips remember the last item for a few seconds. The raid overlay writes only what changed.
+- Asking for missed data names one guildmate, who answers at once. Everybody else waits and answers only if nothing came.
+- The same error in a row is kept once, with a count.
+- Old data is tidied once a day: Calendar events after 90 days (who attended stays), finished polls after 60 days (the result stays), a festival when it comes round again (winners and Keepsakes stay), posted Newsroom drafts after 30 days, and alliance data three days after leaving an alliance.
+- When somebody leaves the guild, their open guild bank requests, craft orders and Mentor requests close. An order they had taken opens again.
+- Right-click closes pop-ups: questions (as Cancel), calls to arms, group and Marketplace notices, recruiting and welcome pop-ups, banners, the digest and small info windows. A box you typed in stays.
+- Times read the same everywhere: planned things show server time and yours, logs show yours, in the game clock's own 12 or 24 hours. Words sent to others give server time.
+- Settings search goes to the switch itself and lights it up, and waits until you stop typing.
+- Hover text on the Calendar's arrows and on every close button.
+- Raid Night: standby shows who sat out the last raid of the same name or series.
+- Trials: what a Recruit still needs, in plain words ("Needs 1 more level"), on the Trials pages, the promotion list and the member card.
+- Mentors are reminded to check in after three quiet days with a mentee, at most every three days.
+- Marks: click your balance to see the last five changes.
+
 ## 2.42.01 (25 Dec 2026) — Right-click closes crate pop-ups
 
 - Right-click a guildmate's crate pop-up to make it go away, along with any waiting behind it. A left-click skips to the next one.

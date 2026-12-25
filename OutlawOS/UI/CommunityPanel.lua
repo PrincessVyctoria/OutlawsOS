@@ -454,7 +454,7 @@ local function BuildActivitySubArt(panel)
                         items[#items + 1] = { head = bucket == "today" and L["Today"] or (bucket == "earlier" and L["Earlier"] or L["No time recorded"]) }
                     end
                     items[#items + 1] = { e = e }
-                    lines[#lines + 1] = (e.ts > 0 and (date("%a %H:%M", e.ts) .. "  ") or "") .. e.text
+                    lines[#lines + 1] = (e.ts > 0 and (GuildOS:Stamp(e.ts, "%a") .. "  ") or "") .. e.text
                 end
             end
             S.copy = table.concat(lines, "\n")
@@ -790,7 +790,7 @@ local function BuildActivitySub(panel)
                     headRow(bucket == "today" and L["Today"] or (bucket == "earlier" and L["Earlier"] or L["No time recorded"]))
                 end
                 entryRow(e)
-                local stamp = e.ts > 0 and (date("%a %H:%M", e.ts) .. "  ") or ""
+                local stamp = e.ts > 0 and (GuildOS:Stamp(e.ts, "%a") .. "  ") or ""
                 lines[#lines + 1] = stamp .. e.text
             end
         end
@@ -1732,7 +1732,7 @@ local function BuildCallToArmsSub(panel)
             ln.text:Show()
             local th = ln.text:GetStringHeight() or 14
             local tail = CTA:CountText(e)
-            if tail == "" then tail = date("%H:%M", e.at or 0) end
+            if tail == "" then tail = GuildOS:Clock(e.at or 0) end
             local meta = string.format("%s · %s · %s", e.zone or "", shortName(e.sender), tail)
             if e.meet then meta = meta .. " · " .. string.format(L["Meet at %s"], e.meet) end
             local status = CTA:WhenLine(e)
@@ -2042,10 +2042,11 @@ local function BuildPollsSubArt(panel)
             voters[opt][#voters[opt] + 1] = voterKey:match("^([^%-]+)") or voterKey
         end
         for _, n in pairs(voters) do table.sort(n) end
+        if p.tally then counts, total = GuildOS.Polls:Count(p) end
         local hidden = p.hideResults and not isClosed
         local topCount = 0
         if isClosed then for i = 1, #(p.options or {}) do topCount = math.max(topCount, counts[i] or 0) end end
-        local myVote = p.votes and p.votes[myKey]
+        local myVote = p.votes and p.votes[myKey] or p.mine and p.mine[myKey]
         local ow = math.max(240, math.min(width - 36, 900))
         for k, text in ipairs(p.options or {}) do
             local o = H.opt(c, k)
@@ -2374,12 +2375,13 @@ local function BuildPollsSub(panel)
                     voters[opt][#voters[opt] + 1] = voterKey:match("^([^%-]+)") or voterKey
                 end
                 for _, names in pairs(voters) do table.sort(names) end
+                if p.tally then counts, total = GuildOS.Polls:Count(p) end
                 local hidden = p.hideResults and not isClosed
                 local topCount = 0
                 if isClosed then
                     for i = 1, #(p.options or {}) do topCount = math.max(topCount, counts[i] or 0) end
                 end
-                local myVote = p.votes and p.votes[myKey]
+                local myVote = p.votes and p.votes[myKey] or p.mine and p.mine[myKey]
 
                 for idx, optText in ipairs(p.options or {}) do
                     local n = counts[idx] or 0

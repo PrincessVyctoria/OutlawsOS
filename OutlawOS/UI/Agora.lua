@@ -165,13 +165,18 @@ function Agora:OnlineCount()
     return n
 end
 
--- The newest time any member's data arrived over sync, or nil.
+-- The newest time any member's data arrived over sync, or nil. The window's title asks on every layout, so the walk over
+-- the members stands for LAST_FOR seconds (2.43.00).
+local LAST_FOR, lastAt, lastSync, lastOf = 10, nil, nil, nil
 function Agora:LastSync()
+    local t0, of = GetTime(), GuildOS.db and GuildOS.db.members
+    if lastAt and lastOf == of and t0 - lastAt < LAST_FOR then return lastSync end
     local newest
     for _, m in pairs((GuildOS.db and GuildOS.db.members) or {}) do
         local t = type(m) == "table" and m.lastSync
         if t and (not newest or t > newest) then newest = t end
     end
+    lastAt, lastSync, lastOf = t0, newest, of
     return newest
 end
 
@@ -449,7 +454,7 @@ local function newList(parent)
 end
 
 local function stamp(ts)
-    if now() - ts < 86400 then return date("%H:%M", ts) end
+    if now() - ts < 86400 then return GuildOS:Clock(ts) end
     return GuildOS:LocalDate("%a", ts)
 end
 

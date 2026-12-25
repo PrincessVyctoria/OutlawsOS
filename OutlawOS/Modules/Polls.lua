@@ -64,7 +64,7 @@ Polls.Token = token
 Polls.END_ASKS = 3
 
 -- 2.30.02: the question carries what is held, so the answer brings only what differs. An older officer ignores it.
-function Polls:Held()
+function Polls:Held(quiet)   -- `quiet`: only to compare, nobody is asked
     local h, g, e = {}, 0, nil
     for id, p in pairs(self:StateData().polls) do
         h[id] = token(p)
@@ -74,7 +74,7 @@ function Polls:Held()
         end
     end
     for id in pairs(GuildOS.db.polls.gone) do g = (g + GuildOS.LoginSync.Hash(id)) % 2147483647 end
-    return { h = h, g = g, e = e }
+    return { h = h, g = g, e = e, to = GuildOS.SyncService and not quiet and GuildOS.SyncService:PickOne(true) or nil }
 end
 
 -- Notes what an asker lacks, on top of what others asked for since the last answer. `d.h` nil: an older client, everything.
@@ -86,7 +86,7 @@ function Polls:NoteWant(d)
         if d.h[id] ~= token(p) then w.ids[id] = true
         elseif type(d.e) == "table" and d.e[id] and overByTime(p) and d.e[id] ~= votesToken(p) then w.ids[id] = true end
     end
-    if d.g ~= self:Held().g and next(GuildOS.db.polls.gone) then w.gone = true end
+    if d.g ~= self:Held(true).g and next(GuildOS.db.polls.gone) then w.gone = true end
 end
 
 -- The answer to everybody noted: everything, some polls (`some` = true), or nil when nobody lacks anything.
@@ -156,7 +156,7 @@ end
 -- copy of it (`fromCopy`), and there none cast after its closing time.
 function Polls:ApplyVote(p, voter, opt, at, fromCopy)
     opt, at = tonumber(opt), tonumber(at) or 0
-    if not (p and voter and opt) or (self:IsClosed(p) and not fromCopy) then return false end
+    if not (p and voter and opt) or p.tally or (self:IsClosed(p) and not fromCopy) then return false end
     if fromCopy and p.closesAt and at > (tonumber(p.closesAt) or at) then return false end
     if opt < 1 or opt > #(p.options or {}) then return false end
     p.votes = p.votes or {}; p.vat = p.vat or {}
@@ -207,6 +207,37 @@ function Polls:GetSorted()
         return (a.ts or 0) > (b.ts or 0)
     end)
     return list
+end
+
+-- The votes of a poll counted: { [option] = votes }, how many in all, and this player's own. An old one holds only the
+-- counts (2.43.00, OldData:TrimPolls).
+function Polls:Count(p)
+    local counts, total, mine = {}, 0, nil
+    local me = keyOf(GuildOS.Compat.PlayerName())
+    if p and p.tally then
+        for i, n in pairs(p.tally) do counts[i] = n; total = total + n end
+        return counts, total, p.mine and p.mine[me]
+    end
+    for voter, opt in pairs(p and p.votes or {}) do
+        counts[opt] = (counts[opt] or 0) + 1; total = total + 1
+        if voter == me then mine = opt end
+    end
+    return counts, total, mine
+end
+-- Leaves the counts. Who voted is added to a number per member first: the keepsake for five polls counts them.
+function Polls:ToTally(p)
+    local db = GuildOS.db.polls
+    db.voted = db.voted or {}
+    local short = (tostring(GuildOS.Compat.PlayerName() or ""):match("^([^-]+)") or "")
+    p.tally = (self:Count(p))
+    local done = {}
+    for voter, opt in pairs(p.votes or {}) do
+        local n = tostring(voter):match("^([^-]+)") or voter
+        if n == short then p.mine = p.mine or {}; p.mine[voter] = opt end
+        n = n:lower()
+        if not done[n] then done[n] = true; db.voted[n] = (db.voted[n] or 0) + 1 end
+    end
+    p.votes, p.vat, p.endAnswers = nil, nil, nil
 end
 
 -- Closed: closed by an officer, or past the day it was set to close (#10). Every client works it out
@@ -279,6 +310,7 @@ function Polls:Reopen(id)
     if not GuildOS:IsOfficer() then return end
     local p = self:GetList()[id]
     if not p then return end
+    if p.tally then GuildOS:Print("That poll closed over two months ago and holds only its result. Make a new one instead.") return end
     p.closed = false
     p.closesAt = nil
     if GuildOS.SyncService then
@@ -320,7 +352,7 @@ function Polls:OnSync(env, sender)
         if p then p.closed = true; self:Refresh() end
     elseif env.act == "reopen" and d and d.id then
         local p = self:GetList()[d.id]
-        if p then p.closed = false; p.closesAt = nil; self:Refresh() end
+        if p and not p.tally then p.closed = false; p.closesAt = nil; self:Refresh() end
     elseif env.act == "delete" and d and d.id then
         GuildOS.db.polls.gone[d.id] = GetServerTime()
         if self:GetList()[d.id] then self:GetList()[d.id] = nil; self:Refresh() end
@@ -346,7 +378,7 @@ function Polls:OnSync(env, sender)
         -- an officer answers, once: the first answer heard in the wait stops the others
         if GuildOS:IsOfficer() and not GuildOS.TEST_BUILD then
             self:NoteWant(d)
-            C_Timer.After(2 + math.random() * 8, function()
+            C_Timer.After(GuildOS.SyncService:WaitFor(type(d) == "table" and d.to, 2, 8), function()
                 local out = self:WantData()   -- nil: another officer covered it, or nobody lacks anything
                 if out then GuildOS.SyncService:Publish("poll", "state", out, { priority = "BULK" })
                 else GuildOS.Perf:Count("guild sync polls not needed") end
@@ -496,6 +528,7 @@ function Polls:Show()
                 total = total + 1
             end
             local myVote = p.votes and p.votes[myKey]
+            if p.tally then counts, total, myVote = Polls:Count(p) end
 
             for idx, optText in ipairs(p.options or {}) do
                 local n = counts[idx] or 0

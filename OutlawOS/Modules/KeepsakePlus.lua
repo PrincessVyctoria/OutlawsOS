@@ -57,7 +57,10 @@ local function pollCount(fam)
             end
         end
     end
-    return n
+    -- and the old polls that hold only their counts: the most any one of the member's characters voted in
+    local most = 0
+    for s in pairs(GuildOS.db and GuildOS.db.polls and GuildOS.db.polls.voted and fam.shorts or {}) do most = math.max(most, GuildOS.db.polls.voted[s] or 0) end
+    return n + most
 end
 local function rsvpCount(fam)
     local C = GuildOS.Calendar
@@ -548,7 +551,7 @@ function K:HistoryLines(limit)
     for i = 1, math.min(#items, limit or 60) do
         local it = items[i]
         local nm = K.BY_ID[it.id].name
-        local when = it.at > 0 and date("%b %d %H:%M", it.at) or "earlier"
+        local when = it.at > 0 and GuildOS:Stamp(it.at) or "earlier"
         local line
         if it.kind == "take" then
             line = when .. "  " .. tostring(it.by or "?") .. " took back " .. nm .. " from " .. tostring(it.who)

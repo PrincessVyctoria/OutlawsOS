@@ -547,7 +547,7 @@ function X.Build(panel)
             r.bg:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.04 or 0.02)
             local pc = link.Parse(hrow.line)
             local who = type(hrow.by) == "string" and (hrow.by:match("^([^-]+)") or hrow.by) or "?"
-            r.fs:SetText(date("%b %d %H:%M", hrow.at or 0) .. "  -  " .. (pc and (pc.tag .. ", " .. #pc.order .. " guilds") or "?") .. "  -  saved by " .. who)
+            r.fs:SetText(GuildOS:Stamp(hrow.at or 0) .. "  -  " .. (pc and (pc.tag .. ", " .. #pc.order .. " guilds") or "?") .. "  -  saved by " .. who)
             r.copy:SetScript("OnClick", function() copyBox(hrow.line) end)
             on(r.restore, canSave)
             r.restore:SetScript("OnClick", function()

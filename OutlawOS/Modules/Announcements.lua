@@ -235,6 +235,7 @@ local function ensureBox()
     if box then return box end
     local C, UI = GuildOS.Colors, GuildOS.UI
     local f = CreateFrame("Frame", "GuildOSAnnounceBox", UIParent, "BackdropTemplate")
+    GuildOS:RightClose(f, "close")
     f:SetSize(BOX_W, FULL_H)
     -- DIALOG, not HIGH: the Ledger window is HIGH, and this box is not its child,
     -- so at HIGH the window's background was drawn over it.

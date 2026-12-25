@@ -505,6 +505,12 @@ function AllianceSync:MemberIndex()
     if self._index and not self._indexDirty then
         return self._index
     end
+    -- No alliance: nothing is gone through, whatever an earlier one left (2.43.00).
+    local A = GuildOS.Alliance
+    if A and A.Get and not A:Get() then
+        self._none = self._none or {}
+        return self._none
+    end
     local idx = {}
     local store = (GuildOS.db and GuildOS.db.allianceData) or {}
     for guild, domains in pairs(store) do

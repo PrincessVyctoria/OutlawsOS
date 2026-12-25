@@ -211,8 +211,9 @@ end
 
 -- Create a repeating ticker (returns a ticker object with :Cancel())
 -- 2.37.00: the slow ones (SLOW seconds and up, without end) share one heartbeat a second instead of a game timer each.
+-- 2.43.00: from 2 seconds up, not 10.
 -- What falls due together is spread: a beat stops after BEAT_MS and the rest goes with the next one.
-local SLOW, BEAT_MS = 10, 4
+local SLOW, BEAT_MS = 2, 4
 local beats, beat = {}, nil
 local function tick()
     local now, clock = GetTime(), debugprofilestop
@@ -628,6 +629,16 @@ end
 -- through when the frame has no answer. First two returns are the same on both:
 -- name and link, name and spell id, name and unit. TooltipUtil adds a third
 -- (the item id, the unit's guid); nothing reads it yet.
+-- The game writes the same item's tooltip again several times a second while the mouse rests on it. What was looked up
+-- for it stands for TIP_FOR seconds (2.43.00): one answer is kept per kind of line, for the last item only.
+local TIP_FOR, tips = 3, {}
+function Compat.TipOnce(kind, id, fn, owner)
+    local t, now = tips[kind], GetTime()
+    if not t then t = {}; tips[kind] = t end
+    if t.id ~= id or now - t.at > TIP_FOR then t.id, t.at, t.v, t.w = id, now, fn(owner, id) end
+    return t.v, t.w
+end
+
 function Compat.TooltipItem(tooltip)
     if tooltip.GetItem then
         local name, link = tooltip:GetItem()

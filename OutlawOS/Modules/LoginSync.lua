@@ -80,7 +80,9 @@ function LoginSync:Ask()
     local t = GetTime()
     if self._askedAt and t - self._askedAt < self.ASK_GAP then return end
     self._askedAt = t
-    GuildOS.SyncService:Publish("loginsync", "have", self:Mine(), { priority = "BULK" })
+    local mine = self:Mine()
+    mine.to = GuildOS.SyncService:PickOne(true)
+    GuildOS.SyncService:Publish("loginsync", "have", mine, { priority = "BULK" })
 end
 
 -- Has everybody in this list of askers said what they hold? nil: somebody we cannot name asked.
@@ -128,21 +130,28 @@ function LoginSync:OnHave(sender, have)
     self.heardMore[sender] = type(have.e) == "table" and type(have.n) == "table" and type(have.l) == "table" or nil
     if not GuildOS:IsOfficer() then return end
     local officer = GuildOS:IsOfficerByName(sender)
-    GuildOS.Compat.After(self.WAIT + math.random() * self.SPREAD, function()
+    -- The officer it names sends within a few seconds, a piece at a time; the others wait and send what is still missing.
+    local k = 0
+    local function wait()
+        local w = GuildOS.SyncService:WaitFor(have.to, self.WAIT, self.SPREAD)
+        if w < self.WAIT then k = k + 1; w = w + (k - 1) * 0.6 end
+        return w
+    end
+    GuildOS.Compat.After(wait(), function()
         if GuildOS.CommSystem then GuildOS.CommSystem:BroadcastAltLinks(t, have.a or {}) end
     end)
     if self.heardMore[sender] then
         for _, name in ipairs({ "BanList", "RosterLog", "Calendar", "ThankYou" }) do
             local mod = GuildOS[name]
             if mod and mod.Backfill then
-                GuildOS.Compat.After(self.WAIT + math.random() * self.SPREAD, function() GuildOS:SafeCall(mod.Backfill, mod, t, have) end)
+                GuildOS.Compat.After(wait(), function() GuildOS:SafeCall(mod.Backfill, mod, t, have) end)
             end
         end
     end
     local EKO = GuildOS.EKO
     if EKO and EKO.SendRecords then
         local at = GetServerTime()
-        GuildOS.Compat.After(self.WAIT + math.random() * self.SPREAD, function()
+        GuildOS.Compat.After(wait(), function()
             EKO:SendRecords(at, have, officer)
         end)
     end

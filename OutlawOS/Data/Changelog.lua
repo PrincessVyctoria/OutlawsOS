@@ -5,17 +5,22 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "2.42.01",
-    text = [[- Right-click a crate pop-up to make it go away.
+    version = "2.43.00",
+    text = [[- Much lighter: Settings, waiting in the background and My Toon effects.
+- Quiet in battlegrounds. Old events, polls and festivals are tidied away; results and attendance stay.
+- Right-click closes pop-ups.
+- Settings search jumps right to the switch.
+- Times read the same on every page: server time and yours.
+- Raid standby shows who sat out last time.
+- Trials say what is still needed, like "Needs 1 more level".
+- Mentors: a reminder after three quiet days with a mentee.
+- Click your Marks balance to see the last five changes.
+- A leaver's open requests and orders close by themselves.
+- Right-click a crate pop-up to make it go away.
 Christmas gift: log in on Christmas Day for 250 Marks and five Winter Veil crates (Shop > Inventory).
 The Now tab puts what matters to your rank first. Leadership can click "Showing" to see it as any rank.
 Much smaller: under 100 MB on disk instead of over 500. Delete your old OutlawOS folder before you put this one in, then fully restart WoW.
 Officers: the weekly backup no longer freezes the game after login.
 Smaller saved data. The cleanup window (Settings > Data and support) finds more old data, and opens by itself when a lot has gathered. Nothing goes unless you say so.
-Faster login and smoother play: less loaded at login, officers no longer repeat each other, pop-ups wait for combat to end. New: /outlawos speed shows how your game ran each month.
-- NEW: tell us what you enjoy in Settings > Profile. Much lighter with the window open. Polls that closed while you were away show their votes.
-- Memory no longer climbs as you open pages. Fewer hitches too.
-- Officers: your own numbers in Inner Circle > People > Officer Activity, and a meeting report ready to copy.
-- NEW: leave a thank-you on a guildmate's card. See who still needs the Drakefire Amulet in Raids > Audit. Bounty Board claims fill themselves in.
-- Lighter: OutlawOS waits during boss fights, slows down when your frames drop, and has a Low-Power Mode (Settings > Interface). Settings > Data can clean up old data.]],
+Faster login and smoother play: less loaded at login, officers no longer repeat each other, pop-ups wait for combat to end. New: /outlawos speed shows how your game ran each month.]],
 }

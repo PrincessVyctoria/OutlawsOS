@@ -273,7 +273,7 @@ function GuildOS:CreateRaidToolsPanel(parent, _mainFrame)
     -- When the panel last refreshed, beside its button: the queue and the composition show their age.
     local updatedFS = UI:CreateText(bar, "", 10, C.textSoft.r, C.textSoft.g, C.textSoft.b)
     local function stamp()
-        updatedFS:SetText(string.format(L["Updated %s"], date("%H:%M")))
+        updatedFS:SetText(string.format(L["Updated %s"], GuildOS:Clock()))
     end
 
     local subTabBtns = {}

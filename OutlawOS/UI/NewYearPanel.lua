@@ -73,7 +73,7 @@ local function hms(secs)
     if d > 0 then return string.format("%dd %02d:%02d:%02d", d, h, m, s) end
     return string.format("%02d:%02d:%02d", h, m, s)
 end
-local function clock(ts) return (date("%I:%M %p", ts):gsub("^0", "")) end
+local function clock(ts) return GuildOS:Clock(ts) end
 local function money(s) s = tonumber(s) or 0; return (s >= 100 and (math.floor(s / 100) .. "g") or (s .. "s")) end
 
 local Panel = {}

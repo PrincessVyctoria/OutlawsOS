@@ -1179,6 +1179,7 @@ end
 
 local function buildToast()
     local t = CreateFrame("Button", "GuildOSGroupsToast", UIParent, "BackdropTemplate")
+    GuildOS:RightClose(t, function(self) if self.menu:IsShown() then self.menu:Hide() else self.dismissed = true; self:Hide() end end, true)
     t:SetSize(TOAST_W, TOAST_H)
     toastPlace(t, 0)
     t:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = UI:Edge(t) })

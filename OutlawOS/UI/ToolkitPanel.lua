@@ -608,9 +608,9 @@ function GuildOS:CreateToolkitPanel(parent, opts)
             local cols = { { L["Taken"], 130 }, { L["Why"], 130 }, { L["Size"], 70 } }
             tableHead(cols)
             for i, e in ipairs(snaps) do
-                tableRow(cols, { date("%b %d %H:%M", e.ts), e.reason or "", string.format("%d KB", math.floor((e.size or 0) / 1024 + 0.5)) }, {
+                tableRow(cols, { GuildOS:Stamp(e.ts), e.reason or "", string.format("%d KB", math.floor((e.size or 0) / 1024 + 0.5)) }, {
                     { text = L["Restore"], fn = function()
-                        GuildOS:ShowDialog("OUTLAWOS_RESTORE_SNAPSHOT", date("%b %d %H:%M", e.ts), nil, { index = i })
+                        GuildOS:ShowDialog("OUTLAWOS_RESTORE_SNAPSHOT", GuildOS:Stamp(e.ts), nil, { index = i })
                     end },
                 })
             end
@@ -625,7 +625,7 @@ function GuildOS:CreateToolkitPanel(parent, opts)
     local chatUI
 
     local function stamp(t)
-        return (date("%b %d  %I:%M %p", t):gsub("  0(%d:)", "  %1"))
+        return GuildOS:Stamp(t)
     end
 
     local function doSearch()
@@ -1017,7 +1017,7 @@ function GuildOS:CreateToolkitPanel(parent, opts)
             tableHead(ucols)
             for i, u in ipairs(ups) do
                 if i > 12 then break end
-                tableRow(ucols, { u.name, tostring(u.level), u.title, date("%b %d %H:%M", u.ts) })
+                tableRow(ucols, { u.name, tostring(u.level), u.title, GuildOS:Stamp(u.ts) })
             end
         end
 
@@ -1081,7 +1081,7 @@ function GuildOS:CreateToolkitPanel(parent, opts)
             line(L["Press Run all checks to test this client: the guild, sync and chat pieces first, then every built-in self-test."])
             return
         end
-        line(string.format(L["%d passed, %d failed (%s)"], testsState.pass, testsState.fail, date("%H:%M", testsState.at)),
+        line(string.format(L["%d passed, %d failed (%s)"], testsState.pass, testsState.fail, GuildOS:Clock(testsState.at)),
             testsState.fail > 0 and C.danger or C.ok)
         -- Failures first, so the thing to fix is at the top.
         local shown = 0

@@ -169,6 +169,7 @@ function Bulletin:Show()
     local f = self.frame
     if not f then
         f = CreateFrame("Frame", "GuildOSBulletinFrame", UIParent, "BackdropTemplate")
+        GuildOS:RightClose(f, nil, true)
         f:SetSize(460, 380)
         f:SetPoint("CENTER")
         f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = GuildOS.UI:Edge(f) })

@@ -1449,10 +1449,7 @@ local function buildSpoilsArt(container)
     local function short(t)
         t = tonumber(t) or 0
         if t <= 0 then return "" end
-        local mil = GetCVar and GetCVar("timeMgrUseMilitaryTime") == "1"
-        local d = date("*t", t)
-        local clock = mil and date("%H:%M", t) or ((d.hour % 12 == 0 and 12 or d.hour % 12) .. date(":%M", t) .. (d.hour < 12 and "am" or "pm"))
-        return date("%b ", t) .. d.day .. ", " .. clock
+        return GuildOS:Stamp(t)
     end
 
     ------------------------------------------------------------------ the windows over the page

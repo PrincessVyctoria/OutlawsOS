@@ -1199,6 +1199,7 @@ function GuildOS:ShowProfessionReminder(staleProfessions)
     local C = self.Colors
 
     local frame = CreateFrame("Frame", "GuildOSProfReminder", UIParent, "BackdropTemplate")
+    GuildOS:RightClose(frame, function(self) self:Hide(); GuildOS.profReminderFrame = nil end)
     frame:SetSize(420, 70)
     frame:SetPoint("TOP", UIParent, "TOP", 0, -80)
     frame:SetFrameStrata("HIGH")
@@ -1581,6 +1582,41 @@ function GuildOS:WasClearedDeparted(key)
     return true
 end
 
+-- What somebody left open when they left the guild closes by itself (2.43.00): requests to the guild bank, craft orders
+-- they placed, one they had taken goes back to everybody, and asking for a Mentor or to be one. Their sign-ups for raids, cores and
+-- events are taken off elsewhere (DropDeparted). Each client does it for its own copy and sends nothing. Looked at when
+-- the number of members changed, and once an hour. `names`: everybody's name and key, lower case.
+function GuildOS:CloseForLeavers(names)
+    local db, t, n = self.db, GetTime(), GetNumGuildMembers and GetNumGuildMembers() or 0
+    if self._closedN == n and self._closedAt and t - self._closedAt < 3600 then return 0 end
+    if n < 10 then return 0 end
+    self._closedN, self._closedAt = n, t
+    local function gone(who)
+        if type(who) ~= "string" or who == "" then return false end
+        who = who:lower()
+        local s = who:match("^([^-]+)") or who
+        if names[who] or names[s] then return false end
+        -- a first name alone ("Bob" for "Bob Stone") may still be somebody here
+        if not s:find(" ", 1, true) then for k in pairs(names) do if k:match("^(%S+) ") == s then return false end end end
+        return true
+    end
+    local closed = 0
+    for _, r in pairs(type(db.guildBank) == "table" and type(db.guildBank.requests) == "table" and db.guildBank.requests or {}) do
+        if r.st == "open" and gone(r.who) then r.st = "cancelled"; closed = closed + 1 end
+    end
+    for _, o in pairs(type(db.craftOrders) == "table" and db.craftOrders or {}) do
+        if type(o) == "table" and (o.st == "open" or o.st == "accepted" or o.st == "mats") then
+            if gone(o.who) then o.st = "cancelled"; closed = closed + 1
+            elseif o.st ~= "open" and gone(o.cr) then o.st, o.relBy, o.relAcc, o.cr, o.acc = "open", o.cr, o.acc, nil, nil; closed = closed + 1 end
+            if o.st == "open" and o.to and gone(o.to) then o.to = nil end
+        end
+    end
+    local m = type(db.mentorship) == "table" and db.mentorship or {}
+    for _, r in pairs(m.reqs or {}) do if r.st == "open" and gone(r.mentee) then r.st = "closed"; closed = closed + 1 end end
+    for _, a in pairs(m.apps or {}) do if a.st == "open" and gone(a.name) then a.st = "declined"; closed = closed + 1 end end
+    return closed
+end
+
 -- Kept between passes and emptied each time: a 900-name set built from nothing grows by doubling, and every
 -- step leaves its old table to the collector. Nothing handed these tables on keeps them.
 function GuildOS:DropDeparted()
@@ -1648,6 +1684,7 @@ function GuildOS:DropDeparted()
     if perf then perf:Stop("roster departed wishlists and chat", pt); pt = perf:Start() end
     -- Who is in the guild right now, for the festival draws (GuildOS:InGuildNow).
     self._presentNames = names
+    self:CloseForLeavers(names)
     -- Once a day, the name-keyed leftovers /outlawos cleanup used to need doing by hand: last-online times,
     -- level notices, version check-ins, controller marks and Discord marks. Trial records, officer notes and
     -- alt links stay manual (/outlawos cleanup).

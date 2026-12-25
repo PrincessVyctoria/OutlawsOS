@@ -677,6 +677,7 @@ function Digest:ShowArt(lines)
     end
     if not f then
         f = CreateFrame("Frame", "GuildOSDigestArtFrame", UIParent)
+        GuildOS:RightClose(f)
         f:SetSize(W, 400)
         f:SetPoint("TOP", UIParent, "TOP", 0, -120)
         f:SetFrameStrata("HIGH")
@@ -873,6 +874,7 @@ function Digest:Show(lines)
     local f = self.frame
     if not f then
         f = CreateFrame("Frame", "GuildOSDigestFrame", UIParent, "BackdropTemplate")
+        GuildOS:RightClose(f)
         f:SetSize(440, 280)  -- EKO patch: room for the greeting
         f:SetPoint("TOP", UIParent, "TOP", 0, -140)
         f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = GuildOS.UI:Edge(f) })

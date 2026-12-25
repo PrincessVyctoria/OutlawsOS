@@ -30,6 +30,7 @@ end
 
 local function build()
     local f = CreateFrame("Frame", "GuildOSReadyCheckMissing", UIParent, "BackdropTemplate")
+    GuildOS:RightClose(f)
     f:SetSize(300, 160)
     f:SetPoint("CENTER")
     f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = UI:Edge(f) })

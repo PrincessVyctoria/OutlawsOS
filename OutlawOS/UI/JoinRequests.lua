@@ -139,7 +139,7 @@ local function paintNotes()
     local lines = {}
     for i = math.max(1, #list - NOTES_SHOWN + 1), #list do
         local n = list[i]
-        lines[#lines + 1] = string.format("%s, %s: %s", n.by, date("%d %b %H:%M", n.at), n.text)
+        lines[#lines + 1] = string.format("%s, %s: %s", n.by, GuildOS:Stamp(n.at), n.text)
     end
     notesText:SetText(#lines > 0 and table.concat(lines, "\n") or L["No notes yet."])
 end
@@ -556,6 +556,7 @@ end
 local toast
 local function BuildToast()
     local t = CreateFrame("Button", "GuildOSJoinRequestToast", UIParent, "BackdropTemplate")
+    GuildOS:RightClose(t)
     t:SetSize(280, 62)
     t:SetPoint("TOP", 0, -150)
     t:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = GuildOS.UI:Edge(t) })

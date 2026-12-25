@@ -560,6 +560,7 @@ end
 -- Votes for each option of a poll: counts, total, and the leading option (the first on a tie).
 function MN.Tally(p)
     local counts, total = {}, 0
+    if p and p.tally then counts, total = GuildOS.Polls:Count(p) end
     for _, opt in pairs(p and p.votes or {}) do
         counts[opt] = (counts[opt] or 0) + 1
         total = total + 1
@@ -594,6 +595,7 @@ function MN.RateAvg(h)
     for _, opt in pairs(p.votes or {}) do
         if type(opt) == "number" then sum = sum + opt; n = n + 1 end
     end
+    for stars, c in pairs(p.tally or {}) do sum = sum + stars * c; n = n + c end
     if n == 0 then return nil, 0 end
     return sum / n, n
 end

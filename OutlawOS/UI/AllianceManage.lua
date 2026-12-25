@@ -549,7 +549,7 @@ function X.Build(panel, fallback)
             local r = hRow(i)
             r:ClearAllPoints(); r:SetPoint("TOPLEFT", cH, "TOPLEFT", 12, -34 - (i - 1) * 24); r:SetPoint("RIGHT", cH, "RIGHT", -12, 0)
             stripe(r, i)
-            r.fs:SetText(colored(C.textDim, date("%b %d %H:%M", e.at or 0)) .. "   " .. tostring(e.text) .. "   " .. colored(C.textDim, "by " .. tostring(e.who or "?")))
+            r.fs:SetText(colored(C.textDim, GuildOS:Stamp(e.at or 0)) .. "   " .. tostring(e.text) .. "   " .. colored(C.textDim, "by " .. tostring(e.who or "?")))
             r:Show()
         end
         for i = shown + 1, #hRows do hRows[i]:Hide() end

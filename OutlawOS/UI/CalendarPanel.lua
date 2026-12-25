@@ -45,12 +45,7 @@ local function serverOffsetMinutes()
 end
 
 local function timeWithServer(ts)
-    local mine = date("%H:%M", ts)
-    local off = serverOffsetMinutes()
-    if off == 0 then return mine end
-    local t = date("*t", ts)
-    local mins = (t.hour * 60 + t.min + off) % 1440
-    return string.format("%s (%s %02d:%02d)", mine, L["server"], math.floor(mins / 60), mins % 60)
+    return GuildOS:BothTimes(ts, true)
 end
 
 -- Date helpers (noon avoids DST edge issues).
@@ -1009,7 +1004,7 @@ local function buildEditor()
         if #clash > 0 then
             local parts = {}
             for i, o in ipairs(clash) do
-                if i <= 3 then parts[#parts + 1] = (o.title or "?") .. " " .. date("%H:%M", o.when) end
+                if i <= 3 then parts[#parts + 1] = (o.title or "?") .. " " .. GuildOS:Clock(o.when) end
             end
             conflictFS:SetText(L["Overlaps: "] .. table.concat(parts, ", "))
         else
@@ -1367,6 +1362,7 @@ function GuildOS:CreateCalendarSubArt(panel)
     W.month = H.T(f, 28, K.CREAM, "serifBold"); W.month:SetPoint("LEFT", W.prev, "RIGHT", 18, 0)
     W.next = H.btn(f, 42, 34, "ld_btn_dark", "", 15); W.next:SetPoint("LEFT", W.month, "RIGHT", 18, 0)
     local ni = W.next:CreateTexture(nil, "ARTWORK"); ni:SetTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up"); ni:SetSize(30, 30); ni:SetPoint("CENTER")
+    H.tip(W.prev, "The month before"); H.tip(W.next, "The next month")
     W.today = H.btn(f, 96, 34, "ld_btn_dark", L["Today"], 16); W.today:SetPoint("LEFT", W.next, "RIGHT", 18, 0)
 
     ------------------------------------------------------------------ the grid
@@ -2140,7 +2136,7 @@ function GuildOS:CreateCalendarSub(panel)
                 local evs = byDay[k]
                 if evs then
                     table.sort(evs, function(a, b) return a.when < b.when end)
-                    local function line(e) return (e._cont and "" or date("%H:%M ", e.when)) .. (e.title or "") end
+                    local function line(e) return (e._cont and "" or (GuildOS:Clock(e.when) .. " ")) .. (e.title or "") end
                     local kc = eventColor(evs[1])
                     if #evs == 1 then
                         cell.evt2FS:SetText("")

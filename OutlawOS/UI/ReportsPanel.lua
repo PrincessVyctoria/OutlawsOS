@@ -235,7 +235,7 @@ function R:BuildSub(panel)
                 end
                 for _, l in ipairs(r.lines or {}) do
                     local mine = R.short(l.a):lower() == R.short(r.target):lower()
-                    local line = fs(card, string.format("|cff888888%s|r  %s: %s", date("%H:%M", l.t or r.at), mine and ("|cffff7777" .. l.a .. "|r") or colored(l.a), l.m), 12, mine and CREAM or SOFT)
+                    local line = fs(card, string.format("|cff888888%s|r  %s: %s", GuildOS:Clock(l.t or r.at), mine and ("|cffff7777" .. l.a .. "|r") or colored(l.a), l.m), 12, mine and CREAM or SOFT)
                     line:SetPoint("TOPLEFT", 22, -cy); line:SetWidth(width - 60); line:SetWordWrap(true)
                     cy = cy + math.max(16, math.ceil(line:GetStringHeight() or 14)) + 2
                 end

@@ -214,7 +214,8 @@ local function UpdateRow(row)
             parts[#parts + 1] = "|cff" .. p.colorHex .. p.shortName .. "|r"
         end
     end
-    row.playerText:SetText(table.concat(parts, "  "))
+    local text = table.concat(parts, "  ")
+    if text ~= row.shownText then row.shownText = text; row.playerText:SetText(text) end
 end
 
 ----------------------------------------------------------------------
@@ -445,6 +446,7 @@ function GuildOS:CreateRaidHUD()
         _lastTick = _lastTick + elapsed
         if _lastTick < 0.5 then return end
         _lastTick = 0
+        if not next(_cdState) then return end   -- nobody used anything yet: the rows stand as they were built
         for _, row in ipairs(self.rows) do
             UpdateRow(row)
         end

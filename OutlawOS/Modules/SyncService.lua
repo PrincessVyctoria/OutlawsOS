@@ -437,3 +437,38 @@ function SyncService:NextRevision(domain, key)
     GuildOS.db.sync.rev[domain][key] = nxt
     return nxt
 end
+
+----------------------------------------------------------------------
+-- Asking one guildmate (2.43.00). A request for what was missed goes to the guild, and names one member who should
+-- answer: they do at once, everybody else waits longer and stays quiet when the answer has come. When the one named is
+-- in a raid, or has nothing, the others answer as before. A client before this one does not know the name and answers in
+-- its usual time.
+----------------------------------------------------------------------
+local asked = {}      -- who was named this session: the next time it is somebody else
+local function nameOf(n) return type(n) == "string" and (n:match("^([^-]+)") or n):lower() or nil end
+-- `officer`: only an officer holds the answer. nil when nobody fits: then everybody answers in the usual time.
+function SyncService:PickOne(officer)
+    local E, me = GuildOS.EKO, nameOf(GuildOS.Compat.PlayerName())
+    if not (E and E.OutlawVersionFor and IsInGuild and IsInGuild()) then return nil end
+    local pick, n = nil, 0
+    for i = 1, (GetNumGuildMembers and GetNumGuildMembers() or 0) do
+        local full, _, _, _, _, _, _, _, on = GetGuildRosterInfo(i)
+        if on and full then
+            local short = full:match("^([^-]+)") or full
+            local k = short:lower()
+            if k ~= me and not asked[k] and (not officer or GuildOS:IsOfficerByName(short)) and E:OutlawVersionFor(short) then
+                n = n + 1
+                if math.random(n) == 1 then pick = short end
+            end
+        end
+    end
+    if pick then asked[pick:lower()] = true elseif next(asked) then wipe(asked) end
+    return pick
+end
+-- How long to wait before answering a request that named `to`: seconds, `lo` to `lo + spread` when it named nobody.
+function SyncService:WaitFor(to, lo, spread)
+    to = nameOf(to)
+    if not to then return lo + math.random() * spread end
+    if to == nameOf(GuildOS.Compat.PlayerName()) then return 0.3 + math.random() * 0.7 end
+    return lo + 30 + math.random() * spread   -- the one named may have a line of things to send first
+end

@@ -1169,6 +1169,7 @@ function GuildOS:CreateCraftDetailArt(card1, card2)
         local f = GuildOS.CraftersWindow
         if not f then
             f = CreateFrame("Frame", "OutlawOSCraftersList", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+            GuildOS:RightClose(f, nil, true)
             f:SetSize(380, 480); f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG"); f:SetToplevel(true)
             f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton")
             f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)

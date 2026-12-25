@@ -1136,7 +1136,7 @@ function AFK:RefreshWeek()
     if okE and ev and ev.when then
         f.event[1]:SetText(string.format("|cffe0b450%s|r", tostring(ev.title or "Guild event")))
         if ev.when > t then
-            f.event[2]:SetText(string.format("%s  -  in %s", (date("%a %b %d, %I:%M %p", ev.when):gsub(" 0(%d:)", " %1")), dur(ev.when - t)))
+            f.event[2]:SetText(string.format("%s  -  in %s", date("%a ", ev.when) .. GuildOS:BothTimes(ev.when), dur(ev.when - t)))
         else
             f.event[2]:SetText("Under way now")
         end
@@ -1202,7 +1202,7 @@ local DRIFT = { { 0, 0 }, { 6, -4 }, { -6, 4 }, { 4, 6 }, { -4, -6 } }
 
 local function tick(f)
     local t = time()
-    f.clock:SetText((date("%I:%M %p", t):gsub("^0", "")))
+    f.clock:SetText(GuildOS:Clock(t))
     local away = GetTime() - (AFK.since or GetTime())
     if f.art then
         f.away:SetText(string.format("%s   \194\183   |cffe9bf63AFK for %s|r", date("%A, %B %d", t), dur(away)))

@@ -177,7 +177,7 @@ function GuildOS:ShowErrors()
     else
         GuildOS:Print(string.format(L["%d recent error(s):"], #rest))
         for i = math.max(1, #rest - 9), #rest do
-            GuildOS:Print("|cffFF4444" .. (rest[i].msg or "?") .. "|r")
+            GuildOS:Print("|cffFF4444" .. (rest[i].msg or "?") .. "|r" .. ((rest[i].n or 1) > 1 and " (" .. rest[i].n .. " times)" or ""))
         end
     end
 end

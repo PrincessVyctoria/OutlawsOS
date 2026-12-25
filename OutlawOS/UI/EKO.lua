@@ -1835,6 +1835,34 @@ function EKO.LevelNeed(level)
     return 0
 end
 
+-- The reasons as a sentence would say them: "Needs 2 more levels, OutlawOS" (2.43.00).
+local PLAIN = { ["No OutlawOS"] = "OutlawOS", ["Not in Discord"] = "Discord", ["Discord not confirmed"] = "Discord (not confirmed)", ["No join date yet"] = "a join date",
+    ["No Bounty Board clear"] = "a Bounty Board clear", ["Not in this week's LotW"] = "a Location of the Week entry", ["No dungeon clears"] = "a dungeon clear" }
+function EKO.PlainReasons(list)
+    local need, other = {}, {}
+    for _, x in ipairs(list or {}) do
+        local a, b = x:match("^%+(%-?%d+) of (%d+) levels$")
+        local d1, d2 = x:match("^Day (%d+) of (%d+)$")
+        local n = a and (b - a) or d1 and (d2 - d1)
+        if n then need[#need + 1] = n .. " more " .. (a and "level" or "day") .. (n == 1 and "" or "s")
+        elseif PLAIN[x] then need[#need + 1] = PLAIN[x]
+        else other[#other + 1] = x end
+    end
+    local text = #need > 0 and ("Needs " .. table.concat(need, ", ")) or nil
+    if #other > 0 then text = (text and text .. ". " or "") .. table.concat(other, ", ") end
+    return text or ""
+end
+-- The same for one Recruit, from a list of everybody that stands for a minute. nil: not a Recruit, or nothing missing.
+function EKO:WhyNot(name)
+    local t = GetTime()
+    if not self._why or t - self._whyAt > 60 then
+        self._why, self._whyAt = {}, t
+        local ok, scan = pcall(self.ReadyScan, self)
+        if ok and type(scan) == "table" then for _, it in ipairs(scan.notReady) do self._why[it.m.name] = EKO.PlainReasons(it.reasons) end end
+    end
+    return self._why[name]
+end
+
 -- Every Recruit, sorted into ready (no reasons left) and not ready (with the reasons). Alts, Alter
 -- Egos and leaders are left out. A member with no join date or no OutlawOS is listed, not dropped.
 function EKO:ReadyScan()
@@ -2205,7 +2233,7 @@ local function buildReadyArt(EKO, root)
         else
             r.promo:Hide(); r.nudge:Hide(); r.skip:Hide()
             r.reason:SetPoint("LEFT", r, "LEFT", ax, 0); r.reason:SetWidth(w - ax - 10); r.reason:Show()
-            r.reason:SetText(table.concat(it.reasons or {}, ", "))
+            r.reason:SetText(EKO.PlainReasons(it.reasons))
         end
         r:Show()
     end
@@ -2572,7 +2600,7 @@ function EKO:BuildReadySub(panel)
                 cell(row, it.gos and "yes" or "no", 430, 60, C.textDim.r, C.textDim.g, C.textDim.b)
                 cell(row, discordText(it.discord), 500, 80)
                 cell(row, tostring(it.clears), 580, 50, C.textDim.r, C.textDim.g, C.textDim.b)
-                cell(row, table.concat(it.reasons, ", "), 640, 500, C.textSoft.r, C.textSoft.g, C.textSoft.b)
+                cell(row, EKO.PlainReasons(it.reasons), 640, 500, C.textSoft.r, C.textSoft.g, C.textSoft.b)
                 y = y + 30
             end
         end
@@ -3608,7 +3636,7 @@ function EKO:OpenAboutEditor(defaultText)
     local a = self:AboutStored()
     f.edit:SetText((a and type(a.text) == "string") and a.text or defaultText or "")
     f.edit:SetCursorPosition(0)
-    f.by:SetText(a and a.by and ("Last edited by " .. short(a.by) .. " " .. date("%b %d, %I:%M %p", a.rev)) or "Showing the built-in page")
+    f.by:SetText(a and a.by and ("Last edited by " .. short(a.by) .. " " .. GuildOS:Stamp(a.rev)) or "Showing the built-in page")
     f:Show(); f:Raise()
 end
 
@@ -4109,6 +4137,7 @@ function EKO:TextPopup(title, hint, text, onSave)
     local f = self.textPopup
     if not f then
         f = CreateFrame("Frame", "GuildOSEKOTextPopup", UIParent, "BackdropTemplate")
+        GuildOS:RightClose(f, nil, true)
         f:SetSize(520, 300)
         f:SetPoint("CENTER")
         f:SetFrameStrata("DIALOG")
@@ -4351,7 +4380,7 @@ function EKO:JournalBlock(key, content, y, width)
         for i = 1, math.min(RECENT_RUNS, #runs) do
             local r = runs[i]
             local row = newRow(b, by, i, 26)
-            cell(row, date("%m/%d %I:%M %p", r.at), 8, 110, C.textSoft.r, C.textSoft.g, C.textSoft.b)
+            cell(row, GuildOS:Stamp(r.at, "%m/%d"), 8, 110, C.textSoft.r, C.textSoft.g, C.textSoft.b)
             cell(row, string.format("%s  ·  %d bosses", r.name, r.bosses), 125, 240)
             local names = {}
             for _, s in ipairs(r.who) do names[#names + 1] = nameColored(s, nil, classes) end
@@ -6544,6 +6573,7 @@ function EKO:ShowGazettePopup(gz, title)
     local f = self.gazettePopup
     if not f then
         f = CreateFrame("Frame", "GuildOSGazettePopup", UIParent, "BackdropTemplate")
+        GuildOS:RightClose(f, nil, true)
         f:SetSize(560, 540)
         f:SetPoint("CENTER")
         f:SetFrameStrata("DIALOG")
@@ -6817,7 +6847,7 @@ function EKO:ShowRiddles(spots, theme)
             local named = {}
             for _, nmx in ipairs(finders) do
                 local at = self.LotwFoundAt and self:LotwFoundAt(tier, nmx)
-                named[#named + 1] = at and (nmx .. " |cff8f8a80(" .. date("%a %I:%M %p", at) .. ")|r") or nmx
+                named[#named + 1] = at and (nmx .. " |cff8f8a80(" .. GuildOS:Stamp(at, "%a") .. ")|r") or nmx
             end
             ft = "Found by: " .. table.concat(named, ", ") .. (#finders < 3 and string.format("  (%d left)", 3 - #finders) or "  (all prizes claimed)")
         end
@@ -8185,6 +8215,7 @@ function EKO:ShowRaffleHistory()
     local f = self._raffleHist
     if not f then
         f = CreateFrame("Frame", "OutlawOSRaffleHistory", UIParent)
+        GuildOS:RightClose(f, nil, true)
         f:SetSize(760, 600); f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG"); f:SetToplevel(true); f:SetClampedToScreen(true)
         f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton")
         f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
@@ -8221,7 +8252,7 @@ function EKO:ShowRaffleHistory()
         lines[#lines + 1] = S0 .. "   No rolls yet. The draw is Sunday at 8:30 PM Eastern." .. E0
     else
         for _, x in ipairs(r.rolls) do
-            lines[#lines + 1] = string.format("   %s  %s%s: %s rolled %d of %d  ->  %s", date("%a %I:%M %p", x.at or 0),
+            lines[#lines + 1] = string.format("   %s  %s%s: %s rolled %d of %d  ->  %s", GuildOS:Stamp(x.at or 0, "%a"),
                 PLACE_WORD[x.p] or tostring(x.p), x.re and " (redraw)" or "", x.by or "?", x.roll or 0, x.of or 0, x.n or "?")
         end
         lines[#lines + 1] = ""
@@ -8351,8 +8382,8 @@ function EKO:BuildRaffleSub(panel)
         t2:SetPoint("TOPLEFT", t1, "BOTTOMLEFT", 0, -V(4))
         -- When the draw is, in Eastern time and the player's own, with a countdown.
         local drawAt, zone = EKO:NextDrawAt()
-        local localTxt = date("%I:%M %p", drawAt):gsub("^0", "")
-        local own = (localTxt ~= "8:30 PM") and ("  (" .. date("%a ", drawAt) .. localTxt .. " for you)") or ""
+        local localTxt = GuildOS:Clock(drawAt)
+        local own = (localTxt ~= "8:30 PM" and localTxt ~= "20:30") and ("  (" .. date("%a ", drawAt) .. localTxt .. " for you)") or ""
         local t3 = T(ban, "Draw Sunday 8:30 PM " .. zone .. ", in " .. EKO.Until(drawAt) .. own, S(14), "plex", INKS)
         t3:SetPoint("TOPLEFT", t2, "BOTTOMLEFT", 0, -V(4)); t3:SetWidth(S(320)); t3:SetWordWrap(false)
         -- The pot of the places open, and what the next one needs.
@@ -10668,6 +10699,7 @@ local function deskList(title, rows)
     local f = deskListFrame
     if not f then
         f = CreateFrame("Frame", "OutlawOSDeskList", UIParent)
+        GuildOS:RightClose(f, nil, true)
         f:SetSize(560, 460); f:SetPoint("CENTER"); f:SetFrameStrata("FULLSCREEN_DIALOG"); f:SetToplevel(true)
         f:EnableMouse(true); f:SetMovable(true); f:SetClampedToScreen(true)
         f:RegisterForDrag("LeftButton"); f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)

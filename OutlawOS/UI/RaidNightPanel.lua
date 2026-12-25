@@ -107,8 +107,9 @@ local function zone(ts)
 end
 local function whenText(ts)
     local far = ts - GetServerTime() > 6 * 86400
-    local clock = date("%I:%M %p", ts):gsub("^0", "")
-    return date("%A", ts) .. (far and (", " .. date("%b ", ts) .. tonumber(date("%d", ts))) or "") .. ", " .. clock .. zone(ts)
+    local clock = GuildOS:Clock(ts)
+    local both = GuildOS:BothTimes(ts, true):match("^(.-) server %(")   -- another zone than the server's: its time too
+    return date("%A", ts) .. (far and (", " .. date("%b ", ts) .. tonumber(date("%d", ts))) or "") .. ", " .. clock .. zone(ts) .. (both and (" (" .. both .. " server)") or "")
 end
 local function plural(n, w) return n .. " " .. w .. (n == 1 and "" or "s") end
 local function untilText(ts)
@@ -608,6 +609,7 @@ function GuildOS:CreateRaidNightPage(host)
             local n, miss = RN:Shows(r.name)
             if miss > 0 then t[#t + 1] = string.format("|cffff9a55Missed %d of the last %d raids they signed up for.|r Only raid leaders see this.", miss, n) end
         end
+        if P.sat and P.sat[r.name] and r.at == "wait" then t[#t + 1] = "|cffffd14dSat out last time.|r A fair pick when a spot opens." end
         if a.by then t[#t + 1] = "Placed by " .. short(a.by) .. "." end
         if not P.past then t[#t + 1] = Cal:MaySeat(e) and "Click for more. Drag to another role or to standby." or "Click to whisper or invite." end
         return r.name, table.concat(t, "\n")
@@ -682,7 +684,7 @@ function GuildOS:CreateRaidNightPage(host)
         local key, info = RN:Key(e)
         local clash = where ~= "no" and RN:Overlap(e)
         local warn, good = nil, nil
-        if clash then warn = "Clashes with " .. tostring(clash.title or "another event") .. " at " .. (date("%I:%M %p", clash.when):gsub("^0", ""))
+        if clash then warn = "Clashes with " .. tostring(clash.title or "another event") .. " at " .. GuildOS:Clock(clash.when)
         elseif key == "bank" then warn = "Your " .. info.has .. " is in the bank"
         elseif key == false and not info.one and where ~= "no" then warn = "You still need the " .. info.has
         elseif info and (UnitLevel("player") or 0) < info.level and where ~= "no" then warn = "You need to be level " .. info.level
@@ -839,7 +841,7 @@ function GuildOS:CreateRaidNightPage(host)
                     setRow(r, a, "wait")
                     local extra = (k == per and #line.wait > per) and ("  +" .. (#line.wait - per)) or ""
                     r.fs:SetWidth(sw - 20); r.fs:SetTextColor(PURPLE[1], PURPLE[2], PURPLE[3])
-                    r.fs:SetText("|cfffaedd1" .. k .. ".|r  " .. tags(a, info) .. " |cff9a9184(" .. RN.ROLE_NAME[a.role]:lower() .. ")|r|cffb3a894" .. extra .. "|r")
+                    r.fs:SetText("|cfffaedd1" .. k .. ".|r  " .. (P.sat[short(a.name)] and "|cffffd14dsat out|r " or "") .. tags(a, info) .. " |cff9a9184(" .. RN.ROLE_NAME[a.role]:lower() .. ")|r|cffb3a894" .. extra .. "|r")
                     r.num:SetText(""); r.late:Hide()
                 end
             end
@@ -931,6 +933,7 @@ function GuildOS:CreateRaidNightPage(host)
         if P.past then drawPast(e, ahead)
         else
             if P.recap then P.recap:Hide() end
+            P.sat = RN:SatOut(e)   -- first: it reads an older raid's list, and there is one table for all
             drawLeft(e, Cal:Lineup(e))
         end
         drawRight(e, Cal:Lineup(e))

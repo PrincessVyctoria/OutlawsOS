@@ -1132,9 +1132,9 @@ if GuildOS.SyncService then
             local t = GetTime and GetTime() or 0
             if askedAt[who] and t - askedAt[who] < 60 then return end
             askedAt[who] = t
-            C_Timer.After(1 + math.random() * 8, function()
+            C_Timer.After(GuildOS.SyncService:WaitFor(env.data and env.data.to, 1, 8), function()
                 GuildOS:SafeCall(function()
-                    if (GetTime and GetTime() or 0) - lastSnap < 12 then return end
+                    if (GetTime and GetTime() or 0) - lastSnap < 12 or lastSnap > t then return end
                     local list = snapshotSince(d, since)
                     if #list > 0 then publish("snap", { list = list }, "BULK") end
                 end)
@@ -1167,7 +1167,7 @@ if GuildOS.SyncService then
             GuildOS:SafeCall(function()
                 if not (IsInGuild and IsInGuild()) then return end
                 local d = N:DB()
-                if d then publish("ask", { since = d.lastRev or 0 }, "NORMAL") end
+                if d then publish("ask", { since = d.lastRev or 0, to = GuildOS.SyncService:PickOne() }, "NORMAL") end
                 if N:IsEditor(me()) then
                     local n = #N:Stories("review")
                     if n > 0 then GuildOS:Print("Newsroom: " .. n .. " stor" .. (n == 1 and "y" or "ies") .. " waiting for review.") end

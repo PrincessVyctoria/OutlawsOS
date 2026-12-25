@@ -1783,6 +1783,7 @@ local function buildArtDetail()
         CREAM = { 0.98, 0.94, 0.85 }, HEAD = { 0.98, 0.86, 0.58 }, GREEN = { 0.37, 0.83, 0.37 }, RED = { 1, 0.42, 0.29 } }
     local W, Hh = 1120, 1000
     local f = CreateFrame("Frame", "OutlawOSMemberCard", UIParent)
+    GuildOS:RightClose(f, nil, true)
     f:SetSize(W, Hh); f:SetPoint("CENTER", 0, 0); f:SetFrameStrata("FULLSCREEN_DIALOG"); f:SetToplevel(true); f:SetClampedToScreen(true)
     f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
@@ -2529,6 +2530,8 @@ local function populateArt(data)
         f.bannerT:SetText(({ trial = L["ON TRIAL"], review = L["READY TO REVIEW"], approved = L["APPROVED"], denied = L["DENIED"], left = L["LEFT THE GUILD"] })[state] or "?")
         f.banner:SetWidth(math.max(260, (f.bannerT:GetStringWidth() or 200) + 80))
         f.bannerSub:SetText(({ trial = L["Trial in progress"], review = L["Decide in Recruitment > Trials"], approved = L["Trial completed"], denied = L["Trial ended"], left = L["They left during the trial"] })[state] or "")
+        local why = (state == "trial" or state == "review") and GuildOS.EKO and GuildOS.EKO.WhyNot and GuildOS.EKO:WhyNot(tostring(key):match("^([^-]+)") or key)
+        if why and why ~= "" then f.bannerSub:SetText(why) end
         local since = math.min((TT:GetDaysSinceStart(key) or 0) + 1, days)
         local rem = TT:GetDaysRemaining(key)
         f.trialDay:SetText(string.format(L["Day %d of %d"], since, days) .. (rem and ("  \226\128\162  " .. string.format(L["%d days left"], rem)) or ""))

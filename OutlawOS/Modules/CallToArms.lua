@@ -279,9 +279,9 @@ function CTA:ParseWhen(str, now)
 end
 
 -- " (starts 20:30, meet at X)" for a chat line or a printed line; "" when neither is set.
-function CTA:Detail(e)
+function CTA:Detail(e, mine)   -- mine: shown to this player, not sent
     local parts = {}
-    if e.when then parts[#parts + 1] = string.format(L["starts %s"], date("%H:%M", e.when)) end
+    if e.when then parts[#parts + 1] = string.format(L["starts %s"], mine and GuildOS:BothTimes(e.when, true) or GuildOS:ServerTime(e.when, true)) end
     if e.meet then parts[#parts + 1] = string.format(L["meet at %s"], e.meet) end
     if #parts == 0 then return "" end
     return " (" .. table.concat(parts, ", ") .. ")"
@@ -291,7 +291,7 @@ end
 function CTA:WhenLine(e)
     if not e.when then return nil end
     local now = GetServerTime()
-    if now >= e.when then return string.format(L["Started at %s"], date("%H:%M", e.when)) end
+    if now >= e.when then return string.format(L["Started at %s"], GuildOS:BothTimes(e.when, true)) end
     return string.format(L["Starts in %d min"], math.max(1, math.ceil((e.when - now) / 60)))
 end
 
@@ -596,7 +596,7 @@ function CTA:Alert(e)
 end
 
 function CTA:Line(e)
-    return string.format(L["|cffFF8800[Call to Arms]|r %s: %s |cff888888(%s, %s)|r"], e.title, e.text .. self:Detail(e),
+    return string.format(L["|cffFF8800[Call to Arms]|r %s: %s |cff888888(%s, %s)|r"], e.title, e.text .. self:Detail(e, true),
         short(e.sender), e.zone or "")
 end
 
@@ -612,6 +612,7 @@ end
 function CTA:BuildPopup()
     local C = GuildOS.Colors
     local f = CreateFrame("Frame", "GuildOSCallToArms", UIParent, "BackdropTemplate")
+    GuildOS:RightClose(f)
     f:SetSize(440, 160)
     f:SetPoint("TOP", 0, -140)
     f:SetFrameStrata("DIALOG")

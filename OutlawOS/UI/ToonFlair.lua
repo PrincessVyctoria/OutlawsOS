@@ -77,6 +77,77 @@ end
 local function sfxOff() local st = GuildOS.db and GuildOS.db.settings; return st and st.marksSoundOff end
 
 ----------------------------------------------------------------------
+-- One clock for every effect on a profile (2.43.00). Each piece had its own per-frame script; now one frame walks a
+-- list, at most 60 times a second, skips what is not on screen, and sleeps when nothing is. A card under the world map,
+-- under a crate opening or under a member's card rests too: nobody sees it.
+----------------------------------------------------------------------
+local clock = CreateFrame("Frame"); clock:Hide()
+local run, acc, seenAt = {}, 0, 0
+local COVERS = { "WorldMapFrame", "OutlawOSCrateOpen", "OutlawOSMemberCard", "OutlawOSAFKFrame" }
+local ORDER = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
+-- Is `c` drawn over `host`, and not something `host` is part of?
+local function above(c, host)
+    local p = host
+    for _ = 1, 20 do if p == c then return false end p = p and p.GetParent and p:GetParent(); if not p then break end end
+    local a, b = ORDER[c:GetFrameStrata()] or 0, ORDER[host:GetFrameStrata()] or 0
+    if a ~= b then return a > b end
+    return (c:GetFrameLevel() or 0) > (host:GetFrameLevel() or 0)
+end
+local function rect(f)
+    local l, r, t, b = f:GetLeft(), f:GetRight(), f:GetTop(), f:GetBottom()
+    if not (tonumber(l) and tonumber(r) and tonumber(t) and tonumber(b)) then return nil end
+    local k = tonumber(f.GetEffectiveScale and f:GetEffectiveScale()) or 1
+    return l * k, r * k, t * k, b * k
+end
+local function covered(host)
+    if not host then return false end
+    local l, r, t, b = rect(host)
+    if not l then return false end
+    for i = 1, #COVERS do
+        local c = _G[COVERS[i]]
+        if c and c:IsVisible() and above(c, host) then
+            local cl, cr, ct, cb = rect(c)
+            if cl and cl <= l and cr >= r and ct >= t and cb <= b then return true end
+        end
+    end
+    return false
+end
+TF.Covered = covered
+local function wake() clock:Show() end
+local function stop(f) if f.__tick then f.__tick = nil; wake() end end   -- the next beat takes it off the list
+local function every(f, fn, host)
+    f.__host = host
+    if not f.__listed then f.__listed = true; run[#run + 1] = f end
+    if not f.__wakes then f.__wakes = true; f:HookScript("OnShow", wake) end
+    f.__tick = fn
+    clock:Show()
+end
+clock:SetScript("OnUpdate", function(self, dt)
+    acc = acc + (dt or 0)
+    if acc < 1 / 61 then return end
+    local step = acc; acc = 0
+    seenAt = seenAt - step
+    local look = seenAt <= 0
+    if look then seenAt = 0.25 end
+    local any, n = false, #run
+    for i = n, 1, -1 do
+        local f = run[i]
+        if not f.__tick then
+            f.__listed = nil; run[i] = run[#run]; run[#run] = nil
+        elseif f:IsVisible() then
+            any = true
+            if look then f.__under = covered(f.__host) end
+            if not f.__under then
+                local ok, err = pcall(f.__tick, f, step)
+                if not ok then f.__tick = nil; GuildOS:RecordError("profile effect: " .. tostring(err)) end
+            end
+        end
+    end
+    if not any then self:Hide() end
+end)
+TF.Running = function() return #run, clock:IsShown() end
+
+----------------------------------------------------------------------
 -- state per host frame
 ----------------------------------------------------------------------
 local function state(host)
@@ -156,7 +227,7 @@ local function newParticleLayer(parent, anchor, w, h, theme, mode, ttl, count)
         if L.mode == "burst" then L.sp[i].life = -random() * 0.15 end
         if L.mode == "rush" then L.sp[i].life = -random() * 1.3 end
     end
-    L:SetScript("OnUpdate", function(self, dt)
+    every(L, function(self, dt)
         if self.mode ~= "burst" and self.mode ~= "rush" and GuildOS.Pace and GuildOS.Pace:Calm() then return end
         dt = min(dt or 0.03, 0.1)
         local alive = false
@@ -181,8 +252,8 @@ local function newParticleLayer(parent, anchor, w, h, theme, mode, ttl, count)
                 end
             end
         end
-        if (self.mode == "burst" or self.mode == "rush") and not alive and now() - self.born > 0.4 then self:Hide(); self:SetScript("OnUpdate", nil) end
-    end)
+        if (self.mode == "burst" or self.mode == "rush") and not alive and now() - self.born > 0.4 then self:Hide(); stop(self) end
+    end, (L.mode == "ambient") and parent or nil)
     return L
 end
 
@@ -194,13 +265,13 @@ local function playFrames(parent, anchor, file, size, dur, tint, dx, dy)
     local t = f:CreateTexture(nil, "OVERLAY"); t:SetAllPoints(); t:SetTexture(MEDIA .. "tf_en_" .. file)
     if tint then t:SetVertexColor(tint[1], tint[2], tint[3]) end
     f.t0 = now()
-    f:SetScript("OnUpdate", function(self)
+    every(f, function(self)
         local k = (now() - self.t0) / dur
-        if k >= 1 then self:Hide(); self:SetScript("OnUpdate", nil); return end
+        if k >= 1 then self:Hide(); stop(self); return end
         local i = min(6, floor(k * 6) + 1)
         local c, r = (i - 1) % 3, floor((i - 1) / 3)
         t:SetTexCoord(c * 0.25, (c + 1) * 0.25, r * 0.5, (r + 1) * 0.5)
-    end)
+    end, nil)
     return f
 end
 
@@ -266,7 +337,7 @@ end
 local function clearPieces(s)
     for _, p in pairs(s.pieces or {}) do
         if p.Hide then p:Hide() end
-        if p.SetScript and p.GetObjectType and p:GetObjectType() == "Frame" then p:SetScript("OnUpdate", nil) end
+        if p.SetScript and p.GetObjectType and p:GetObjectType() == "Frame" then stop(p) end
     end
     s.pieces = {}
 end
@@ -294,10 +365,10 @@ local function edgeGlow(host, s, id)
     g.base = pulse and 0.5 or 0.8
     for _, p in ipairs(pcs) do p:SetAlpha(g.base) end
     if pulse then
-        g:SetScript("OnUpdate", function(self)
+        every(g, function(self)
             local a = 0.45 + 0.4 * (0.5 + 0.5 * sin(now() * 2.2))
             for _, p in ipairs(pcs) do p:SetAlpha(a) end
-        end)
+        end, host)
     end
     s.pieces.glow = g
 end
@@ -383,12 +454,12 @@ local function flame(host, s, id, portrait, selfStreak)
     glow:SetBlendMode("ADD"); glow:SetPoint("CENTER"); glow:SetSize(SZ * 1.5, SZ * 1.5); glow:SetAlpha(0.35)
     local t = f:CreateTexture(nil, "OVERLAY"); t:SetAllPoints(); t:SetTexture(MEDIA .. "tf_sf"); t:SetTexCoord((n - 1) / 4, n / 4, 0, 1)
     f.t0 = random() * 4
-    f:SetScript("OnUpdate", function(self)
+    every(f, function(self)
         local tt = now() + self.t0
         local k = 1 + 0.07 * sin(tt * 7)
         self:SetSize(SZ * k, SZ * (0.95 + 0.1 * sin(tt * 5.3)))
         glow:SetAlpha(0.25 + 0.2 * (0.5 + 0.5 * sin(tt * 3.1)))
-    end)
+    end, host)
     f:SetScript("OnEnter", function(self)
         if GameTooltip then
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText("Streak flame", 1, 0.6, 0.2)
@@ -414,7 +485,7 @@ local function nameSparkle(host, s, id, nameFS)
     end
     f.t0 = now() + random() * 2
     local PASS, PER = 2.6, 6.5   -- one slow glint across the name every 6.5 seconds
-    f:SetScript("OnUpdate", function(self)
+    every(f, function(self)
         local ph = (now() - self.t0) % PER
         if ph >= PASS then for _, t in ipairs(ts) do t:SetAlpha(0) end; return end
         local k = ph / PASS
@@ -430,7 +501,7 @@ local function nameSparkle(host, s, id, nameFS)
                 if t.SetRotation then pcall(t.SetRotation, t, kk * 2.2 + i) end
             end
         end
-    end)
+    end, host)
     s.pieces.sparkle = f
 end
 
@@ -449,7 +520,7 @@ local function bioEdge(host, s, fsRegion, inset)
         f:SetHeight((tonumber(fsRegion.GetStringHeight and fsRegion:GetStringHeight()) or 16) + 6)
     end
     fit(); f:SetScript("OnShow", fit)
-    f:SetScript("OnUpdate", function(self, dt) self.acc = (self.acc or 0) + dt; if self.acc > 0.5 then self.acc = 0; fit() end end)
+    every(f, function(self, dt) self.acc = (self.acc or 0) + dt; if self.acc > 0.5 then self.acc = 0; fit() end end, host)
     local fill = f:CreateTexture(nil, "BACKGROUND"); fill:SetAllPoints(); fill:SetColorTexture(0.85, 0.68, 0.30, 0.07)
     local c = { 0.90, 0.72, 0.34, 0.75 }
     for _, sd in ipairs({ { "TOPLEFT", "TOPRIGHT", true }, { "BOTTOMLEFT", "BOTTOMRIGHT", true } }) do
@@ -473,7 +544,7 @@ local function barSkin(bar, s, id)
     sk.t:SetTexture(MEDIA .. "tf_nb_" .. id)
     sk.id = id; sk:Show()
     sk.acc = 1
-    sk:SetScript("OnUpdate", function(self, dt)
+    every(sk, function(self, dt)
         self.acc = (self.acc or 0) + dt
         if self.acc < 0.15 then return end
         self.acc = 0
@@ -483,12 +554,12 @@ local function barSkin(bar, s, id)
         w = max(1, min(full, w))
         self.t:SetWidth(w); self.t:SetTexCoord(0, w / full, 0, 1)
         bar.fill:SetAlpha(0)
-    end)
+    end, bar)
     s.barSkinned = bar
 end
 local function barUnskin(s)
     local bar = s.barSkinned
-    if bar and bar.__nbSkin then bar.__nbSkin:Hide(); bar.__nbSkin:SetScript("OnUpdate", nil); if bar.fill then bar.fill:SetAlpha(1) end end
+    if bar and bar.__nbSkin then bar.__nbSkin:Hide(); stop(bar.__nbSkin); if bar.fill then bar.fill:SetAlpha(1) end end
     s.barSkinned = nil
 end
 
@@ -504,14 +575,14 @@ local function handshake(host, s, id, portrait)
     b:SetScript("OnClick", function() pop.t0 = now(); pop:Show() end)
     b:SetScript("OnEnter", function(self) if GameTooltip then GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText("Click for a secret handshake", 1, 0.82, 0.3); GameTooltip:Show() end end)
     b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-    pop:SetScript("OnUpdate", function(self)
+    every(pop, function(self)
         local k = (now() - (self.t0 or 0)) / 1.6
         if k >= 1 then self:Hide(); return end
         local sc = k < 0.2 and (0.4 + 3 * k) or 1
         self:SetSize(64 * sc, 64 * sc)
         self:ClearAllPoints(); self:SetPoint("BOTTOM", portrait, "TOP", 0, 4 + 14 * k)
         self:SetAlpha(k > 0.7 and (1 - k) / 0.3 or 1)
-    end)
+    end, nil)
     s.pieces.hs, s.pieces.hsPop = b, pop
 end
 
@@ -529,7 +600,7 @@ local function mascot(host, s, id, anchorSpec, portrait, size)
     f:SetScript("OnEnter", function(self) self.hover = true; if GameTooltip then GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText("Click to say hello", 1, 0.82, 0.3); GameTooltip:Show() end end)
     f:SetScript("OnLeave", function(self) self.hover = false; if GameTooltip then GameTooltip:Hide() end end)
     f:SetScript("OnClick", function(self) self.mode, self.until_ = 6, now() + 1.6 end)
-    f:SetScript("OnUpdate", function(self)
+    every(f, function(self)
         local tnow = now()
         -- always alive: it breathes and bobs, blinks every couple of seconds, looks around, and now and then does something
         local ph = tnow - t0
@@ -545,7 +616,7 @@ local function mascot(host, s, id, anchorSpec, portrait, size)
             elseif tnow >= self.nextAct then self.mode, self.until_ = (random() < 0.5) and 4 or 3, tnow + 1.2; self.nextAct = tnow + 6 + random() * 6; want = self.mode end
         end
         if want ~= self.cur then self.cur = want; pose(want) end
-    end)
+    end, host)
     s.pieces.mc = f
 end
 
@@ -590,9 +661,9 @@ local function sweep(host, col)
         t:SetVertexColor(col[1], col[2], col[3]); strips[i] = t
     end
     f.t0 = now()
-    f:SetScript("OnUpdate", function(self)
+    every(f, function(self)
         local k = (now() - self.t0) / 0.9
-        if k >= 1 then self:Hide(); self:SetScript("OnUpdate", nil); return end
+        if k >= 1 then self:Hide(); stop(self); return end
         local w, h = host:GetWidth() or 600, host:GetHeight() or 300
         local x = -60 + (w + 120) * k
         for i, t in ipairs(strips) do
@@ -600,7 +671,7 @@ local function sweep(host, col)
             t:ClearAllPoints(); t:SetPoint("TOPLEFT", host, "TOPLEFT", x + (i - 5) * 22, 0); t:SetSize(24, h)
             t:SetAlpha((1 - d) * 0.22 * sin(k * pi))
         end
-    end)
+    end, nil)
 end
 local function entrance(host, fx)
     local e = fx.en
@@ -666,7 +737,7 @@ function TF:Apply(spec)
     end
     if s.lastRS and s.lastRS.SetAlpha then s.lastRS:SetAlpha(1) end
     clearPieces(s); barUnskin(s)
-    if s.ambient then s.ambient:Hide(); s.ambient:SetScript("OnUpdate", nil); s.ambient = nil end
+    if s.ambient then s.ambient:Hide(); stop(s.ambient); s.ambient = nil end
     if s.bgTex then s.bgTex:Hide() end
     if s.bgDim then s.bgDim:Hide() end
     s.pieces = s.pieces or {}
@@ -752,7 +823,7 @@ function TF:Apply(spec)
     end
     if not host.__tfShow then
         host.__tfShow = true
-        host:HookScript("OnShow", function(self) local st = self.__tf; if st and st.fx and st.fx.cm then TF.PlayMusic(st.fx.cm) end end)
+        host:HookScript("OnShow", function(self) wake(); local st = self.__tf; if st and st.fx and st.fx.cm then TF.PlayMusic(st.fx.cm) end end)
     end
     if fx.cm and host:IsShown() then TF.PlayMusic(fx.cm) elseif s.musicWas and not fx.cm then TF.StopMusic() end
     s.musicWas = fx.cm
@@ -791,7 +862,7 @@ function TF.Sheen(bar)
         coin = { { 1, 0.82, 0.25 }, { 1, 0.95, 0.6 } }, ice = { { 0.6, 0.88, 1 }, { 0.9, 0.98, 1 } },
     }
     local curSk
-    f:SetScript("OnUpdate", function()
+    every(f, function()
         local tt = now() + t0
         local sk = bar.__nbSkin and bar.__nbSkin:IsShown() and bar.__nbSkin.id or "plain"
         if sk ~= curSk then
@@ -817,7 +888,7 @@ function TF.Sheen(bar)
                 t:ClearAllPoints(); t:SetPoint("TOPLEFT", bar.fill, "TOPLEFT", x, 0); t:SetSize(SW, hgt); t:SetAlpha(mid * mid * 0.5)
             else t:SetAlpha(0) end
         end
-    end)
+    end, bar)
 end
 
 local ev = CreateFrame("Frame")

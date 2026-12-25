@@ -827,10 +827,13 @@ function RecipeTracker:HookTooltips()
         local itemId = tonumber(link:match("item:(%d+)"))
         if not itemId then return end
 
-        local crafters = RecipeTracker:GetCraftersForItem(itemId)
+        local crafters, none = GuildOS.Compat.TipOnce("craft", itemId, function(_, id)
+            local c = RecipeTracker:GetCraftersForItem(id)
+            return c, not c and GuildOS.ProfDirectory and #GuildOS.ProfDirectory.ItemRecipes(id) > 0
+        end)
         AppendCrafters(tooltip, crafters, L["Crafted by:"])
         -- WoW: Forever knows every recipe, so it can say when nobody in the guild makes this (issue #33).
-        if not crafters and GuildOS.ProfDirectory and #GuildOS.ProfDirectory.ItemRecipes(itemId) > 0 then
+        if none then
             tooltip:AddLine(" ")
             tooltip:AddLine(L["Nobody in the guild crafts this"], GuildOS.Tip.textDim.r, GuildOS.Tip.textDim.g, GuildOS.Tip.textDim.b)
             tooltip:Show()

@@ -532,6 +532,33 @@ function RN.WasThere(e, name)
     return listed(e.recap.p, name) or listed(e.recap.p, name:match("^%S+") or name)
 end
 
+-- Fair standby (2.43.00): who waited on standby at the last raid of the same kind, or of the same series, in the last three weeks and did
+-- not get to play. { [name] = title }, worked out once per raid: a past raid's list does not change. Call it before
+-- the Lineup you draw from: it reads the older raid's.
+RN.SAT_BACK = 21 * 86400
+local satOf, satIn = nil, nil
+local NOBODY = {}
+function RN:SatOut(e)
+    if not e or RN.IsPast(e) then return NOBODY end
+    local last
+    local sid = type(e.series) == "table" and e.series.id
+    local title = strtrim(tostring(e.title or "")):lower()
+    for _, o in pairs(cal():GetEvents()) do
+        if type(o) == "table" and o.recap and not o.canceled and o ~= e and (o.when or 0) < (e.when or 0) and (e.when or 0) - (o.when or 0) < self.SAT_BACK
+            and ((sid and type(o.series) == "table" and o.series.id == sid) or strtrim(tostring(o.title or "")):lower() == title)
+            and (not last or o.when > last.when) then last = o end
+    end
+    if not last then return NOBODY end
+    if satOf == last then return satIn end
+    local out = {}
+    for _, r in ipairs(cal():Lineup(last).wait) do
+        local n = short(r.name)
+        if not RN.WasThere(last, n) then out[n] = last.title or "the last raid" end
+    end
+    satOf, satIn = last, out
+    return out
+end
+
 -- Marks for a raid signed up for a day ahead and played. The ledger counts it once.
 function RN:ClaimMarks()
     local M = GuildOS.Marks

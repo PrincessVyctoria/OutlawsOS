@@ -1343,7 +1343,7 @@ function RecruitScanner:BuildInto(container)
                 row.msgFS:SetText(entry.msg or "")
                 row.tsFS:ClearAllPoints()
                 row.tsFS:SetPoint("TOPRIGHT", child, "TOPRIGHT", -4, -y)
-                row.tsFS:SetText(date("%a %H:%M", entry.ts or 0))
+                row.tsFS:SetText(GuildOS:Stamp(entry.ts or 0, "%a"))
 
                 setRowShown(row, true)
                 local rowH = math.max(row.nameFS:GetStringHeight() or 14, row.msgFS:GetStringHeight() or 14)

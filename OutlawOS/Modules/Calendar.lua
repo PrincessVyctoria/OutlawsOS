@@ -632,8 +632,8 @@ function Calendar.UntilText(e)
     local en = Calendar.EndOf(e)
     if not en then return nil end
     local same = date("%Y%m%d", en) == date("%Y%m%d", e.when)
-    if same then return string.format(L["until %s"], date("%H:%M", en)) end
-    return string.format(L["until %s"], GuildOS:LocalDate("%a %d %b", en) .. " " .. date("%H:%M", en))
+    if same then return string.format(L["until %s"], GuildOS:Clock(en)) end
+    return string.format(L["until %s"], GuildOS:LocalDate("%a %d %b", en) .. " " .. GuildOS:Clock(en))
 end
 
 -- The extras an event carries, as a table of its own.

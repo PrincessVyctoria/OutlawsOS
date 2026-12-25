@@ -565,7 +565,7 @@ function Wishlist:HookTooltips()
         local itemId = tonumber(link:match("item:(%d+)"))
         if not itemId then return end
 
-        local entries = self:GetItemInterest(itemId)
+        local entries = GuildOS.Compat.TipOnce("wish", itemId, self.GetItemInterest, self)
         if not entries or #entries == 0 then return end
 
         tooltip:AddLine(" ")

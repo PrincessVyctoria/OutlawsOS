@@ -670,6 +670,7 @@ function K:OpenFor(name)
     local w = self.otherWin
     if not w then
         w = CreateFrame("Frame", "OutlawOSKeepsakesOf", UIParent, "BackdropTemplate")
+        GuildOS:RightClose(w, nil, true)
         w:SetFrameStrata("DIALOG"); w:SetToplevel(true); w:EnableMouse(true); w:SetMovable(true); w:SetClampedToScreen(true)
         w:RegisterForDrag("LeftButton"); w:SetScript("OnDragStart", w.StartMoving); w:SetScript("OnDragStop", w.StopMovingOrSizing)
         w:SetBackdrop({ bgFile = WHITE, edgeFile = WHITE, edgeSize = 1 })

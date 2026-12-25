@@ -2464,6 +2464,9 @@ function GuildOS:CreateRosterPanel(parent, host)
     GuildOS:SafeCall(installLedgerExtras, host)
 
     function host:RefreshRoster()
+        -- Another page is open: nobody sees this one, so it is drawn when they come back to it (2.43.00).
+        if self._drawn and not kpiBand:IsVisible() then self._stale = true return end
+        self._drawn, self._stale = true, nil
         -- What this reader may see changes under an open window (the loot system, a feature, the
         -- officer rank): the table is laid out again when it would choose other columns now (#178).
         if self.colSig and select(2, ChosenColumns()) ~= self.colSig then
@@ -2641,7 +2644,7 @@ function GuildOS:CreateRosterPanel(parent, host)
             end
         end
 
-        table.sort(members, function(a, b)
+        self:Ordered(members, sortBy .. (sortAsc and "+" or "-"), function(a, b)
             -- Online always first
             if a.isOnline ~= b.isOnline then
                 return a.isOnline
@@ -2677,6 +2680,40 @@ function GuildOS:CreateRosterPanel(parent, host)
                 return va > vb
             end
         end)
+    end
+
+    -- The list is made again on every guild update, nearly always in the order it had. It starts from that order and only
+    -- what moved is put in place; a full sort runs when the column changed or a lot moved (2.43.00). `how`: the column.
+    local place, spare, extra = {}, {}, {}
+    function host:Ordered(list, how, before)
+        local n = #list
+        if self._orderOf == how and n > 0 then
+            wipe(spare); wipe(extra)
+            local top = 0
+            for i = 1, n do
+                local m = list[i]
+                local at = place[m.key]
+                if at and not spare[at] then spare[at] = m; if at > top then top = at end else extra[#extra + 1] = m end
+            end
+            local k = 0
+            for i = 1, top do local m = spare[i]; if m then k = k + 1; list[k] = m end end
+            for i = 1, #extra do k = k + 1; list[k] = extra[i] end
+            local left = 4 * n
+            for i = 2, n do
+                local m, j = list[i], i - 1
+                while j >= 1 and before(m, list[j]) do
+                    list[j + 1] = list[j]; j = j - 1
+                    left = left - 1
+                end
+                list[j + 1] = m
+                if left < 0 then table.sort(list, before) break end
+            end
+        else
+            table.sort(list, before)
+        end
+        self._orderOf = how
+        wipe(place); wipe(spare); wipe(extra)
+        for i = 1, n do place[list[i].key] = i end
     end
 
     function host:UpdateSortIndicators()
@@ -2851,6 +2888,8 @@ function GuildOS:CreateRosterPanel(parent, host)
         -- Rail counts + active highlight
         if self.UpdateRail then self:UpdateRail() end
     end
+
+    kpiBand:HookScript("OnShow", function() if host._stale then GuildOS:SafeCall(host.RefreshRoster, host) end end)
 
     ----------------------------------------------------------------
     -- Layout: everything that depends on how big the container is right
@@ -5001,7 +5040,7 @@ function GuildOS:CreateRecruitmentPanel(parent, _mainFrame)
         local last = GuildOS.db and GuildOS.db.recruitLastPosted
         local base = L["Blizzard needs a click to post to channels, so a popup appears each interval."]
         if last then
-            intervalNote:SetText(base .. "\n" .. string.format(L["Last posted: %s"], date("%a %H:%M", last)))
+            intervalNote:SetText(base .. "\n" .. string.format(L["Last posted: %s"], GuildOS:Stamp(last, "%a")))
         else
             intervalNote:SetText(base .. "\n" .. L["Last posted: none yet"])
         end
@@ -5077,7 +5116,7 @@ function GuildOS:CreateRecruitmentPanel(parent, _mainFrame)
         table.sort(chans)
         lines[#lines + 1] = L["Posts by channel this week:"] .. " " .. (#chans > 0 and table.concat(chans, ", ") or L["none"])
         if s.last then
-            lines[#lines + 1] = string.format(L["Last post: %s, by %s"], date("%a %H:%M", s.last.at), s.last.by or "")
+            lines[#lines + 1] = string.format(L["Last post: %s, by %s"], GuildOS:Stamp(s.last.at, "%a"), s.last.by or "")
         else
             lines[#lines + 1] = L["No posts logged yet."]
         end
@@ -6374,6 +6413,9 @@ function GuildOS:CreateRecruitmentPanel(parent, _mainFrame)
                 local info = V.STATE_LABEL[e.state] or { "?", "silver" }
                 r.f[7]:SetText(info[1])
                 local sc = GuildOS.Colors[info[2]] or GuildOS.Colors.silver
+                local lacks = V.missing and V.missing(e) or {}
+                r.lacks = lacks
+                if #lacks > 0 then r.f[7]:SetText("NEEDS " .. #lacks) end
                 r.f[7]:SetTextColor(sc.r, sc.g, sc.b)
                 local checks = { e.gos, e.discord, e.levelsOk, e.active }
                 for p = 1, 4 do
@@ -6407,6 +6449,7 @@ function GuildOS:CreateRecruitmentPanel(parent, _mainFrame)
                 r:SetScript("OnEnter", function(self)
                     GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(e.short, 1, 1, 1)
                     GameTooltip:AddLine(string.format("OutlawOS %s   Discord %s   Levels %s   Online %s", e.gos and "yes" or "no", e.discord and "yes" or "no", e.levelsOk and "yes" or "no", e.active and "yes" or "no"), 0.8, 0.8, 0.8)
+                    if self.lacks and #self.lacks > 0 then GameTooltip:AddLine("Still needs: " .. table.concat(self.lacks, ", "), 1, 0.75, 0.35, true) end
                     GameTooltip:AddLine("Click selects, Shift-click selects a range, right-click for more, double-click for details.", 0.6, 0.8, 0.6, true)
                     GameTooltip:Show()
                 end)
@@ -6778,6 +6821,7 @@ function GuildOS:CreateRecruitmentPanel(parent, _mainFrame)
 
         ------------------------------------------------------------ the full Recruiting page, as a window
         A.pop = CreateFrame("Frame", "OutlawOSRecruitDetails", UIParent)
+        GuildOS:RightClose(A.pop, nil, true)
         A.pop:SetSize(1180, 780); A.pop:SetPoint("CENTER", 0, 10); A.pop:SetFrameStrata("DIALOG"); A.pop:SetToplevel(true)
         A.pop:EnableMouse(true); A.pop:SetMovable(true); A.pop:RegisterForDrag("LeftButton")
         A.pop:SetScript("OnDragStart", A.pop.StartMoving); A.pop:SetScript("OnDragStop", A.pop.StopMovingOrSizing)
@@ -7187,7 +7231,7 @@ function GuildOS:CreateRecruitmentPanel(parent, _mainFrame)
             if not A.msg:HasFocus() and not A.dirty then A.msg:SetText(s.message or "") end
             H.paintPreview()
             local sum = R:Summary()
-            A.last:SetText(sum.last and string.format(L["Last posted %s by %s"], date("%a ", sum.last.at) .. date("%H:%M", sum.last.at), sum.last.by or "") or L["No posts logged yet."])
+            A.last:SetText(sum.last and string.format(L["Last posted %s by %s"], GuildOS:Stamp(sum.last.at, "%a"), sum.last.by or "") or L["No posts logged yet."])
             local vals = { sum.posts, sum.requests, sum.invited }
             for i = 1, 3 do A.wkN[i]:SetText(tostring(vals[i] or 0)) end
             local chans = {}

@@ -141,6 +141,131 @@ function Old:Run(plan, total)
     if GuildOS.RefreshRosterUI then pcall(GuildOS.RefreshRosterUI, GuildOS) end
 end
 
+----------------------------------------------------------------------
+-- Tidy (2.43.00): once a day, what is over keeps its result and loses its details. No question asked: nothing a page
+-- shows goes. Only this computer's copy, and only what guildmates no longer send around (events go to others for two days
+-- after, polls for two weeks), so nothing comes back.
+--   events   90 days on: who said yes, the raid's report (who was there), the title, the time and who made it
+--   polls    60 days after closing: the count of each answer and my own vote, not the list of voters
+--   festivals a year on: the draw with its winners, and how much each member did, not each thing they did
+--   Newsroom 30 days after it was published, used or taken off: a story's own text (the Gazette keeps its issue)
+--   allies   the lists allied guilds sent, three days after this guild has no alliance any more
+----------------------------------------------------------------------
+Old.TRIM_EVENT, Old.TRIM_POLL, Old.TRIM_NEWS, Old.TRIM_ALLY = 90 * 86400, 60 * 86400, 30 * 86400, 3 * 86400
+local EVENT_KEEP = { id = true, title = true, when = true, kind = true, size = true, author = true, createdAt = true, canceled = true,
+    series = true, shareAlliance = true, allianceOnly = true, dur = true }
+
+function Old:TrimEvents()
+    local events, limit, n = GuildOS.db.calendar and GuildOS.db.calendar.events or {}, now() - self.TRIM_EVENT, 0
+    -- The latest date of a repeating event is what the next ones are made from: it stays whole.
+    local last = {}
+    for _, e in pairs(events) do
+        local sid = type(e) == "table" and type(e.series) == "table" and e.series.id
+        if sid and (tonumber(e.when) or 0) > (last[sid] or 0) then last[sid] = tonumber(e.when) or 0 end
+    end
+    for id, e in pairs(events) do
+        local when = type(e) == "table" and tonumber(e.when)
+        local sid = when and type(e.series) == "table" and e.series.id
+        if when and when < limit and not e.slim and not (sid and last[sid] == when) then
+            local s = { slim = true }
+            for k in pairs(EVENT_KEEP) do s[k] = e[k] end
+            if type(e.recap) == "table" then s.recap = { a = e.recap.a, z = e.recap.z, b = "", p = e.recap.p } end
+            for k, r in pairs(type(e.rsvps) == "table" and e.rsvps or {}) do
+                if type(r) == "table" and r.status == "yes" then
+                    s.rsvps = s.rsvps or {}
+                    s.rsvps[k] = { status = "yes", name = r.name, role = r.role, ally = r.ally }
+                end
+            end
+            s.rsvps, s.note = s.rsvps or {}, ""
+            events[id] = s   -- the walk is over ids that are there already: one is only given a new value
+            n = n + 1
+        end
+    end
+    return n
+end
+
+function Old:TrimPolls()
+    local P, limit, n = GuildOS.Polls, now() - self.TRIM_POLL, 0
+    if not (P and GuildOS.db.polls and GuildOS.db.polls.list) then return 0 end
+    -- "Did you watch with us?" is read by name on the Movies tab: those keep their voters.
+    local named = {}
+    local E = GuildOS.EKO
+    local ok, m = pcall(function() return E and E.Movie and E.Movie.Get() end)
+    for _, h in ipairs(ok and type(m) == "table" and m.history or {}) do if h.seen then named[h.seen] = true end end
+    for id, p in pairs(GuildOS.db.polls.list) do
+        if type(p) == "table" and not p.tally and not named[id] and P:IsClosed(p)
+            and math.max(tonumber(p.ts) or now(), tonumber(p.closesAt) or 0) < limit then
+            P:ToTally(p); n = n + 1
+        end
+    end
+    return n
+end
+
+function Old:TrimFestivals()
+    local db, n = GuildOS.db, 0
+    local list = { { GuildOS.WinterVeil, "veil" }, { GuildOS.NewYear, "newyear" }, { GuildOS.LoveIsInTheAir, "love" }, { GuildOS.LunarNewYear, "lunar" },
+        { GuildOS.EggHunt, "egghunt" }, { GuildOS.ChildrensWeek, "childweek" }, { GuildOS.Midsummer, "midsummer" } }
+    for _, f in ipairs(list) do
+        local M, stores = f[1], db[f[2]]
+        -- The same festival has come round again: a year has passed, and its pages read the new year's store.
+        if type(M) == "table" and tonumber(M.YEAR) and tonumber(M.SHOW_FROM) and now() >= M.SHOW_FROM and type(stores) == "table" then
+            for year, s in pairs(stores) do
+                if tonumber(year) and tonumber(year) < M.YEAR and type(s) == "table" and not s.slim then
+                    for part, t in pairs(s) do
+                        if type(t) == "table" and part ~= "draw" and part ~= "winners" and part ~= "names" then
+                            local counts = {}
+                            for who, v in pairs(t) do
+                                local c = 0
+                                if type(v) == "table" then for _ in pairs(v) do c = c + 1 end else c = v end
+                                counts[who] = c
+                            end
+                            s[part] = counts
+                        end
+                    end
+                    s.slim = true
+                    n = n + 1
+                end
+            end
+        end
+    end
+    return n
+end
+
+function Old:TrimNews()
+    local d, limit, n = GuildOS.db.newsroom, now() - self.TRIM_NEWS, 0
+    if type(d) ~= "table" then return 0 end
+    local function age(r) return math.max(math.floor((tonumber(r.rev) or 0) / 100), tonumber(r.at) or 0) end
+    local function clear(t, done, field)
+        for _, r in pairs(type(t) == "table" and t or {}) do
+            if type(r) == "table" and done(r) and (r[field] or "") ~= "" and age(r) > 0 and age(r) < limit then r[field] = ""; n = n + 1 end
+        end
+    end
+    clear(d.stories, function(r) return r.st == "published" or r.st == "gone" end, "body")
+    clear(d.tips, function(r) return r.st == "used" or r.st == "dismissed" end, "text")
+    clear(d.ads, function(r) return r.gone end, "text")
+    return n
+end
+
+function Old:TrimAllies()
+    local db, A = GuildOS.db, GuildOS.Alliance
+    if not (A and A.Get) then return 0 end
+    if A:Get() or not db.pactSeenAt then db.pactSeenAt = now() return 0 end
+    if type(db.allianceData) ~= "table" or next(db.allianceData) == nil or now() - db.pactSeenAt < self.TRIM_ALLY then return 0 end
+    db.allianceData = {}
+    if GuildOS.AllianceSync then GuildOS.AllianceSync._indexDirty = true end
+    return 1
+end
+
+function Old:Tidy()
+    local db = GuildOS.db
+    if not db or now() - (db.tidiedAt or 0) < 86400 then return end
+    db.tidiedAt = now()
+    -- a second apart: none of them takes long, and together they still should not meet in one frame
+    for i, f in ipairs({ "TrimEvents", "TrimPolls", "TrimFestivals", "TrimNews", "TrimAllies" }) do
+        GuildOS.Compat.After(i, function() if GuildOS.db == db then GuildOS:SafeCall(Old[f], Old) end end)
+    end
+end
+
 GuildOS.Dialogs = GuildOS.Dialogs or {}
 GuildOS.Dialogs["OUTLAWOS_OLD_DATA"] = {
     text = "%s", button1 = "Clean it up", button2 = CANCEL or "Cancel", twice = true, sure = "It can't be brought back on this computer. Clean it up?",
@@ -186,4 +311,11 @@ function Old:Offer()
 end
 local offerEv = CreateFrame("Frame")
 offerEv:RegisterEvent("PLAYER_LOGIN")
-offerEv:SetScript("OnEvent", function() GuildOS.Compat.After(120, function() GuildOS:SafeCall(Old.Offer, Old) end) end)
+offerEv:SetScript("OnEvent", function()
+    GuildOS.Compat.After(120, function() GuildOS:SafeCall(Old.Offer, Old) end)
+    local function tidy()
+        if GuildOS.Compat.Busy() then GuildOS.Compat.After(300, tidy) return end
+        GuildOS:SafeCall(Old.Tidy, Old)
+    end
+    GuildOS.Compat.After(210, tidy)
+end)

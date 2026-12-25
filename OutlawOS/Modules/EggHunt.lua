@@ -593,7 +593,7 @@ function EH:OnSync(env, sender)
     elseif act == "draw" then
         if GuildOS:IsOfficerByName(sender) then any = takeDraw(d.d) end
     elseif act == "pull" then
-        self:_AnswerPull()
+        self:_AnswerPull(type(d) == "table" and d or nil)
     elseif act == "snap" then
         self._snapSeenAt = GetTime and GetTime() or 0
         any = self:TakeSnapshot(d)
@@ -601,19 +601,19 @@ function EH:OnSync(env, sender)
     if any then changed() end
 end
 
-function EH:_AnswerPull()
+function EH:_AnswerPull(d)
     local s = self:Store()
     if not next(s.finds) and not next(s.eggs) and not next(s.water) then return end
     local t = GetTime and GetTime() or 0
     if self._answeredAt and t - self._answeredAt < 120 then return end
     local asked = t
-    GuildOS.Compat.After(2 + math.random() * 8, function()
+    GuildOS.Compat.After(GuildOS.SyncService:WaitFor(d and d.to, 2, 8), function()
         if (self._snapSeenAt or -1) >= asked then return end
         self._answeredAt = GetTime and GetTime() or 0
         publish("snap", self:Snapshot())
     end)
 end
-function EH:Pull() publish("pull", {}) end
+function EH:Pull() publish("pull", { to = GuildOS.SyncService and GuildOS.SyncService:PickOne() }) end
 function EH:PushMine()
     local s, k = self:Store(), keyOf(me())
     local f, e, o, w = s.finds[k], s.eggs[k], s.opens[k], s.water[k]

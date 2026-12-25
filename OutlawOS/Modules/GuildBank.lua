@@ -1744,21 +1744,22 @@ local function addTooltipLines(tt)
     local id = parseLink(link)
     if not id then return end
     local self = GuildBank
-    local have = self:CountOf(id)
-    local need = self:NeedOf(id)
+    local have, need = GuildOS.Compat.TipOnce("bank", id, function(b, i) return b:CountOf(i), b:NeedOf(i) end, self)
     if have == 0 and not need then return end
     local C = GuildOS.Colors
     tt:AddDoubleLine(L["Guild bank"], tostring(have), GuildOS.Tip.gold.r, GuildOS.Tip.gold.g, GuildOS.Tip.gold.b, GuildOS.Tip.text.r, GuildOS.Tip.text.g, GuildOS.Tip.text.b)
-    local e
-    for _, x in ipairs(self:Index().list) do if x.id == id then e = x; break end end
-    if e then
-        local parts = {}
-        local tabs = {}
+    local where = GuildOS.Compat.TipOnce("banktabs", id, function(b, i)
+        local e
+        for _, x in ipairs(b:Index().list) do if x.id == i then e = x; break end end
+        if not e then return nil end
+        local parts, tabs = {}, {}
         for tab in pairs(e.tabs) do tabs[#tabs + 1] = tab end
         table.sort(tabs)
         for _, tab in ipairs(tabs) do parts[#parts + 1] = string.format(L["Tab %d: %d"], tab, e.tabs[tab]) end
-        local ts = self:Newest()
-        tt:AddLine(table.concat(parts, " · ") .. " · " .. GuildOS:TimeAgo(ts), GuildOS.Tip.textSoft.r, GuildOS.Tip.textSoft.g, GuildOS.Tip.textSoft.b)
+        return table.concat(parts, " · ") .. " · " .. GuildOS:TimeAgo(b:Newest())
+    end, self)
+    if where then
+        tt:AddLine(where, GuildOS.Tip.textSoft.r, GuildOS.Tip.textSoft.g, GuildOS.Tip.textSoft.b)
     end
     if need then
         local col = have >= need and C.ok or C.warn

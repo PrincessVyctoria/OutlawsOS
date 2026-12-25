@@ -206,6 +206,7 @@ local function gather(trials)
             key = key, data = data, short = short, m = m, mem = mem, state = state, group = t.group,
             level = level, gained = gained, hoursOff = hoursOff, online = anyOnline and true or false,
             viaAlt = viaAlt, altOnlineFull = altOnlineFull,
+            need = need, newRules = E and E.NewRules and E.NewRules(joinedAt) or false, minDays = rl.minDays,
             joinedDays = joinedDays, gos = gos, discord = discord, active = active, levelsOk = levelsOk,
             ready = gos and discord and active and levelsOk and (joinedDays or 0) >= rl.minDays,
             clears = clears, bounty = bounty, lotw = lotw, act = clears + bounty + (lotw and 1 or 0),
@@ -279,6 +280,24 @@ local function lastOnlineText(e)
     local txt = h < 1 and "<1h" or (h < 48 and (math.floor(h) .. "h") or (math.floor(h / 24) .. "d"))
     return txt .. alt, (h >= 72 and C.red) or (h >= 48 and C.warn) or C.silver
 end
+
+-- What a Recruit still needs, in plain words: { "2 more levels", "Discord", ... }. Empty when nothing is missing.
+local function plural(n, one) return n .. " more " .. one .. (n == 1 and "" or "s") end
+local function missing(e)
+    local out = {}
+    if (e.joinedDays or 0) < (e.minDays or 0) then out[#out + 1] = plural(e.minDays - (e.joinedDays or 0), "day") .. " in the guild" end
+    if not e.gos then out[#out + 1] = "OutlawOS" end
+    if not e.discord then out[#out + 1] = "Discord" end
+    if not e.levelsOk then out[#out + 1] = e.gained and plural(math.max(1, (e.need or 0) - e.gained), "level") or "a level reading" end
+    if not e.active then out[#out + 1] = e.hoursOff and ("to log in (away " .. math.floor(e.hoursOff / 24) .. " days)") or "to log in" end
+    if e.newRules then
+        if (e.clears or 0) == 0 then out[#out + 1] = "a dungeon clear" end
+        if (e.bounty or 0) == 0 then out[#out + 1] = "a Bounty Board clear" end
+        if not e.lotw then out[#out + 1] = "a Location of the Week entry" end
+    end
+    return out
+end
+local function missingText(e, sep) return table.concat(missing(e), sep or ", ") end
 
 local function levelText(e)
     if not e.level then
@@ -447,6 +466,8 @@ local function newRow(panel, content)
         end
         if d.resolveReason then g:AddLine("Reason: " .. d.resolveReason, 0.8, 0.8, 0.8, true) end
         if e.state == "review" or e.state == "trial" then
+            local lacks = missingText(e, "\n")
+            if lacks ~= "" then g:AddLine("Still needs:\n" .. lacks, 1, 0.75, 0.35, true) end
             g:AddLine(string.format("Started %s", GuildOS:DateText(e.start, "/%y")), 0.8, 0.8, 0.8)
             if (tonumber(d.extraDays) or 0) > 0 then g:AddLine(string.format("Extended %d days", d.extraDays), 0.8, 0.8, 0.8) end
         end
@@ -554,6 +575,10 @@ local function fillRow(panel, row, e, zebra)
 
     local info = STATE_LABEL[e.state] or { tostring(e.data.status or "?"), "silver" }
     row.status:SetText(info[1]); color(row.status, C[info[2]] or C.silver)
+    if open then
+        local n = #missing(e)
+        if n > 0 then row.status:SetText("NEEDS " .. n); color(row.status, C.warn) elseif e.state == "trial" then row.status:SetText("ALL DONE"); color(row.status, C.green) end
+    end
 
     row.promote:SetShown(open); row.extend:SetShown(open); row.decline:SetShown(open)
     row.claim:SetShown(open and TT().IsAutoSponsor(e.data and e.data.sponsor))
@@ -635,7 +660,8 @@ local function fillDetail(panel, f, e, content)
     local d = e.data
     local sponsor = TT().IsAutoSponsor(d.sponsor) and "unclaimed" or d.sponsor
     f.info:SetText(string.format("Started %s  |  Day %d  |  Sponsor: %s  |  Discord: %s",
-        GuildOS:DateText(e.start, "/%y"), e.joinedDays or 0, sponsor, e.discord and "yes" or "not yet"))
+        GuildOS:DateText(e.start, "/%y"), e.joinedDays or 0, sponsor, e.discord and "yes" or "not yet")
+        .. ((e.state == "trial" or e.state == "review") and ("  |  " .. (#missing(e) > 0 and ("Still needs: " .. missingText(e)) or "Nothing missing")) or ""))
 
     local open = e.state == "trial" or e.state == "review"
     f.claim:SetShown(open); f.mine:SetShown(open); f.nudge:SetShown(open)
@@ -1018,4 +1044,5 @@ end
 -- EKO: the People dashboard (UI/RosterFrame.lua) lists trials from the same facts as this panel.
 GuildOS.TrialsView = {
     gather = gather, lastOnlineText = lastOnlineText, dueText = dueText, STATE_LABEL = STATE_LABEL,
+    missing = missing,
 }

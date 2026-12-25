@@ -883,8 +883,9 @@ function A:Toast(icon, title, line, sfx, onClick)
         f.t1:SetWidth(410); f.t2:SetWidth(410); f.t1:SetJustifyH("LEFT"); f.t2:SetJustifyH("LEFT")
         f.t1:SetTextColor(1, 0.82, 0.4); f.t2:SetTextColor(0.93, 0.90, 0.83)
         f:EnableMouse(true)
-        f:SetScript("OnMouseUp", function(self)
+        f:SetScript("OnMouseUp", function(self, button)
             self:Hide()
+            if button == "RightButton" then return end   -- put away only
             if self.onClick then pcall(self.onClick) else local i2 = A:Running(); if i2 and GuildOS.Festivals then GuildOS.Festivals:Open(i2) end end
         end)
         f:SetScript("OnHide", function() A:_NextToast() end)

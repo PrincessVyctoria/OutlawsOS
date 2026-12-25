@@ -514,7 +514,7 @@ function N:BuildTab(panel)
             T(f, rotm and colored(rotm) or "|cff8f8a7enot named yet|r", sx, sy, sw, 13, IVORY, "serif"); sy = sy + 28
             sy = sectionHead(f, "Next issue", sx, sy, sw)
             local at = N:NextScheduled()
-            T(f, at and (date("%A", at) .. ", " .. date("%I:%M %p", at):gsub("^0", "")) or "Whenever the Editor publishes.", sx, sy, sw, 13, IVORY, "serif"); sy = sy + 28
+            T(f, at and (date("%A", at) .. ", " .. GuildOS:BothTimes(at, true)) or "Whenever the Editor publishes.", sx, sy, sw, 13, IVORY, "serif"); sy = sy + 28
             sy = sectionHead(f, "Got news?", sx, sy, sw)
             T(f, "A funny wipe, a big ding, a great crafter. The team reads every tip.", sx, sy, sw, 12, SOFT, "italic"); sy = sy + 36
             btn(f, "Send a tip", 120, sx, sy, function() ui.tab = "tips"; refresh() end, false, "gold", 26); sy = sy + 40
@@ -1336,7 +1336,7 @@ function N:BuildTab(panel)
             else
                 local col = t.st == "open" and IVORY or SOFT
                 local function cell(txt, x, w, c) PT(pg, txt, Q(x), Q(ry + 7), Q(w), F(19), c or col, "serif", nil, true):SetWordWrap(false) end
-                cell(date("%b %d, %H:%M", t.at or 0), 52, 185)
+                cell(GuildOS:Stamp(t.at or 0), 52, 185)
                 cell(colored(N:TipFrom(t)), 244, 250)
                 cell(t.beat and N.BEAT_TEXT[t.beat] or "Any", 504, 225)
                 cell(t.about and colored(t.about) or short40(t.text), 737, 370)
@@ -1370,7 +1370,7 @@ function N:BuildTab(panel)
                     artBtn("tl_btn_view", 1450, 87, 30, function()
                         local E = GuildOS.EKO
                         if E and E.TextPopup then
-                            E:TextPopup("Tip from " .. N:TipFrom(t), date("%b %d, %H:%M", t.at or 0) .. (t.about and ("  \194\183  about " .. t.about) or ""), t.text, function() end)
+                            E:TextPopup("Tip from " .. N:TipFrom(t), GuildOS:Stamp(t.at or 0) .. (t.about and ("  \194\183  about " .. t.about) or ""), t.text, function() end)
                         end
                     end, "Read the whole tip.")
                 end
@@ -1610,7 +1610,7 @@ function N:BuildTab(panel)
                 PT(pg, tostring(i), C(62, 40), Q(ry + 8), Q(40), F(20), col, "serif", "CENTER", true)
                 local tt = PT(pg, r.title, Q(117), Q(ry + 8), Q(330), F(21), col, "serifBold", nil, true); tt:SetWordWrap(false)
                 PT(pg, colored(r.from), C(546, 240), Q(ry + 8), Q(240), F(21), col, "serif", "CENTER", true):SetWordWrap(false)
-                PT(pg, date("%b %d, %H:%M", r.at or 0), C(815, 200), Q(ry + 8), Q(200), F(20), col, "serif", "CENTER", true)
+                PT(pg, GuildOS:Stamp(r.at or 0), C(815, 200), Q(ry + 8), Q(200), F(20), col, "serif", "CENTER", true)
                 local pill = TX(pg, "ss_pill", Q(992), Q(ry + 5), Q(135), Q(27))
                 local pt, pc = "Pending Review", { 0.96, 0.88, 0.66 }
                 if r.st == "chosen" then pt, pc = "Winner", { 0.55, 0.92, 0.45 } elseif r.st == "declined" then pt, pc = "Declined", { 0.95, 0.55, 0.45 } end

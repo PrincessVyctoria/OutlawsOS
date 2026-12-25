@@ -300,6 +300,7 @@ function OE:Polls()
                 local o = tonumber(opt)
                 if o and counts[o] then counts[o] = counts[o] + 1; votes = votes + 1 end
             end
+            for o, n in pairs(p.tally or {}) do if counts[o] then counts[o] = n; votes = votes + n end end
             out[#out + 1] = {
                 id = tostring(p.id), question = str(p.question, 200), options = options, author = str(p.author, 48),
                 ts = int(p.ts) or 0, closed = closed, closesAt = int(p.closesAt), votes = votes,

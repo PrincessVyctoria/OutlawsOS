@@ -80,7 +80,7 @@ local function countdown(secs)
     if h > 0 then return string.format("%d hour%s, %d min", h, h == 1 and "" or "s", m) end
     return string.format("%d min", math.max(1, m))
 end
-local function clock(ts) return (date("%I:%M %p", ts):gsub("^0", "")) end
+local function clock(ts) return GuildOS:Clock(ts) end
 local function money(s) s = tonumber(s) or 0; return s >= 100 and ((s / 100) .. "g") or (s .. "s") end
 local function serverDay(d) return date("!%a, %b %d", EH:DayStart(d) - 5 * 3600) end
 

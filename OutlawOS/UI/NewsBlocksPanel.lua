@@ -334,7 +334,7 @@ U.FORMS.event.auto = { label = "Pick from the Calendar", tip = "Takes the next e
     f.autoIdx = (f.autoIdx or 0) % #list + 1
     local e = list[f.autoIdx]
     setLine(f, "title", tostring(e.title or "Guild event"))
-    if e.when then setLine(f, "when", (date("%a %b %d, %I:%M %p", e.when):gsub(" 0", " "))) end
+    if e.when then setLine(f, "when", date("!%a ", e.when + GuildOS:ServerUtcOffset(e.when) * 60) .. GuildOS:ServerTime(e.when)) end
     if e.note and tostring(e.note) ~= "" and areaText(f, "summary") == "" then setArea(f, "summary", tostring(e.note)) end
     GuildOS:Print("Filled from " .. tostring(e.title) .. "." .. (#list > 1 and " Click again for the next event." or ""))
 end }
@@ -1419,6 +1419,7 @@ local function drawBlock(H, f, b, w, accent, editMode)
             local counts, total, mine = {}, 0, nil
             local myKey = GuildOS.GetPlayerKey and GuildOS:GetPlayerKey(me(), GetRealmName and GetRealmName() or "") or me()
             for k, opt in pairs(p.votes or {}) do counts[opt] = (counts[opt] or 0) + 1; total = total + 1; if k == myKey then mine = opt end end
+            if p.tally then counts, total, mine = P:Count(p) end
             if p.counts then for i2, c2 in ipairs(p.counts) do counts[i2] = c2; total = total + c2 end end
             local show = not p.hideResults or closed or mine ~= nil
             local labW = math.floor(IW * 0.36)

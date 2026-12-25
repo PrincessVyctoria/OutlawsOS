@@ -1084,7 +1084,7 @@ function GuildOS:CreateDashboardPanel(panel)
             if nxt then
                 local d = math.floor((nxt.when - nowT()) / 86400)
                 local when = (date("%Y%m%d", nxt.when) == date("%Y%m%d", nowT()) and "TONIGHT") or (d < 1 and "TOMORROW") or string.upper(date("%a", nxt.when))
-                card.hdr:SetText("RAIDS OPEN  |cfffacc6b\194\183  " .. when .. " " .. (date("%I:%M %p", nxt.when):gsub("^0", "")) .. "|r")
+                card.hdr:SetText("RAIDS OPEN  |cfffacc6b\194\183  " .. when .. " " .. GuildOS:Clock(nxt.when) .. "|r")
             else
                 card.hdr:SetText((cd.open or (tonumber(cd.days) or 0) < 1) and "RAIDS OPEN" or ("RAIDS OPEN  |cfffacc6b\194\183  in " .. cd.days .. "d|r"))
             end

@@ -267,8 +267,8 @@ function ChatLookup:BackfillStatus()
     if last.reason == "unavailable" then return L["The server's guild chat is not available here."] end
     if last.reason == "busy" then return L["A fetch is already running."] end
     local back = last.oldest and string.format(L["The server's oldest line is from %s (%d days back)."],
-        date("%b %d, %I:%M %p", last.oldest), math.floor((now() - last.oldest) / DAY)) or L["The server returned no older lines."]
-    return string.format(L["Last fetch (%s): %d new lines. %s"], date("%b %d, %I:%M %p", last.at), last.added or 0, back)
+        GuildOS:Stamp(last.oldest), math.floor((now() - last.oldest) / DAY)) or L["The server returned no older lines."]
+    return string.format(L["Last fetch (%s): %d new lines. %s"], GuildOS:Stamp(last.at), last.added or 0, back)
 end
 
 ----------------------------------------------------------------------

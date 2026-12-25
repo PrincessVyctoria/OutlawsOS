@@ -2337,6 +2337,7 @@ end
 
 local function buildPopup()
     local f = CreateFrame("Frame", "GuildOSMarketPopup", UIParent, "BackdropTemplate")
+    GuildOS:RightClose(f)
     f:SetSize(POP_W, POP_H)
     f:SetFrameStrata("DIALOG")
     f:SetClampedToScreen(true)

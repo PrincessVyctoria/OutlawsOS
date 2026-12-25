@@ -111,7 +111,7 @@ local function when(ts)
     ts = tonumber(ts) or 0
     if ts <= 0 then return "" end
     local day = date("%Y-%m-%d", ts)
-    local clock = date("%I:%M %p", ts):gsub("^0", "")
+    local clock = GuildOS:Clock(ts)
     if day == date("%Y-%m-%d") then return "Today, " .. clock end
     if day == date("%Y-%m-%d", time() - 86400) then return "Yesterday, " .. clock end
     return date("%b %d", ts):gsub(" 0", " ") .. ", " .. clock
@@ -1077,7 +1077,7 @@ function M:BuildTab(panel)
                     GameTooltip:SetOwner(self, "ANCHOR_TOP")
                     GameTooltip:AddLine(c.title or (c.text:match("^[^:]+") or c.text), 1, 0.82, 0.3)
                     GameTooltip:AddLine(c.how or c.text, 1, 1, 1, true)
-                    GameTooltip:AddLine("From level " .. (c.lvl or 1) .. "." .. (on and ck.at and ("  Ticked " .. date("%b %d, %H:%M", ck.at) .. (ck.by and (" by " .. ck.by) or "") .. ".") or ""), 0.75, 0.72, 0.62, true)
+                    GameTooltip:AddLine("From level " .. (c.lvl or 1) .. "." .. (on and ck.at and ("  Ticked " .. GuildOS:Stamp(ck.at) .. (ck.by and (" by " .. ck.by) or "") .. ".") or ""), 0.75, 0.72, 0.62, true)
                     if c.custom then GameTooltip:AddLine("A step the officers added.", 0.6, 0.6, 0.6) end
                     if not (canTick and p) then GameTooltip:AddLine("Ticking opens once you have a Mentor or a mentee.", 0.6, 0.6, 0.6, true) end
                     GameTooltip:Show()
@@ -1098,7 +1098,7 @@ function M:BuildTab(panel)
                 local top0 = twoLines and (midY - 22) or (midY - 12)
                 TXa(pg, "tch_tick", Q(1108), Q(top0), Q(26), Q(26), nil, nil, nil, nil, "ARTWORK", 2)
                 PTa(pg, "Completed", Q(1142), Q(top0 + 1), Q(140), F(22), DONE_C, "serif")
-                if twoLines then PTa(pg, date("%b %d, %H:%M", last), Q(1142), Q(top0 + 27), Q(140), F(18), IVORY, "serif") end
+                if twoLines then PTa(pg, GuildOS:Stamp(last), Q(1142), Q(top0 + 27), Q(140), F(18), IVORY, "serif") end
             else
                 TXa(pg, "tch_box", Q(1112), Q(midY - 11), Q(22), Q(22))
                 PTa(pg, "Pending", Q(1142), Q(midY - 12), Q(140), F(22), IVORY, "serif")

@@ -1133,7 +1133,7 @@ local function whenText(t)
   if not t then return "" end
   local d = math.floor((t - Now()) / DAY)
   local day = (d <= 0 and date("%d", t) == date("%d", Now())) and "today" or date("%a", t)
-  return day .. " " .. (date("%I:%M %p", t):gsub("^0", ""))
+  return day .. " " .. GuildOS:Clock(t)
 end
 
 -- Your professions and their skill, from whichever API the client has: { { name, rank, max } }.
@@ -1682,6 +1682,7 @@ function MySpecs.BuildArtPage(panel, x)
     local f = altsPop
     if not f then
       f = CreateFrame("Frame", "OutlawOSAltsPopup", UIParent)
+      GuildOS:RightClose(f, nil, true)
       f:SetSize(800, 540); f:SetPoint("CENTER"); f:SetFrameStrata("FULLSCREEN_DIALOG"); f:SetToplevel(true)
       f:EnableMouse(true); f:SetMovable(true); f:SetClampedToScreen(true); f:RegisterForDrag("LeftButton")
       f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
@@ -1824,6 +1825,7 @@ function MySpecs.BuildArtPage(panel, x)
 
   ---------------- The Time Zone and Playtimes popup ----------------
   local pt = CreateFrame("Frame", "OutlawOSPlaytimes", UIParent)
+  GuildOS:RightClose(pt, nil, true)
   pt:SetSize(600, 560); pt:SetPoint("CENTER"); pt:SetFrameStrata("DIALOG"); pt:Hide()
   pt:SetMovable(true); pt:EnableMouse(true); pt:RegisterForDrag("LeftButton")
   pt:SetScript("OnDragStart", pt.StartMoving); pt:SetScript("OnDragStop", pt.StopMovingOrSizing)

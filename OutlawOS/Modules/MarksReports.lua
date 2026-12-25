@@ -58,7 +58,7 @@ function M:CrateHistoryLines(name, limit)
             local c = list[i]
             n = n + 1
             if n > (limit or 25) then break end
-            out[#out + 1] = date("%d %b %H:%M", c.at) .. "   " .. crateName(c.tier) .. "   " .. coloured(c.prize)
+            out[#out + 1] = GuildOS:Stamp(c.at) .. "   " .. crateName(c.tier) .. "   " .. coloured(c.prize)
                 .. (c.gold and ("   + " .. self:GoldText(c.gold) .. " voucher") or "") .. (c.from and ("   (gift from " .. proper(c.from) .. ")") or "")
         end
         if #list > (limit or 25) then out[#out + 1] = "|cff9fb0c8...and " .. (#list - (limit or 25)) .. " older.|r" end

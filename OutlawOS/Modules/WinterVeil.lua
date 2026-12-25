@@ -651,7 +651,7 @@ function WV:OnSync(env, sender)
             if d.p then any = takePub(d.k, d.p) or any end
         end
     elseif act == "pull" then
-        self:_AnswerPull()
+        self:_AnswerPull(type(d) == "table" and d or nil)
     elseif act == "snap" then
         self._snapSeenAt = GetTime and GetTime() or 0
         self._snapSeenWraps = type(d.wr) == "table" and countKeys(d.wr) or 0
@@ -694,20 +694,20 @@ end
 -- Somebody asked for the event: one answer is enough, so wait a moment and stay quiet if another came first,
 -- unless that answer carried fewer globes than this client holds (each client only hears the wraps sent while it
 -- was online, so the first answer can be missing many; issue: the Chimney stuck at 1 of 83).
-function WV:_AnswerPull()
+function WV:_AnswerPull(d)
     local s = self:Store()
     if not next(s.entrants) then return end
     local t = GetTime and GetTime() or 0
     if self._answeredAt and t - self._answeredAt < 120 then return end
     local asked = t
-    GuildOS.Compat.After(2 + math.random() * 8, function()
+    GuildOS.Compat.After(GuildOS.SyncService:WaitFor(d and d.to, 2, 8), function()
         if (self._snapSeenAt or -1) >= asked and (self._snapSeenWraps or 0) >= countKeys(s.wraps) then return end
         self._answeredAt = GetTime and GetTime() or 0
         publish("snap", self:Snapshot())
     end)
 end
 
-function WV:Pull() publish("pull", {}) end
+function WV:Pull() publish("pull", { to = GuildOS.SyncService and GuildOS.SyncService:PickOne() }) end
 
 -- Once per login, re-send this character's own part (sign-up, globe, opening, thank-you, gallery choice). The live
 -- message only reached guildmates online at the time; this lets everyone online now merge it (each merge keeps the

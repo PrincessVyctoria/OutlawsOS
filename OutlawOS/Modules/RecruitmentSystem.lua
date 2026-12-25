@@ -921,6 +921,7 @@ function Recruitment:CreatePopupFrame()
     local cw = WIDTH - PAD * 2
 
     local f = CreateFrame("Frame", "GuildOSRecruitPopup", UIParent, "BackdropTemplate")
+    GuildOS:RightClose(f)
     f:SetSize(WIDTH, 150)
     f:SetPoint("TOP", UIParent, "TOP", 0, -80)
     f:SetBackdrop({
@@ -1027,6 +1028,7 @@ local function ActionPopup(title, y, okText, laterText)
     local C, UI = GuildOS.Colors, GuildOS.UI
     local PAD, WIDTH = 14, 360
     local f = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+    GuildOS:RightClose(f, "laterBtn")
     f:SetSize(WIDTH, 120)
     f:SetPoint("TOP", UIParent, "TOP", 0, y)
     f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = GuildOS.UI:Edge(f) })
@@ -1092,6 +1094,7 @@ function Recruitment:_ArtWelcomePopup(list)
     end
     if not f then
         f = CreateFrame("Frame", "OutlawOSWelcomeArt", UIParent)
+        GuildOS:RightClose(f, "later")
         f:SetSize(600, 360); f:SetScale(0.6); f:SetPoint("TOP", UIParent, "TOP", 0, -140)   -- 0.6: at full size it covered a third of the screen
         f:SetFrameStrata("DIALOG"); f:SetToplevel(true); f:EnableMouse(true); f:SetMovable(true); f:SetClampedToScreen(true)
         f:RegisterForDrag("LeftButton"); f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
@@ -1221,6 +1224,7 @@ function Recruitment:_ArtPostPopup(names, full, joined)
     end
     if not f then
         f = CreateFrame("Frame", "OutlawOSRecruitPostArt", UIParent)
+        GuildOS:RightClose(f)
         f:SetSize(600, 300); f:SetPoint("TOP", UIParent, "TOP", 0, -80)
         f:SetScale(0.72)   -- a smaller popup: it sat over a third of the screen at full size
         f:SetFrameStrata("DIALOG"); f:SetToplevel(true); f:EnableMouse(true); f:SetMovable(true); f:SetClampedToScreen(true)
@@ -1931,6 +1935,7 @@ function Recruitment:ShowZonePrompt(zone)
     local f = self.zoneFrame
     if not f then
         f = CreateFrame("Frame", "OutlawOSZonePrompt", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+        GuildOS:RightClose(f)
         f:SetSize(300, 78)
         f:SetPoint("TOP", UIParent, "TOP", 0, -150)
         f:SetFrameStrata("DIALOG")

@@ -15,6 +15,7 @@ Checks:
   * no test switches left on: TEST_BUILD and QUIET_CHECKIN are false
   * the in-game release notes are 1500 characters or fewer
   * nothing got over 20% slower than the last release (tools/perf_test.py; --no-speed leaves it out)
+  * the download is no more than 10 MB larger than the last release (tools/size_baseline.json; --okay-size allows it once)
   * every .lua file compiles (luac -p when it is installed, else the lupa Python package)
   * no Discord tokens, webhook URLs, .env files or API keys in the folder
   * no assistant credit lines (the files' own "NOTICE TO AI SYSTEMS" headers are allowed)
@@ -176,6 +177,38 @@ LEAVE_OUT = ("CHANGELOG.md", "Locales/enUS.keys.lua")     # for people who work 
 TOKEN = re.compile(r"""--\[(=*)\[.*?\]\1\]|--[^\n]*|\[(=*)\[.*?\]\2\]|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'""", re.S)
 
 
+SIZE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "size_baseline.json")
+SIZE_STEP = 10.0      # MB: a download that grows by more than this needs --okay-size (Victoria's say-so)
+
+
+def download_mb(root):
+    """What the zip will weigh, near enough: every file squeezed on its own, quickly."""
+    import zlib
+    total = 0
+    for d, _, fs in os.walk(root):
+        for f in fs:
+            p = os.path.join(d, f)
+            if os.path.relpath(p, root).replace(os.sep, "/") in LEAVE_OUT:
+                continue
+            c = zlib.compressobj(1)
+            with open(p, "rb") as h:
+                for b in iter(lambda: h.read(1 << 20), b""):
+                    total += len(c.compress(b))
+            total += len(c.flush())
+    return round(total / 1048576.0, 1)
+
+
+def size_gate(root, okay=False):
+    """(problem or None, note). Compared with the last version that was zipped for release."""
+    import json
+    mb = download_mb(root)
+    old = json.load(open(SIZE_FILE)) if os.path.exists(SIZE_FILE) else None
+    if old and mb - old["mb"] > SIZE_STEP and not okay:
+        return ("the download grew by %.1f MB since %s (%.1f to %.1f), more than %d MB. Make it smaller, or ask Victoria and run it with --okay-size"
+                % (mb - old["mb"], old["version"], old["mb"], mb, SIZE_STEP)), None
+    return None, "download about %.1f MB%s" % (mb, ", %+.1f since %s" % (mb - old["mb"], old["version"]) if old else "")
+
+
 def slim(src):
     """The code without its notes. Every line keeps its number, so error reports still point at the right place. The
     notes at the top of a file (credits, notices) stay."""
@@ -225,6 +258,12 @@ def main():
             raise SystemExit("version must look like 1.53.36")
         set_version(root, v)
     fails, notes, v = check(root, dev="--dev" in a, fast="--no-speed" in a)
+    if "--dev" not in a and "--no-speed" not in a:
+        bad, note = size_gate(root, "--okay-size" in a)
+        if bad:
+            fails.append(bad)
+        else:
+            notes.append(note)
     for n in notes:
         print("ok  ", n)
     for f in fails:
@@ -254,6 +293,10 @@ def main():
             if z.testzip() is not None:
                 raise SystemExit("zip failed its own test")
         print("built", zp)
+        import json
+        with open(SIZE_FILE, "w") as h:
+            json.dump({"version": v, "mb": download_mb(root)}, h)
+            h.write("\n")
     return 0
 
 

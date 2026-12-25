@@ -3400,7 +3400,7 @@ function M:Alerts()
     table.sort(quiet)
     if #quiet > 0 then out[#out + 1] = #quiet .. " item" .. (#quiet == 1 and "" or "s") .. " sold before but had no buyers for 60 days: " .. table.concat(quiet, ", ", 1, math.min(#quiet, 6)) .. (#quiet > 6 and ", ..." or "") .. "." end
     local pend = self:PendingDrops()
-    if #pend > 0 then out[#out + 1] = #pend .. " crate drop" .. (#pend == 1 and " is" or "s are") .. " scheduled; the next is " .. date("%d %b %H:%M", pend[1].at) .. "." end
+    if #pend > 0 then out[#out + 1] = #pend .. " crate drop" .. (#pend == 1 and " is" or "s are") .. " scheduled; the next is " .. GuildOS:Stamp(pend[1].at) .. "." end
     return out
 end
 -- Said to the Guildmaster once a day.
@@ -4097,6 +4097,7 @@ function M:CratePopup(tier, head, why)
         local f = self._popF
         if not f then
             f = CreateFrame("Frame", "GuildOSBoardCratePopup", UIParent, "BackdropTemplate")
+            GuildOS:RightClose(f, nil, true)
             f:SetSize(420, 96)
             f:SetPoint("TOP", UIParent, "TOP", 0, -160)
             f:SetFrameStrata("FULLSCREEN_DIALOG")

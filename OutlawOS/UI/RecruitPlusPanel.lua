@@ -411,7 +411,7 @@ local function buildActivity(h, root)
         none:SetShown(#rows == 0)
         for i, e in ipairs(rows) do
             local r = list:Row(i); r:Show()
-            r.f[1]:SetText(date("%b %d  %H:%M", e.t or 0))
+            r.f[1]:SetText(GuildOS:Stamp(e.t or 0))
             r.f[2]:SetText(e.who or "")
             r.f[3]:SetText(rp.KINDS[e.kind] or e.kind)
             r.f[4]:SetText(e.name or "")

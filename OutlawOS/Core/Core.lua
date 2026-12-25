@@ -1221,10 +1221,22 @@ local ERROR_RING_MAX = 50
 -- Push one message into the session error ring shown by /outlawos errors.
 function GuildOS:RecordError(msg)
     local ring = GuildOS.State.errors
-    ring[#ring + 1] = { msg = tostring(msg), when = (GetServerTime and GetServerTime()) or 0 }
+    msg = tostring(msg)
+    local when = (GetServerTime and GetServerTime()) or 0
+    -- The same error again is counted on the line it has, which moves to the end; it does not push the others out (2.43.00).
+    for i = #ring, 1, -1 do
+        local e = ring[i]
+        if e.msg == msg then
+            e.n, e.when = (e.n or 1) + 1, when
+            if i < #ring then table.remove(ring, i); ring[#ring + 1] = e end
+            if GuildOS.Logger.debug and (e.n == 10 or e.n % 100 == 0) then GuildOS:Print("|cffFF4444[error]|r (" .. e.n .. " times) " .. msg) end
+            return
+        end
+    end
+    ring[#ring + 1] = { msg = msg, when = when }
     while #ring > ERROR_RING_MAX do table.remove(ring, 1) end
     if GuildOS.Logger.debug then
-        GuildOS:Print("|cffFF4444[error]|r " .. tostring(msg))
+        GuildOS:Print("|cffFF4444[error]|r " .. msg)
     end
 end
 
@@ -1767,11 +1779,25 @@ function GuildOS:LocalUtcOffset(ts)
     if l.yday ~= u.yday then d = d + ((l.year > u.year or (l.year == u.year and l.yday > u.yday)) and 1440 or -1440) end
     return wrapMinutes(d)
 end
+-- Whoever has the game's own clock on 24 hours reads 24 hours here too.
+local function mil() return GetCVar and GetCVar("timeMgrUseMilitaryTime") == "1" end
 local function clock12(t)
+    if mil() then return date("!%H:%M", t) end
     local s = date("!%I:%M %p", t):gsub("^0", ""):gsub(":00 ", " ")
     return s
 end
 local function day(t) local s = date("!%b %d", t); return (s:gsub(" 0", " ")) end
+-- How a time is written everywhere (2.43.00). Something that happened: this player's own clock, "8:05 PM" (Clock),
+-- "Dec 25, 8:05 PM" (Stamp), "Fri 8:05 PM" (Stamp(ts, "%a")). Something planned: BothTimes, the server's and theirs.
+function GuildOS:Clock(ts)
+    if mil() then return date("%H:%M", ts or time()) end
+    local s = date("%I:%M %p", ts or time()):gsub("^0", ""):gsub(":00 ", " ")
+    return s
+end
+function GuildOS:Stamp(ts, dayFmt)
+    local s = date(dayFmt or "%b %d,", ts):gsub(" 0", " ") .. " " .. self:Clock(ts)
+    return s
+end
 -- "Feb 20, 12:00 AM server (1:00 AM yours)". `noDate`: the clock alone. Same zone: the server time alone.
 function GuildOS:BothTimes(ts, noDate)
     local so, lo = self:ServerUtcOffset(ts) * 60, self:LocalUtcOffset(ts) * 60
@@ -1784,6 +1810,12 @@ function GuildOS:BothTimes(ts, noDate)
         else mine = day(lt) .. ", " .. mine end
     end
     return server .. " (" .. mine .. ")"
+end
+
+-- The server's alone, for words other people read (chat, a posted notice): "Feb 20, 12:00 AM server time".
+function GuildOS:ServerTime(ts, noDate)
+    local st = ts + self:ServerUtcOffset(ts) * 60
+    return (noDate and "" or (day(st) .. ", ")) .. clock12(st) .. " server time"
 end
 
 ----------------------------------------------------------------------

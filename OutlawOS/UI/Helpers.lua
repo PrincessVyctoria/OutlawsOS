@@ -157,6 +157,42 @@ function Helpers:EnableFadeIn(frame, duration)
     end)
 end
 
+-- A right-click anywhere on a pop-up puts it away (2.43.00). `how`: a button to press instead of hiding it (its key on
+-- the frame), or a function; `alone`: the frame itself only, for one whose rows use the right-click. Called right after the
+-- frame is made: it waits until the rest of it is built. A box somebody typed something into stays.
+local function typedIn(f)
+    local e = f.editBox
+    return e and e:IsShown() and (e:GetText() or "") ~= ""
+end
+function GuildOS:RightClose(f, how, alone)
+    if not f or f.__rightClose then return f end
+    f.__rightClose = true
+    local function up(_, button)
+        if button ~= "RightButton" or not f:IsShown() or typedIn(f) then return end
+        GameTooltip:Hide()
+        if type(how) == "function" then how(f)
+        elseif how and f[how] and f[how].Click then f[how]:Click()
+        else f:Hide() end
+    end
+    local function hook(o)
+        if o.IsObjectType and o:IsObjectType("EditBox") then return end
+        if o ~= f and not o:IsMouseEnabled() then return end
+        o:HookScript("OnMouseUp", up)
+    end
+    local function walk(o, depth)
+        for _, c in ipairs({ o:GetChildren() }) do
+            hook(c)
+            if depth < 4 then walk(c, depth + 1) end
+        end
+    end
+    self.Compat.After(0, function()
+        f:EnableMouse(true)
+        hook(f)
+        if not alone then walk(f, 1) end
+    end)
+    return f
+end
+
 -- Give a popup its elevation: a `lineHi` border and the short fade-in. The
 -- background stays the caller's. There is no shadow, so `opts.noShadow`,
 -- `shadowSize`, `shadowAlpha` and `noSheen` are accepted and ignored.
@@ -999,8 +1035,10 @@ function Helpers:CreateCloseButton(parent)
         self:SetBackdropColor(C.popup.r, C.popup.g, C.popup.b, 1)
         self:SetBackdropBorderColor(C.lineHi.r, C.lineHi.g, C.lineHi.b, 1)
         self.x:SetTextColor(C.text.r, C.text.g, C.text.b)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText(CLOSE or "Close", 1, 1, 1); GameTooltip:Show()
     end)
     btn:SetScript("OnLeave", function(self)
+        GameTooltip:Hide()
         self:SetBackdropColor(0, 0, 0, 0)
         self:SetBackdropBorderColor(0, 0, 0, 0)
         self.x:SetTextColor(C.label.r, C.label.g, C.label.b)
@@ -1598,6 +1636,7 @@ end
 local function newDialog(i)
     local name = "GuildOSDialog" .. i
     local f = CreateFrame("Frame", name, UIParent, "BackdropTemplate")
+    GuildOS:RightClose(f)   -- as Cancel
     f.dialogIndex = i  -- EKO patch
     f:SetWidth(DIALOG_WIDTH)
     -- EKO patch: lower on the screen, above the action bars, so it never covers the GuildOS window.
