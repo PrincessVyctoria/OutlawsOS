@@ -426,7 +426,7 @@ function LN:NoteElder(unit)
     unit = unit or "npc"
     if not (UnitExists and UnitExists(unit)) or (UnitIsPlayer and UnitIsPlayer(unit)) then return false end
     local name = UnitName(unit)
-    if type(name) ~= "string" or not name:match("^Elder %a") or #name > 40 then return false end
+    if GuildOS.Compat.IsSecret(name) or type(name) ~= "string" or not name:match("^Elder %a") or #name > 40 then return false end
     local m = self:Mine()
     if m.elders[name] then return false end
     m.elders[name] = self:Now()

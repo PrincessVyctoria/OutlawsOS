@@ -41,7 +41,7 @@ end
 -- Pure. The arguments of `msg` as `fmt` numbers them (args[1] is the format's first argument,
 -- wherever the language says it), as strings; nil when `msg` is not that message.
 function GuildOS:MatchFormat(msg, fmt)
-    if type(msg) ~= "string" or type(fmt) ~= "string" or fmt == "" then return nil end
+    if GuildOS.Compat.IsSecret(msg) or type(msg) ~= "string" or type(fmt) ~= "string" or fmt == "" then return nil end
     local pat, order, tails = formatPattern(fmt)
     local caps = { msg:match(pat) }
     if caps[1] == nil then return nil end

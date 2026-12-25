@@ -153,7 +153,7 @@ local function BattleResQueue(content, yOff)
     if inRaid then
         for i = 1, GetNumGroupMembers() or 0 do
             local name, _, _, _, _, classFile = GetRaidRosterInfo(i)
-            if name then
+            if name and not GuildOS.Compat.IsSecret(name, classFile) then
                 local short = name:match("^([^-]+)") or name
                 if classFile == "DRUID" then druids = druids + 1 end
                 if UnitIsDeadOrGhost("raid" .. i) then

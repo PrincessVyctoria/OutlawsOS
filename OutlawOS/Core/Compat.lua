@@ -642,17 +642,25 @@ end
 function Compat.TooltipItem(tooltip)
     if tooltip.GetItem then
         local name, link = tooltip:GetItem()
+        if Compat.IsSecret(link) then return nil end
         if link then return name, link end
     end
-    if TooltipUtil and TooltipUtil.GetDisplayedItem then return TooltipUtil.GetDisplayedItem(tooltip) end
+    if TooltipUtil and TooltipUtil.GetDisplayedItem then
+        local name, link = TooltipUtil.GetDisplayedItem(tooltip)
+        if not Compat.IsSecret(name, link) then return name, link end
+    end
 end
 
 function Compat.TooltipSpell(tooltip)
     if tooltip.GetSpell then
         local name, spellId = tooltip:GetSpell()
+        if Compat.IsSecret(spellId) then return nil end
         if spellId then return name, spellId end
     end
-    if TooltipUtil and TooltipUtil.GetDisplayedSpell then return TooltipUtil.GetDisplayedSpell(tooltip) end
+    if TooltipUtil and TooltipUtil.GetDisplayedSpell then
+        local name, spellId = TooltipUtil.GetDisplayedSpell(tooltip)
+        if not Compat.IsSecret(name, spellId) then return name, spellId end
+    end
 end
 
 function Compat.TooltipUnit(tooltip)
@@ -1518,6 +1526,7 @@ do
     if ok and f then
         for _, ev in ipairs({ "CHANNEL_PASSWORD_REQUEST", "CHAT_MSG_CHANNEL_NOTICE" }) do pcall(f.RegisterEvent, f, ev) end
         f:SetScript("OnEvent", function(_, event, a1, _, _, a4, _, _, _, _, a9)
+            if Compat.IsSecret(a1, a4, a9) then return end
             if event == "CHANNEL_PASSWORD_REQUEST" then
                 Compat.JoinRefused(a1)
             elseif a1 == "WRONG_PASSWORD" or a1 == "BANNED" then

@@ -72,6 +72,7 @@ function CommSystem:Initialize()
     local frame = CreateFrame("Frame")
     GuildOS.Compat.RegisterEvent(frame, "CHAT_MSG_ADDON")
     frame:SetScript("OnEvent", function(_, _, prefix, msg, channel, sender)
+        if GuildOS.Compat.IsSecret(prefix, msg, channel, sender) then return end
         -- 2.33.00: in a boss fight, or while frames are low, Pace keeps it and hands it to Take a little later.
         if prefix == GuildOS.PREFIX and not (GuildOS.Pace and GuildOS.Pace:HoldIn(msg, channel, sender)) then
             CommSystem:Take(msg, channel, sender)

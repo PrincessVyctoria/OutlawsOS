@@ -1550,7 +1550,7 @@ end
 
 -- Somebody posted a reminder line for an event: no prompt for it here any more, and an open one closes.
 function Calendar:_SawGuildLine(msg)
-    if type(msg) ~= "string" or msg:sub(1, 10) ~= "Reminder: " then return end
+    if GuildOS.Compat.IsSecret(msg) or type(msg) ~= "string" or msg:sub(1, 10) ~= "Reminder: " then return end
     for id, e in pairs(self:GetEvents()) do
         local title = type(e.title) == "string" and e.title or nil
         if title and title ~= "" and msg:sub(11, 10 + #title) == title then

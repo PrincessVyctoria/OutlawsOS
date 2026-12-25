@@ -70,9 +70,12 @@ local function unitWhole(u)
     if not (UnitName and u) then return nil end
     if surnames() and UnitFullName then
         local first, sur = UnitFullName(u)
+        if GuildOS.Compat.IsSecret(first, sur) then return nil end
         if type(first) == "string" and type(sur) == "string" and sur ~= "" then return first .. " " .. sur end
     end
-    return (UnitName(u))
+    local n = UnitName(u)
+    if GuildOS.Compat.IsSecret(n) then return nil end
+    return n
 end
 -- The name an addon whisper takes: the spelling the guild whisper test kept, else the hyphen Forever's whispers want.
 local function whisperTo(n)
@@ -1188,7 +1191,7 @@ do
     local ev = CreateFrame("Frame")
     if C and C.RegisterEvent then C.RegisterEvent(ev, "CHAT_MSG_ADDON") end
     ev:SetScript("OnEvent", function(_, _, prefix, msg, channel, sender)
-        if prefix ~= PREFIX or channel ~= "WHISPER" or type(msg) ~= "string" or #msg > 200 then return end
+        if C.IsSecret(prefix, msg, channel, sender) or prefix ~= PREFIX or channel ~= "WHISPER" or type(msg) ~= "string" or #msg > 200 then return end
         pcall(T.OnMessage, T, msg, sender)
     end)
     local MENU_TAGS = { "MENU_UNIT_PLAYER", "MENU_UNIT_FRIEND", "MENU_UNIT_GUILD", "MENU_UNIT_PARTY", "MENU_UNIT_RAID_PLAYER", "MENU_UNIT_RAID", "MENU_UNIT_SELF", "MENU_UNIT_OTHERPLAYER", "MENU_UNIT_TARGET",

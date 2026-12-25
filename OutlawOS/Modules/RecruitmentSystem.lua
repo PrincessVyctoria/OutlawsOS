@@ -1919,6 +1919,7 @@ function Recruitment:_WatchEcho(id, cname)
     local f = CreateFrame("Frame")
     f:RegisterEvent("CHAT_MSG_CHANNEL")
     f:SetScript("OnEvent", function(_, _, _, author, _, _, _, _, _, chanNum)
+        if GuildOS.Compat.IsSecret(author, chanNum) then got = true return end   -- cannot be read: nothing to warn about
         local who = tostring(author or ""):match("^([^-]+)") or ""
         if who:lower() == me and (chanNum == nil or tonumber(chanNum) == id) then got = true end
     end)

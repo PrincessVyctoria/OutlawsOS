@@ -4051,6 +4051,7 @@ function M:GuildiesInGroup()
     local function add(unit)
         if not (UnitExists and UnitExists(unit)) then return end
         local nm = UnitName and UnitName(unit)
+        if GuildOS.Compat.IsSecret(nm) then return end
         local inG = UnitIsInMyGuild and UnitIsInMyGuild(unit)
         if not inG and nm then inG = self:Member(nm) and true or false end
         local f = nm and self:Fam(nm)
@@ -4472,7 +4473,7 @@ do
     local lf = CreateFrame("Frame")
     GuildOS.Compat.Share(lf, "CHAT_MSG_SYSTEM")
     lf:SetScript("OnEvent", function(_, _, msg)
-        if type(msg) ~= "string" then return end
+        if GuildOS.Compat.IsSecret(msg) or type(msg) ~= "string" then return end   -- chat in lockdown: nothing readable
         local name = msg:gsub("|H.-|h(.-)|h", "%1"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):match("^%[?([^%]%s]+)%]? has come online")
         if not name then return end
         local ok, fx = pcall(function() return M:FlairOf(name) end)

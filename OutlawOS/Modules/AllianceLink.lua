@@ -479,6 +479,7 @@ end
 
 function Link:_OnChannel(msg, author, lang, _, target, flags, _, _, chanBaseName,
                          _, lineID, guid)
+    if GuildOS.Compat.IsSecret(msg, author, chanBaseName) then return end
     local name = self:ChannelName()
     if not name or type(chanBaseName) ~= "string" or chanBaseName:lower() ~= name:lower() then
         -- A line on some other channel that looks like the alliance's: noted, so a guild talking on a different
@@ -590,6 +591,7 @@ end
 -- The channel's raw lines and its join/leave notices never print: the
 -- channel is the addon's wire, not a room.
 function Link:_Filter(chanBaseName)
+    if GuildOS.Compat.IsSecret(chanBaseName) then return false end
     local name = self:ChannelName()
     return name ~= nil and type(chanBaseName) == "string" and chanBaseName:lower() == name:lower()
 end
@@ -846,7 +848,7 @@ Link.NOTICE_WARN = {
     INVALID_NAME = "the game refused the alliance channel's name",
 }
 function Link:_OnNotice(event, kind, target, _, _, _, _, _, _, chanBaseName)
-    if not self:_Filter(chanBaseName) then return end
+    if GuildOS.Compat.IsSecret(kind, target) or not self:_Filter(chanBaseName) then return end
     kind = tostring(kind or "?")
     local me = (GuildOS.Compat.PlayerName() or ""):lower()
     local aboutMe = type(target) == "string" and shortName(target):lower() == me

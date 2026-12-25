@@ -23,7 +23,7 @@ end
 
 function B:Add(name, id, kill, size)
     local st = self:Store()
-    if not st or not name or name == "" then return end
+    if GuildOS.Compat.IsSecret(name, id, size) or not st or not name or name == "" then return end
     local t = now()
     local last = st[#st]
     if last and last.name == name and last.kill == kill and t - last.at < 10 then return end

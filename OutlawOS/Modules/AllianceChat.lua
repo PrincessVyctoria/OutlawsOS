@@ -145,7 +145,7 @@ local function who(author)
     return guild, (type(rk) == "string" and rk:lower() == "guild master") or false
 end
 function AllianceChat.Who(author)
-    if type(author) ~= "string" then return nil, false end
+    if GuildOS.Compat.IsSecret(author) or type(author) ~= "string" then return nil, false end
     local t = GetTime and GetTime() or 0
     if t - whoAt >= WHO_KEEP or t < whoAt then wipe(whoGuild); wipe(whoLead); whoAt = t end
     local g = whoGuild[author]
@@ -994,6 +994,7 @@ function AllianceChat:_OnChannelMessage(msg, author, chanBaseName, channelString
     if GuildOS.AllianceLink and GuildOS.AllianceLink:Active() then
         return
     end
+    if GuildOS.Compat.IsSecret(msg, author, chanBaseName, channelString) then return end
     local mine = self:ChannelName()
     if not AllianceChat.SameChannel(mine, chanBaseName, channelString) then
         return
@@ -1121,6 +1122,7 @@ function AllianceChat:_MakeFilter()
         if GuildOS.AllianceLink and GuildOS.AllianceLink:Active() then
             return false   -- AllianceLink hides the hidden channel itself
         end
+        if GuildOS.Compat.IsSecret(chanBaseName) then return false end
         local mine = AllianceChat:ChannelName()
         if not mine or not chanBaseName or chanBaseName:lower() ~= mine:lower() then
             return false
@@ -1131,6 +1133,7 @@ function AllianceChat:_MakeFilter()
         if GuildOS.db.alliancePrefs.hideDefault then
             return true
         end
+        if GuildOS.Compat.IsSecret(msg, author) then return false end
         local guild, isGM = AllianceChat.Who(author)
         -- A muted speaker, or quiet hours: the line stays out of the chat frame; the panel still logs it.
         local plus = GuildOS.AlliancePlus
@@ -1160,6 +1163,7 @@ end
 
 function AllianceChat:_MakeWhisperFilter()
     return function(_, _, msg, author, ...)
+        if GuildOS.Compat.IsSecret(msg, author) then return false end
         if not GuildOS.db or not GuildOS.db.alliancePrefs or not GuildOS.db.alliancePrefs.tags then
             return false
         end

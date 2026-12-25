@@ -241,6 +241,7 @@ AceComm.callbacks.OnUnused = nil
 
 local function OnEvent(self, event, prefix, message, distribution, sender)
 	if event == "CHAT_MSG_ADDON" then
+		if issecretvalue and (issecretvalue(message) or issecretvalue(sender) or issecretvalue(prefix)) then return end
 		sender = Ambiguate(sender, "none")
 		local control, rest = match(message, "^([\001-\009])(.*)")
 		if control then

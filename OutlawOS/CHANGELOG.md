@@ -1,3 +1,8 @@
+## 2.43.01 (25 Dec 2026) — No error near boss fights
+
+- Fixed an error near boss fights ("attempt to index local 'msg', a secret string value"). The game hides chat and some names from addons there, and the bought login lines tried to read them.
+- The same guard went in everywhere else that reads chat, addon messages, group names or tooltips: chat rank tags, alliance chat, Calendar reminders, the raffle roll, ready checks, the boss log and the Lucky Draw's dungeon check.
+
 ## 2.43.00 (25 Dec 2026) — The 25 picks
 
 - Lighter: Settings opens about 20 times lighter, and waiting in the background takes about a third of the work it did. The Ledger is not redrawn while another page is open and keeps its last order when sorting.

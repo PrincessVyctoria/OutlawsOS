@@ -272,6 +272,7 @@ end
 
 function ChatTweaks:_MakeFilter(key)
     return function(_, _, msg, author, ...)
+        if GuildOS.Compat.IsSecret(msg, author) then return false end   -- chat in lockdown: the line as it is
         local cfg = GuildOS.db.chatTweaks
         if not cfg then return false end
         -- Rank symbols show no matter what: when the tweaks are off (or this channel is off),

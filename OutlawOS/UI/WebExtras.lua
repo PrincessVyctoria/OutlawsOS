@@ -350,7 +350,7 @@ local function groupNames()
     for i = 1, n do
         local u = (IsInRaid and IsInRaid()) and ("raid" .. i) or ("party" .. i)
         local name = UnitName(u)
-        if name then set[shortName(name)] = true end
+        if name and not GuildOS.Compat.IsSecret(name) then set[shortName(name)] = true end
     end
     return set
 end

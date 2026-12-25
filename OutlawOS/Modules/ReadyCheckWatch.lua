@@ -15,7 +15,7 @@ local current   -- the check running now: { answered = { [name] = true } }
 local frame     -- the popup, built the first time it is needed
 
 local function short(name)
-    if not name then return nil end
+    if not name or GuildOS.Compat.IsSecret(name) then return nil end
     return name:match("^([^-]+)") or name
 end
 
@@ -23,7 +23,7 @@ local function raidNames()
     local names = {}
     for i = 1, GetNumGroupMembers() or 0 do
         local name = GetRaidRosterInfo(i)
-        if name then names[#names + 1] = short(name) end
+        if name and not GuildOS.Compat.IsSecret(name) then names[#names + 1] = short(name) end
     end
     return names
 end
