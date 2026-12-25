@@ -33,11 +33,13 @@ function Leave.Mine()
     return clean(GuildOS.db and GuildOS.db.profile and GuildOS.db.profile.leave)
 end
 
-local function publish()
+local publish
+publish = function()
     local key = GuildOS:GetPlayerKey(GuildOS.Compat.PlayerName(), GetRealmName())
     GuildOS.db.members = GuildOS.db.members or {}
     GuildOS.db.members[key] = GuildOS.db.members[key] or {}
     GuildOS.db.members[key].leave = GuildOS.db.profile.leave or false
+    Leave.Changed()
     if GuildOS.CommSystem and GuildOS.CommSystem.BroadcastMyData then GuildOS.CommSystem:BroadcastMyData(true) end
 end
 
@@ -144,26 +146,37 @@ function Leave.DiscordText()
     return string.format("%s is away until %s%s", me, date("%b %d", v.u), v.n ~= "" and (" (" .. v.n .. ")") or "")
 end
 
--- The leave a character has (or one of the same player's linked characters), or nil.
-function Leave.Of(name)
-    if type(name) ~= "string" or not GuildOS.db or not GuildOS.db.members then return nil end
-    local function find(n)
-        local short = (n:match("^([^%-]+)") or n):lower()
-        for key, m in pairs(GuildOS.db.members) do
-            if type(m) == "table" and m.leave and ((key:match("^([^%-]+)") or key):lower() == short) then
-                local v = clean(m.leave)
-                if v then return v end
-            end
-        end
-        -- A report an officer relayed, for a member this client has no record of.
-        for key, r in pairs(GuildOS.db.leaveRelayed or {}) do
-            if type(key) == "string" and (key:match("^([^%-]+)") or key):lower() == short
-                and not (GuildOS.db.members[key] and GuildOS.db.members[key].leave ~= nil) then
-                local v = clean(r)
-                if v then return v end
-            end
+-- Who is on leave, by lower-case first name. A guild list rebuild asks about hundreds of people in one frame, and
+-- each question used to go over every member record (2.35.01), so the few on leave are gathered once a frame.
+local byName, gatheredAt = {}, nil
+local function gather()
+    local now = GetTime()
+    if gatheredAt == now then return byName end
+    wipe(byName)
+    gatheredAt = now
+    local members = GuildOS.db.members
+    for key, m in pairs(members) do
+        if type(m) == "table" and m.leave then
+            local short = (key:match("^([^%-]+)") or key):lower()
+            if not byName[short] then byName[short] = clean(m.leave) end
         end
     end
+    -- A report an officer relayed, for a member this client has no record of.
+    for key, r in pairs(GuildOS.db.leaveRelayed or {}) do
+        if type(key) == "string" and not (members[key] and members[key].leave ~= nil) then
+            local short = (key:match("^([^%-]+)") or key):lower()
+            if not byName[short] then byName[short] = clean(r) end
+        end
+    end
+    return byName
+end
+
+-- The leave a character has (or one of the same player's linked characters), or nil. Read only.
+function Leave.Of(name)
+    if type(name) ~= "string" or not GuildOS.db or not GuildOS.db.members then return nil end
+    local on = gather()
+    if not next(on) then return nil end
+    local function find(n) return on[(n:match("^([^%-]+)") or n):lower()] end
     local v = find(name)
     if v then return v end
     local ok, group = pcall(function()
@@ -281,6 +294,7 @@ function Leave.OnRelay(env, sender)
             end
         end
     end
+    if got > 0 then Leave.Changed() end
     if got > 0 and GuildOS.Leave.Refresh then pcall(GuildOS.Leave.Refresh) end
 end
 

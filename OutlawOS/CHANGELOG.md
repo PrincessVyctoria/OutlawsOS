@@ -1,3 +1,7 @@
+## 2.35.01 (24 Dec 2026) — [Performance] Lighter guild list for officers
+
+- **Lighter guild list for officers:** checking who is on leave went over every member record again for each inactive member, so a rebuild of the list could cost a visible hitch. It is now gathered once. Same answers.
+
 ## 2.35.00 (24 Dec 2026) — [Feature] Officer Activity and a meeting report
 
 - **Officer Activity** (Inner Circle > People): what each officer did in the last 7 or 30 days: days seen online, recruits, trials decided, promotions, removals, events, polls and reports closed. An officer's characters count as one person. The Guild Master sees everyone; every other officer sees only their own line. It counts what OutlawOS can see and says so.
