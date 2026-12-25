@@ -1,3 +1,8 @@
+## 2.42.01 (25 Dec 2026) — Right-click closes crate pop-ups
+
+- Right-click a guildmate's crate pop-up to make it go away, along with any waiting behind it. A left-click skips to the next one.
+- Right-click also closes your own "you received a crate" pop-up without opening the Shop. The crate stays in your Inventory.
+
 ## 2.42.00 (25 Dec 2026) — A Christmas gift
 
 - Log in on Christmas Day and get 250 Marks and five Winter Veil crates. The Marks are added about a minute after you log in; the crates wait in Shop > Inventory.

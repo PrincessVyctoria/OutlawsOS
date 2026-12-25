@@ -4109,9 +4109,10 @@ function M:CratePopup(tier, head, why)
             f.body = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
             f.body:SetPoint("TOPLEFT", f.head, "BOTTOMLEFT", 0, -6); f.body:SetWidth(310); f.body:SetJustifyH("LEFT")
             f.hint = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-            f.hint:SetPoint("BOTTOMLEFT", f.icon, "BOTTOMRIGHT", 12, 0); f.hint:SetText("Click to open the Shop. It fades on its own.")
-            f:SetScript("OnMouseUp", function(self)
+            f.hint:SetPoint("BOTTOMLEFT", f.icon, "BOTTOMRIGHT", 12, 0); f.hint:SetText("Click to open the Shop, right-click to dismiss.")
+            f:SetScript("OnMouseUp", function(self, btn)
                 self._gen = (self._gen or 0) + 1; self:Hide()
+                if btn == "RightButton" then M._popQ, M._popUp = {}, nil; return end   -- just gone, with any waiting; the crates are in the Inventory
                 local P = GuildOS.MarksPanel
                 if P and P.Open then pcall(P.Open, P, "inv") end
                 if M._popQ and #M._popQ > 0 then show() else M._popUp = nil end

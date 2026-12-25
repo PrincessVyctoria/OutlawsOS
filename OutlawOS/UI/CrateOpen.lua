@@ -526,7 +526,9 @@ local function buildWatch()
     w.head = text(w, 14, { 1, 0.86, 0.45 }, "LEFT"); w.head:SetPoint("TOPLEFT", 100, -14); w.head:SetWidth(218)
     w.gold = text(w, 13, { 1, 0.85, 0.3 }, "LEFT"); w.gold:SetPoint("BOTTOMLEFT", 100, 8); w.gold:SetWidth(218)
     w.line = text(w, 15, { 1, 0.95, 0.8 }, "LEFT"); w.line:SetPoint("TOPLEFT", w.head, "BOTTOMLEFT", 0, -8); w.line:SetWidth(218); w.line:SetWordWrap(true); w.line:SetHeight(38)
-    w:SetScript("OnClick", function() CO.wcur = nil; w:Hide() end)
+    -- right-click: gone, and so are any waiting behind it. Left-click: on to the next one, if there is one.
+    w:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    w:SetScript("OnClick", function(_, btn) if btn == "RightButton" then CO.q = nil end; CO:WatchNext() end)
     w:SetScript("OnUpdate", function(_, dt) CO:WatchStep(dt) end)
     CO.watch = w
     return w
@@ -572,6 +574,7 @@ function CO:WatchNext()
     self.wcur = { t = setting("reduceMotion") and WT_SHAKE_SKIP or 0, who = nx.who, tier = nx.tier, prize = nx.prize, gold = nx.gold, v = v, r = RAR[v.rar] or RAR.common, dr = CO.Drama(nx.tier, v.rar) }
     w.crate:SetTexture(MEDIA .. GuildOS.Marks:CrateIcon(nx.tier)); w.crate:SetAlpha(1); w.crate:Show()
     w.cell:SetAlpha(0); w.light:SetVertexColor(0.4, 0.55, 1, 0.3)
+    for _, e in ipairs(w.edge) do e:SetColorTexture(0.85, 0.65, 0.28, 1) end   -- a pop-up clicked away left its prize's colour
     w.head:SetText(nx.who .. " opens a " .. M.CRATES[nx.tier].name:lower())
     w.line:SetText(""); w.gold:SetText("")
     w:SetAlpha(0); w:Show()
