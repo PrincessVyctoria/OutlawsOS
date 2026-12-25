@@ -679,7 +679,7 @@ end
 -- { [short] = { name, rank, rankIndex, level, class, online, hoursOff, index } }
 -- Built once and kept for a few seconds (and until the game says the guild roster changed): over forty
 -- callers ask for it, some of them for every name in a list, and each build walks the whole guild.
-local rosterKeep, rosterKeepAt, rosterStale, rosterCount = nil, 0, false, nil
+local rosterKeep, rosterKeepAt, rosterStale, rosterCount, rosterRead = nil, 0, false, nil, 0
 do
     local f = CreateFrame("Frame")
     f:RegisterEvent("GUILD_ROSTER_UPDATE")
@@ -688,12 +688,15 @@ end
 -- 2.12.06: a roster event marks the kept copy old instead of dropping it: it is read again at most every 5 seconds
 -- (at once when somebody joined or left), and once a minute when nothing happened. It was built again after every
 -- event and every 5 seconds besides, about 0.7 MB of garbage each time.
+-- 2.36.00: the same tables are kept and only what changed in a member's row is written, so a reading of an unchanged
+-- guild makes nothing new. Whoever left is taken out at the end.
 function EKO:Roster()
     local nowT = GetTime and GetTime() or 0
     local n = GetNumGuildMembers and GetNumGuildMembers() or 0
     if rosterKeep and n == rosterCount and nowT - rosterKeepAt < (rosterStale and 5 or 60) then return rosterKeep end
-    local out = {}
+    local out, seen, left = rosterKeep or {}, 0, 0
     rosterStale, rosterCount = false, n
+    rosterRead = rosterRead + 1
     for i = 1, n do
         local name, rank, rankIndex, level, _, _, _, _, online, _, classFile = GetGuildRosterInfo(i)
         local s = short(name)
@@ -703,9 +706,17 @@ function EKO:Roster()
                 local y, m, d, h = GetGuildRosterLastOnline(i)
                 hours = ((y or 0) * 365 + (m or 0) * 30 + (d or 0)) * 24 + (h or 0)
             end
-            out[s] = { name = s, full = name, rank = rank, rankIndex = rankIndex, level = level or 0,
-                class = classFile, online = online and true or false, hoursOff = hours, index = i }
+            local m = out[s]
+            if not m then m = {}; out[s] = m end
+            m.name, m.full, m.rank, m.rankIndex, m.level = s, name, rank, rankIndex, level or 0
+            m.class, m.online, m.hoursOff, m.index = classFile, online and true or false, hours, i
+            m.ekoCleanup = nil   -- SuggestData's own mark, worked out again with each reading
+            if m.read ~= rosterRead then m.read = rosterRead; seen = seen + 1 end
         end
+    end
+    for _ in pairs(out) do left = left + 1 end
+    if left > seen then
+        for s, m in pairs(out) do if m.read ~= rosterRead then out[s] = nil end end
     end
     rosterKeep, rosterKeepAt = out, nowT
     return out
@@ -1621,6 +1632,25 @@ local function sharedJoin(name)
     return sj and type(name) == "string" and tonumber(sj[(name:match("^([^%-]+)") or name):lower()]) or nil
 end
 
+-- The first join on record for each name. One pass over the log for everybody (2.36.00): it was gone through once
+-- for every member asked about. Kept until the log changes, and never longer than JOINS_KEEP seconds.
+local JOINS_KEEP = 5
+local joins, joinsOf, joinsN, joinsLast, joinsAt = {}, nil, -1, nil, 0
+local function firstJoins(ev)
+    local t, n = GetTime and GetTime() or 0, #ev
+    if joinsOf == ev and joinsN == n and joinsLast == ev[n] and t - joinsAt < JOINS_KEEP then return joins end
+    wipe(joins)
+    joinsOf, joinsN, joinsLast, joinsAt = ev, n, ev[n], t
+    for i = 1, n do
+        local e = ev[i]
+        if e.action == "join" and e.timestamp then
+            local s = short(e.target)
+            if s and (not joins[s] or e.timestamp < joins[s]) then joins[s] = e.timestamp end
+        end
+    end
+    return joins
+end
+
 -- When this member joined (server time), from the trial record or the join log, as this client holds them.
 local function ownJoinedAtLocal(name)
     local best
@@ -1628,11 +1658,8 @@ local function ownJoinedAtLocal(name)
     if t and t.startDate then best = t.startDate end
     local ev = GuildOS.db and GuildOS.db.rosterLog and GuildOS.db.rosterLog.events
     if ev then
-        for _, e in ipairs(ev) do
-            if e.action == "join" and short(e.target) == name and e.timestamp and (not best or e.timestamp < best) then
-                best = e.timestamp
-            end
-        end
+        local at = firstJoins(ev)[name]
+        if at and (not best or at < best) then best = at end
     end
     return best
 end
@@ -1652,7 +1679,7 @@ EKO.OwnJoinedAtLocal = ownJoinedAtLocal   -- what an officer shares: never what 
 -- alt linked to it. Switching a main and an alt therefore leaves both with the older date, so tracking
 -- (the member card, the roster, days-in-guild for a promotion) follows the person, not the character.
 local joinKeep, joinKeepAt = {}, 0
-function EKO:ForgetJoined() joinKeep, joinKeepAt = {}, 0 end
+function EKO:ForgetJoined() joinKeep, joinKeepAt, joinsOf = {}, 0, nil end
 function EKO:JoinedAt(name)
     if type(name) ~= "string" then return nil end
     local nowT = GetTime and GetTime() or 0
@@ -4843,6 +4870,7 @@ end
 
 -- suggestions under a text box; picking one (or pressing Enter, or leaving the box) turns an alt into the main
 function EKO.AttachNameSuggest(box, source)
+    local CreateFrame = GuildOS.MakeFrame
     local UI = GuildOS.UI
     local ROWS, H = 6, 20
     local dd = CreateFrame("Frame", nil, box, "BackdropTemplate")
@@ -5098,16 +5126,35 @@ EKO.BOUNTY_ALLTIME_SEED = {
     ["Wizzly Crusher"] = { 1, 1, 1 }, ["Wookery Danuz"] = { 1, 1, 1 },
 }
 
+-- Clears and points since the tracker's history, for everybody in one pass over the journal (2.36.00). Kept until the
+-- journal changes, and never longer than 5 seconds.
+local tallyC, tallyP, tallyOf, tallyN, tallyLast, tallyAt = {}, {}, nil, -1, nil, 0
+local function boardTally(entries, from)
+    local t, n = GetTime and GetTime() or 0, #entries
+    if tallyOf == entries and tallyN == n and tallyLast == entries[n] and t - tallyAt < 5 then return end
+    wipe(tallyC); wipe(tallyP)
+    tallyOf, tallyN, tallyLast, tallyAt = entries, n, entries[n], t
+    for i = 1, n do
+        local e = entries[i]
+        local d = e.data
+        if e.type == "dungeon.clear" and type(d) == "table" and (e.at or 0) >= from then
+            local s = short(e.subjectKey)
+            if s then
+                tallyC[s] = (tallyC[s] or 0) + 1
+                if d.onBoard and (d.outlaws or 0) >= 3 then tallyP[s] = (tallyP[s] or 0) + ((d.outlaws >= 5) and 2 or 1) end
+            end
+        end
+    end
+end
+
 -- A member's all-time clears and Bounty Points: the tracker's history plus what OutlawOS logged since.
 -- `key` (optional) is the member's own player key, for this client's lifetime count.
 function EKO:AllTimeBounty(name, key)
     local sinceC, sinceP = 0, 0
-    for _, e in ipairs(GuildOS.db and GuildOS.db.journal and GuildOS.db.journal.entries or {}) do
-        local d = e.data
-        if e.type == "dungeon.clear" and type(d) == "table" and (e.at or 0) >= self.BOUNTY_SEED_AT and short(e.subjectKey) == name then
-            sinceC = sinceC + 1
-            if d.onBoard and (d.outlaws or 0) >= 3 then sinceP = sinceP + ((d.outlaws >= 5) and 2 or 1) end
-        end
+    local entries = GuildOS.db and GuildOS.db.journal and GuildOS.db.journal.entries
+    if entries then
+        boardTally(entries, self.BOUNTY_SEED_AT)
+        sinceC, sinceP = tallyC[name] or 0, tallyP[name] or 0
     end
     local tl = key and GuildOS.DungeonLog and GuildOS.DungeonLog.Tally and GuildOS.DungeonLog:Tally(key)
     if tl then sinceC = math.max(sinceC, tl.clears or 0); sinceP = math.max(sinceP, tl.pts or 0) end

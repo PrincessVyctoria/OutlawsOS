@@ -11,6 +11,7 @@
 --                     member, the poll, the puzzle's answer and prize, the ads and letters to print).
 -- H is the Newsroom tab's own helpers (T, btn, chip, chips, box, rule, card, done, colored, ago, ui, refresh).
 ----------------------------------------------------------------------
+local CreateFrame = GuildOS.MakeFrame   -- UI/PartsBox.lua: from the page's box where it has one
 local N = GuildOS.Newsroom
 if not (N and N.Blocks) then return end
 local B = N.Blocks

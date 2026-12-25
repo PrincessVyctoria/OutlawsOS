@@ -10,6 +10,7 @@
 --   Team:        who writes, their beats and stats, Reporter of the Month; officers manage the team.
 -- Records and rules: Modules/Newsroom.lua.
 ----------------------------------------------------------------------
+local CreateFrame = GuildOS.MakeFrame   -- UI/PartsBox.lua: from the page's box where it has one
 local N = GuildOS.Newsroom
 local WHITE = "Interface\\Buttons\\WHITE8x8"
 local MEDIA = "Interface\\AddOns\\OutlawOS\\Media\\"
@@ -2145,8 +2146,7 @@ function N:BuildTab(panel)
     local open, changed
     refresh, open, changed = UI:DrawGate(child, function()
         if typingIn(panel) then return false end
-        for _, c in pairs({ child:GetChildren() }) do c:Hide(); c:SetParent(nil) end
-        for _, r in pairs({ child:GetRegions() }) do r:Hide() end
+        GuildOS.Parts(child)
         local width = math.max(600, (child:GetWidth() or 0) > 1 and child:GetWidth() or 1000) - 16
         local y
         if artOn() then

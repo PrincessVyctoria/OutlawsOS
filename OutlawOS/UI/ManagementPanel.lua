@@ -2622,7 +2622,7 @@ function GuildOS:CreateManagementPanel(parent, _mainFrame)
         local info = { panel = p }
         info.refresh = function(...)
             info.refresh = nil
-            info.refresh = builders[t.key](p)
+            info.refresh = GuildOS.PerfInfo:Page("Inner Circle: " .. tostring(t.label or t.key), builders[t.key], p)
             if p:IsShown() then p:Hide(); p:Show() end
             if info.refresh then return info.refresh(...) end
         end
@@ -3028,9 +3028,9 @@ function GuildOS:CreateManagementPanel(parent, _mainFrame)
             A.hN[1]:SetText(tostring(onO)); A.hN[2]:SetText(tostring(still)); A.hN[3]:SetText(tostring(none))
             -- promotions
             local ready, trials, sugg = 0, 0, 0
-            pcall(function() ready = #EKO:Candidates() end)
             pcall(function() local l = EKO:ActiveLeaders(roster); trials = type(l) == "table" and #l or 0 end)
-            pcall(function() local d = EKO:SuggestData(); sugg = #(d.soon or {}) + #(d.cleanup or {}) end)
+            -- The shared copy (30 seconds): it walks every member and every trial. It holds the candidates too.
+            pcall(function() local d = EKO:SuggestCached(); ready = #(d.candidates or {}); sugg = #(d.soon or {}) + #(d.cleanup or {}) end)
             A.promoRows[1].v:SetText("|TInterface\\Icons\\INV_Misc_GroupNeedMore:16|t  " .. ready .. " " .. L["eligible"])
             A.promoRows[2].v:SetText("|TInterface\\Icons\\INV_Misc_GroupNeedMore:16|t  " .. trials .. " " .. L["in trials"])
             A.promoRows[3].v:SetText("|TInterface\\Icons\\INV_Misc_Bulb_01:16|t  " .. sugg .. " " .. L["suggested"])
@@ -3171,8 +3171,10 @@ function GuildOS:CreateManagementPanel(parent, _mainFrame)
             end
         end
 
-        function H.Draw()
+        -- `fresh`: something was just done here, so what is kept for a while is worked out again.
+        function H.Draw(fresh)
             if not A.desk:IsVisible() then return end
+            if fresh == true then EKO._sugg = nil end
             for _, fn in ipairs({ H.paint, H.layout }) do
                 local ok, err = pcall(fn)
                 if not ok and not H.warned then H.warned = true; GuildOS:Print("Inner Circle: " .. tostring(err)) end
@@ -3181,7 +3183,8 @@ function GuildOS:CreateManagementPanel(parent, _mainFrame)
         A.desk:SetScript("OnShow", function() H.Draw(); C_Timer.After(0.05, H.Draw) end)
         A.desk:SetScript("OnSizeChanged", function() H.Draw() end)
         local since = 0
-        A.desk:SetScript("OnUpdate", function(_, el) since = since + el; if since >= 5 then since = 0; H.Draw() end end)
+        H.EVERY = 15   -- seconds between two looks while it sits open; what an officer does here draws it at once
+        A.desk:SetScript("OnUpdate", function(_, el) since = since + el; if since >= H.EVERY then since = 0; H.Draw() end end)
         if Art.OnFontsRedrawn then Art.OnFontsRedrawn(A.desk, function() H.Draw() end) end
 
         -- Deep links and EKO's own jumps land in the right view.
@@ -3208,7 +3211,7 @@ function GuildOS:CreateManagementPanel(parent, _mainFrame)
         end
         EKO.openSub = function(key) deepSelect(key) end
         parent.RefreshActive = function()
-            if A.view == "desk" then H.Draw() else
+            if A.view == "desk" then H.Draw(true) else
                 local info = parent.subPanels[parent.activeSub]
                 if info and info.refresh then GuildOS:SafeCall(info.refresh) end
             end

@@ -112,7 +112,11 @@ function AllianceChat.RankName(author)
 end
 
 -- Who a speaker is: their guild (ours included) and whether they lead it. nil guild means a stranger.
-function AllianceChat.Who(author)
+-- An answer is kept WHO_KEEP seconds (2.36.00): the Alliance page asks for every line of chat it shows, and a line
+-- from somebody not in any roster goes through every guild's lists.
+local WHO_KEEP = 10
+local whoGuild, whoLead, whoAt = {}, {}, -WHO_KEEP
+local function who(author)
     local ally = GuildOS.Alliance
     if not ally or not author then return nil, false end
     local short = ((Ambiguate and Ambiguate(author, "short")) or author):match("^[^-]+") or author
@@ -139,6 +143,18 @@ function AllianceChat.Who(author)
     local hit = sync and sync.MemberIndex and sync:MemberIndex()[short:lower()]
     local rk = hit and hit.row and hit.row.rk
     return guild, (type(rk) == "string" and rk:lower() == "guild master") or false
+end
+function AllianceChat.Who(author)
+    if type(author) ~= "string" then return nil, false end
+    local t = GetTime and GetTime() or 0
+    if t - whoAt >= WHO_KEEP or t < whoAt then wipe(whoGuild); wipe(whoLead); whoAt = t end
+    local g = whoGuild[author]
+    if g == nil then
+        local lead
+        g, lead = who(author)
+        whoGuild[author], whoLead[author] = g or false, lead and true or false
+    end
+    return g or nil, whoLead[author]
 end
 
 function AllianceChat.Decorate(text, _sender, guild, isGM)

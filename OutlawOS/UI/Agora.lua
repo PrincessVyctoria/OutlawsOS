@@ -1372,23 +1372,32 @@ function GuildOS:CreateNowPanel(panel, win)
         content:SetHeight(math.max(1, side and math.max(height, y, gridH) or (gridY + gridH)))
     end
 
+    -- Each part timed on its own (1.53.00), and in a frame of its own (2.36.00) once the tab has been drawn.
+    local function timed(name, fn)
+        return function()
+            local s = GuildOS.Perf:Start(); fn(); GuildOS.Perf:Stop("now tab: " .. name, s)
+        end
+    end
+    local run = UI:Stepper(panel, {
+        timed("next raid", function()
+            raid = Agora:NextRaid()
+            updVersion, updNotes = nil, nil
+            if GuildOS.EKO and GuildOS.EKO.NewerRelease then updVersion, updNotes = GuildOS.EKO:NewerRelease() end
+        end),
+        timed("roster loading", function() loading = Agora:RosterLoading() end),
+        -- The officers' list walks every member; the next step finds it kept.
+        timed("suggestions", function()
+            local E = GuildOS.EKO
+            if not loading and E and E.SuggestCached and GuildOS:IsOfficer() then E:SuggestCached() end
+        end),
+        timed("needs me", function() needs = loading and {} or Agora:NeedsMe() end),
+        timed("activity", function() feed = Agora:Activity(MAX_FEED) end),
+        timed("paint", function() paint() end),
+    })
+    local drawn
     local function refresh()
-        local t = GuildOS.Perf:Start()
-        GuildOS:SafeCall(function()
-            -- each step timed on its own (1.53.00), to find which one makes the garbage
-            local P = GuildOS.Perf
-            local s = P:Start(); raid = Agora:NextRaid(); P:Stop("now tab: next raid", s)
-            local nv, nn = nil, nil
-            s = P:Start()
-            if GuildOS.EKO and GuildOS.EKO.NewerRelease then nv, nn = GuildOS.EKO:NewerRelease() end
-            P:Stop("now tab: newer release", s)
-            updVersion, updNotes = nv, nn
-            s = P:Start(); loading = Agora:RosterLoading(); P:Stop("now tab: roster loading", s)
-            s = P:Start(); needs = loading and {} or Agora:NeedsMe(); P:Stop("now tab: needs me", s)
-            s = P:Start(); feed = Agora:Activity(MAX_FEED); P:Stop("now tab: activity", s)
-            s = P:Start(); paint(); P:Stop("now tab: paint", s)
-        end)
-        GuildOS.Perf:Stop("window now tab", t)
+        run(not drawn)
+        drawn = true
     end
     panel.Refresh = refresh
 

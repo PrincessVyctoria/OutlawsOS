@@ -44,9 +44,11 @@ end
 -- What stands for a poll as held here, so an officer can tell whether the asker lacks anything of it: the votes with
 -- their times, in any order, and whether it is closed. Past its closing day no vote is taken any more, so nothing of
 -- it can be missing but the poll itself.
-local function token(p)
+local function overByTime(p)
     local at = tonumber(p.closesAt)
-    if at and GetServerTime() >= at then return 1 end
+    return at ~= nil and GetServerTime() >= at
+end
+local function votesToken(p)
     local hash, sum = GuildOS.LoginSync.Hash, p.closed and 2 or 3
     for voter, opt in pairs(p.votes or {}) do
         local t = p.vat and tonumber(p.vat[voter]) or 0
@@ -54,14 +56,25 @@ local function token(p)
     end
     return sum
 end
+local function token(p) return overByTime(p) and 1 or votesToken(p) end
 Polls.Token = token
+-- 2.36.00: who was offline when a poll reached its closing day held the poll with few votes or none, and for good. Such
+-- a poll's votes are asked for too, in a list of their own (`e`): an older officer reads only `h`, where it stands as
+-- before. Officers may hold slightly different votes, so after END_ASKS answers what is here is taken as the result.
+Polls.END_ASKS = 3
 
 -- 2.30.02: the question carries what is held, so the answer brings only what differs. An older officer ignores it.
 function Polls:Held()
-    local h, g = {}, 0
-    for id, p in pairs(self:StateData().polls) do h[id] = token(p) end
+    local h, g, e = {}, 0, nil
+    for id, p in pairs(self:StateData().polls) do
+        h[id] = token(p)
+        if h[id] == 1 and overByTime(p) and (p.endAnswers or 0) < self.END_ASKS then
+            e = e or {}
+            e[id] = votesToken(p)
+        end
+    end
     for id in pairs(GuildOS.db.polls.gone) do g = (g + GuildOS.LoginSync.Hash(id)) % 2147483647 end
-    return { h = h, g = g }
+    return { h = h, g = g, e = e }
 end
 
 -- Notes what an asker lacks, on top of what others asked for since the last answer. `d.h` nil: an older client, everything.
@@ -70,7 +83,8 @@ function Polls:NoteWant(d)
     if not w then w = { ids = {} }; self._want = w end
     if type(d) ~= "table" or type(d.h) ~= "table" then w.all = true; return end
     for id, p in pairs(self:StateData().polls) do
-        if d.h[id] ~= token(p) then w.ids[id] = true end
+        if d.h[id] ~= token(p) then w.ids[id] = true
+        elseif type(d.e) == "table" and d.e[id] and overByTime(p) and d.e[id] ~= votesToken(p) then w.ids[id] = true end
     end
     if d.g ~= self:Held().g and next(GuildOS.db.polls.gone) then w.gone = true end
 end
@@ -129,19 +143,21 @@ function Polls:SendMine()
     if n > 0 then GuildOS.SyncService:Publish("poll", "mine", { v = out }, { priority = "BULK" }) end
 end
 
--- What an officer hands to a member who asks: open polls and those closed in the last 14 days, with votes.
+-- What an officer hands to a member who asks: open polls and those made or ended in the last 14 days, with votes.
 function Polls:StateData()
     local polls, cut = {}, GetServerTime() - 14 * 86400
     for id, p in pairs(self:GetList()) do
-        if not self:IsClosed(p) or (tonumber(p.ts) or 0) >= cut then polls[id] = p end
+        if not self:IsClosed(p) or math.max(tonumber(p.ts) or 0, tonumber(p.closesAt) or 0) >= cut then polls[id] = p end
     end
     return { polls = polls, gone = GuildOS.db.polls.gone }
 end
 
--- One voter's vote, kept only when newer than the one held.
-function Polls:ApplyVote(p, voter, opt, at)
+-- One voter's vote, kept only when newer than the one held. A poll that is over takes votes only from an officer's
+-- copy of it (`fromCopy`), and there none cast after its closing time.
+function Polls:ApplyVote(p, voter, opt, at, fromCopy)
     opt, at = tonumber(opt), tonumber(at) or 0
-    if not (p and voter and opt) or self:IsClosed(p) then return false end
+    if not (p and voter and opt) or (self:IsClosed(p) and not fromCopy) then return false end
+    if fromCopy and p.closesAt and at > (tonumber(p.closesAt) or at) then return false end
     if opt < 1 or opt > #(p.options or {}) then return false end
     p.votes = p.votes or {}; p.vat = p.vat or {}
     local held = p.vat[voter]
@@ -362,9 +378,10 @@ function Polls:OnSync(env, sender)
                 p.closed = false   -- merge the votes first: a vote cast before the close still counts
                 for voter, opt in pairs(type(inc.votes) == "table" and inc.votes or {}) do
                     local at = type(inc.vat) == "table" and inc.vat[voter] or 0
-                    if self:ApplyVote(p, voter, opt, at) then changed = true end
+                    if self:ApplyVote(p, voter, opt, at, true) then changed = true end
                 end
                 p.closed = wasClosed
+                if overByTime(p) then p.endAnswers = (p.endAnswers or 0) + 1 end
                 self:ApplyPending(id)
             end
         end

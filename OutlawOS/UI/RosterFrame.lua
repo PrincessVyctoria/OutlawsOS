@@ -2534,6 +2534,10 @@ function GuildOS:CreateRosterPanel(parent, host)
                         if filter:find("leave", 1, true) and GuildOS.Leave and GuildOS.Leave.Of(displayName) then
                             searchTarget = searchTarget .. " on leave"
                         end
+                        -- "raiding" or "craft" lists who picked that interest (Modules/Interests.lua)
+                        if GuildOS.Interests and GuildOS.Interests:Match(GuildOS.db.members[key], filter) then
+                            searchTarget = searchTarget .. " " .. filter
+                        end
                         if not searchTarget:find(filter, 1, true) then
                             -- 1.51.28: a profession's name finds everyone with it.
                             local md = GuildOS.db.members[key]
@@ -3965,6 +3969,11 @@ function ShowRowTooltip(row)
                 string.format(L["  [%s] %s  Not started"], att.tier, att.name),
                 C.red.r, C.red.g, C.red.b)
         end
+    end
+
+    if GuildOS.Interests then
+        local likes = GuildOS.Interests:Text(GuildOS.Interests:Of(GuildOS.db.members and data.key and GuildOS.db.members[data.key]))
+        if likes ~= "" then GameTooltip:AddLine("Enjoys: " .. likes, 0.95, 0.80, 0.50, true) end
     end
 
     -- The version the member last checked in with (OutlawOS's own check-in). When it is known it is the one

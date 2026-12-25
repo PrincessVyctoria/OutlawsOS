@@ -2,6 +2,7 @@
 -- OutlawOS - Member reports: the dialog a member fills in, and the officers' page (Inner Circle > Admin > Reports)
 -- The records and rules are in Modules/Reports.lua.
 ----------------------------------------------------------------------
+local CreateFrame = GuildOS.MakeFrame   -- UI/PartsBox.lua: from the page's box where it has one
 local R = GuildOS.Reports
 local WHITE = "Interface\\Buttons\\WHITE8x8"
 local MEDIA = "Interface\\AddOns\\OutlawOS\\Media\\"
@@ -170,7 +171,7 @@ function R:BuildSub(panel)
     local open, changed
     refresh, open, changed = UI:DrawGate(child, function()
         if typingIn() then return false end
-        for _, c in pairs({ child:GetChildren() }) do c:Hide(); c:SetParent(nil) end
+        GuildOS.Parts(child)
         local width = math.max(560, (child:GetWidth() or 0) > 1 and child:GetWidth() or 900) - 16
         local y = 8
         local head = CreateFrame("Frame", nil, child)

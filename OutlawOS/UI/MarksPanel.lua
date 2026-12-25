@@ -1877,10 +1877,23 @@ local PAGE_ART = { pass = "mk_pass_bg", crates = "mk_crates_bg", rivals = "mk_ri
 local FRAME_ART_INNER = {   -- the empty window of each reveal-card frame, as fractions of its square picture
     { 0.242, 0.127, 0.768, 0.744 }, { 0.254, 0.193, 0.748, 0.748 }, { 0.236, 0.189, 0.768, 0.742 }, { 0.262, 0.217, 0.738, 0.752 }, { 0.279, 0.264, 0.717, 0.736 } }
 
+-- The big pictures (6 to 16 MB each) are in memory only while their page is on screen (2.36.00): each was loaded when
+-- its page was built and stayed until the next reload, so a walk through the Shop held them all.
+function P.Heavy(v, tex, file)
+    v.heavy = v.heavy or {}
+    v.heavy[tex] = MEDIA .. file .. ".tga"
+    if v.heavyOn then tex:SetTexture(v.heavy[tex]) end
+end
+local function heavy(v, on)
+    if not v or not v.heavy or (v.heavyOn or false) == on then return end
+    v.heavyOn = on
+    for tex, path in pairs(v.heavy) do tex:SetTexture(on and path or nil) end
+end
+
 local function pageFrame(f, key)
     local v = CreateFrame("Frame", nil, f)
     v.bg = v:CreateTexture(nil, "BACKGROUND")
-    if PAGE_ART[key] then v.bg:SetTexture(MEDIA .. PAGE_ART[key] .. ".tga")
+    if PAGE_ART[key] then P.Heavy(v, v.bg, PAGE_ART[key])
     else v.bg:SetColorTexture(0.07, 0.05, 0.04, 1) end
     v.bg:SetAllPoints()
     return v
@@ -2680,7 +2693,7 @@ local function buildEarn(f)
     v.lt = txt(v.left, 22, HEAD, "LEFT", true); v.lt:SetText("Lucky Draw"); v.lt:SetPoint("TOPLEFT", 20, -14)
     v.lrule = v.left:CreateTexture(nil, "ARTWORK"); v.lrule:SetColorTexture(0.80, 0.60, 0.25, 0.5); v.lrule:SetHeight(1)
     v.lrule:SetPoint("TOPLEFT", 16, -46); v.lrule:SetPoint("TOPRIGHT", -16, -46)
-    v.wheel = v.left:CreateTexture(nil, "ARTWORK"); v.wheel:SetTexture(MEDIA .. "mk_spin_wheel_sheet.tga"); v.wheel:SetTexCoord(0, 0.125, 0, 0.125)
+    v.wheel = v.left:CreateTexture(nil, "ARTWORK"); P.Heavy(v, v.wheel, "mk_spin_wheel_sheet"); v.wheel:SetTexCoord(0, 0.125, 0, 0.125)
     v.ptr = v.left:CreateTexture(nil, "OVERLAY"); v.ptr:SetTexture(MEDIA .. "mk_pointer.tga")
     v.burst = v.left:CreateTexture(nil, "OVERLAY", nil, 2); v.burst:SetTexture(MEDIA .. "mk_burst.tga"); v.burst:SetBlendMode("ADD"); v.burst:Hide()
     v.big = txt(v.left, 44, GOLD, "CENTER", true)
@@ -3093,10 +3106,13 @@ local PAGE = {
 local function showPage(f, pg)
     local p = PAGE[pg] or PAGE.history
     if not f[p[1]] then
-        f[p[1]] = p[2](f, f.UI)
+        f[p[1]] = GuildOS.PerfInfo:Page("Shop: " .. (TABNAME[pg] or pg), p[2], f, f.UI)
         pcall(f.addFlames, p[1])
     end
-    for _, q in pairs(PAGE) do if f[q[1]] then f[q[1]]:SetShown(q == p) end end
+    for _, q in pairs(PAGE) do
+        local v = f[q[1]]
+        if v then v:SetShown(q == p); heavy(v, q == p) end
+    end
 end
 
 local function build(parent)
@@ -3158,6 +3174,7 @@ local function build(parent)
     f.UI = UI
     pcall(addFlames, f)
     f:SetScript("OnShow", function() P.msgText = nil; pcall(M.AutoClaims, M); M:Dirty(); P:Paint() end)
+    f:SetScript("OnHide", function() for _, q in pairs(PAGE) do heavy(f[q[1]], false) end end)   -- showing it paints it
     f:SetScript("OnSizeChanged", function() if P.frame and P.frame:IsVisible() then P:Paint() end end)
     P.frame = f
     M.onChange = function() if f:IsVisible() then P:Paint() end end

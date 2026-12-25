@@ -10,6 +10,7 @@
 -- btn.glow, which went with the shadow and the glow (#361).
 -- The interface style (Core/Style.lua, #122) paints each surface and control through them.
 ----------------------------------------------------------------------
+local CreateFrame = GuildOS.MakeFrame   -- UI/PartsBox.lua: from the page's box where it has one
 local Helpers = {}
 GuildOS.UI = Helpers
 
@@ -1279,6 +1280,32 @@ function Helpers:CreateRowList(scroll, content, rowH, step, paint)
     -- What it showed is let go with the page; opening the page sets it again.
     scroll:HookScript("OnHide", function() list.items = {} end)
     return list
+end
+
+-- A refresh in steps (2.36.00): one a frame, so a page made of many parts never holds up a frame with all of them.
+-- Returns run(now): with `now` every step at once (a page's first drawing), else spread out. Asked again while it is
+-- running, it goes once more when it is done. It stops when `owner` is off screen; showing the page asks again.
+function Helpers:Stepper(owner, steps)
+    local f = CreateFrame("Frame")
+    f:Hide()
+    local at, again = 0, false
+    f:SetScript("OnUpdate", function()
+        if not owner:IsVisible() then at, again = 0, false; f:Hide() return end
+        at = at + 1
+        GuildOS:SafeCall(steps[at])
+        if at >= #steps then
+            at = 0
+            if again then again = false else f:Hide() end
+        end
+    end)
+    return function(now)
+        if now then
+            at, again = 0, false
+            f:Hide()
+            for i = 1, #steps do GuildOS:SafeCall(steps[i]) end
+        elseif f:IsShown() then again = true
+        else f:Show() end
+    end
 end
 
 -- For a page that is wiped and drawn from new pieces: opening it again draws it only when something it shows may have

@@ -4,6 +4,7 @@
 -- applications and requests, recent activity), Requests, Pairings (who is paired with whom), Teach List and Ladder. The records and rules are in
 -- Modules/Mentorship.lua; this file only draws and calls it.
 ----------------------------------------------------------------------
+local CreateFrame = GuildOS.MakeFrame   -- UI/PartsBox.lua: from the page's box where it has one
 local M = GuildOS.Mentorship
 local WHITE = "Interface\\Buttons\\WHITE8x8"
 local MEDIA = "Interface\\AddOns\\OutlawOS\\Media\\"
@@ -1936,7 +1937,10 @@ function M:BuildTab(panel)
         sb:SetText(ui.pq or "")
         local function applySearch() local t2 = strtrim(sb:GetText() or ""); if t2 ~= (ui.pq or "") then ui.pq = t2; refresh() end end
         sb:SetScript("OnEnterPressed", function(self) self:ClearFocus(); applySearch() end)
-        sb:HookScript("OnEditFocusLost", function() C_Timer.After(0.25, applySearch) end)
+        -- A little later, so a suggestion can be clicked first; not once the page was drawn again (the box is another's).
+        local mine = {}
+        ui.searchBox = mine
+        sb:HookScript("OnEditFocusLost", function() C_Timer.After(0.25, function() if ui.searchBox == mine then applySearch() end end) end)
         if GuildOS.EKO and GuildOS.EKO.AttachNameSuggest then
             pcall(GuildOS.EKO.AttachNameSuggest, sb, function()
                 local out, seen = {}, {}
@@ -2114,8 +2118,7 @@ function M:BuildTab(panel)
     local open, changed
     refresh, open, changed = UI:DrawGate(child, function()
         if typingIn(panel) then return false end
-        for _, c in pairs({ child:GetChildren() }) do c:Hide(); c:SetParent(nil) end
-        for _, r in pairs({ child:GetRegions() }) do r:Hide() end
+        GuildOS.Parts(child)
         local width = math.max(600, (child:GetWidth() or 0) > 1 and child:GetWidth() or 1000) - 16
         local y = header(width)
         y = tabs(y, #M:OpenRequests() + #M:OpenApplications())

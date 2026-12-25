@@ -146,6 +146,7 @@ function DataCollector:CollectMyData()
 
     -- A request for time away (Modules/Leave.lua): false when there is none, so a cancel clears it on receivers.
     data.leave = (GuildOS.Leave and GuildOS.Leave.Mine()) or false
+    data.interests = GuildOS.Interests and GuildOS.Interests:Mine() or nil
 
     GuildOS.db.members[key] = data
     GuildOS.db.myData = data
@@ -851,6 +852,7 @@ function DataCollector:GetBroadcastData()
     if GuildOS.Drake then local ok, s = pcall(GuildOS.Drake.Step, GuildOS.Drake); clean.drake = ok and s or nil; myData.drake = clean.drake end
 
     clean.leave = (GuildOS.Leave and GuildOS.Leave.Mine()) or false
+    clean.interests = GuildOS.Interests and GuildOS.Interests:Mine() or nil   -- one number (Modules/Interests.lua)
 
     -- Retail's Mythic+ and vault (issue #187): StoreReceivedData merges them like any field. Absent
     -- from a client without the module, or before mine has read them; never null.

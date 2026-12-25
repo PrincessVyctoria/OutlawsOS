@@ -56,6 +56,16 @@ local function busiest()
     return best, ms
 end
 
+-- What a page took to build: Lua memory before and after, garbage of the building included. A cleanup of the game's own
+-- in between only makes the number smaller. Kept for the report, by page.
+Info.pages = {}
+function Info:Page(name, fn, ...)
+    local kb = collectgarbage("count")
+    local a, b, c = fn(...)
+    self.pages[name] = (self.pages[name] or 0) + math.max(0, collectgarbage("count") - kb)
+    return a, b, c
+end
+
 function Info:Freeze(secs)
     local P = GuildOS.Perf
     local label, ms = P.frameLabel, P.frameMs or 0
@@ -270,6 +280,14 @@ function Info:Lines()
         add(string.format("OutlawOS memory cleanup: %s, %d whole cleanups, longest step %.1f ms", s.autoGCOff and "off" or "on", gc.fulls or 0, gc.maxMs or 0))
         add(string.format("OutlawOS data: %d members, %d alt links, %d trials, %d events, %d polls", count(db.members), count(db.altLinks),
             count(db.trials), count(db.calendar and db.calendar.events), count(db.polls and db.polls.list)))
+        local pages, sum = {}, 0
+        for name, kb in pairs(self.pages) do pages[#pages + 1] = { name = name, kb = kb }; sum = sum + kb end
+        if #pages > 0 then
+            table.sort(pages, function(a, b) return a.kb > b.kb end)
+            local top = {}
+            for i = 1, math.min(8, #pages) do top[i] = string.format("%s %.1f MB", pages[i].name, pages[i].kb / 1024) end
+            add(string.format("OutlawOS pages opened since the last reload: %d, %.1f MB to build; most: %s", #pages, sum / 1024, table.concat(top, ", ")))
+        end
         local saved = GuildOS.Upkeep and GuildOS.Upkeep.last   -- measured by Upkeep three minutes after login
         if saved and saved.list then
             local big = {}

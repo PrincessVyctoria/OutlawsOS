@@ -75,6 +75,12 @@ local STEPS = {
         art = 6,
     },
     {
+        title = "What do you enjoy?",
+        body  = "Pick as many as you like. Your guildmates see it on your name in the Ledger, and it helps us plan things you will like.",
+        likeStep = true,  -- the interests picker (Modules/Interests.lua)
+        art = 6,
+    },
+    {
         title = L["Officer tools"],
         body  = RETAIL and L["As an officer you unlock leadership tools. In Settings > Guild rules, set which guild ranks count as officers. In Raids > Spoils, on the Rule page, choose how the guild hands out loot: free roll, Wishlist or DKP."]
             or L["As an officer you unlock leadership tools. In Settings > Guild rules, set which guild ranks count as officers. In Raids > Spoils, on the Rule page, choose how the guild hands out loot: /roll, TMB, Wishlist or DKP."],
@@ -376,6 +382,16 @@ local function BuildFrame()
     roles:Hide()
     f.rolePick = roles
 
+    -- The next step: what the member enjoys, as many as they like.
+    if GuildOS.Interests then
+        local likes = CreateFrame("Frame", nil, f)
+        likes:SetSize(3 * 146 + 12, 112)
+        likes:SetPoint("TOPLEFT", f, "TOPLEFT", gx(525), -gy(560))
+        GuildOS.Interests:BuildPick(likes, 146, 30, 3, 6)
+        likes:Hide()
+        f.likePick = likes
+    end
+
     ------------------------------------------------------------------
     -- The bottom bar: Back, Next and Open Settings, where the mockup has them.
     ------------------------------------------------------------------
@@ -447,6 +463,10 @@ local function BuildFrame()
         -- guild-button toggle (step 4) and role picker (step 6)
         if s.guildButtonToggle then f.gbToggle:Refresh(); f.gbToggle:Show() else f.gbToggle:Hide() end
         if s.roleStep then f.rolePick.refresh(); f.rolePick:Show() else f.rolePick:Hide() end
+        if f.likePick then
+            f.likePick:SetShown(s.likeStep and true or false)
+            if s.likeStep then f.likePick.PaintPicks() end
+        end
 
         -- buttons: Back is greyed on the first step, as in the mockup
         if f.step > 1 then

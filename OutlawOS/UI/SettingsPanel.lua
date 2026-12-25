@@ -785,6 +785,16 @@ PAGES.profile = function(F)
     F:Row(picker, { h = F.art and 40 or 24, gap = 10 })
     F:Note(L["Roles you're willing to play. Your guild's Raiders list picks this up automatically, so no officer has to set it."], { gap = 6 })
 
+    if GuildOS.Interests then
+        if F.art then F:Subhead("What You Enjoy:", { gap = 18 }) else F:Section("What you enjoy") end
+        local likes = CreateFrame("Frame", nil, F.content)
+        local h = GuildOS.Interests:BuildPick(likes, 150, F.art and 30 or 24, 3, 8)
+        likes:SetSize(480, h)
+        F:Sync(function() likes.PaintPicks() end)
+        F:Row(likes, { h = h, gap = 10 })
+        F:Note("Pick as many as you like. Your guildmates see it on your name in the Ledger.", { gap = 6 })
+    end
+
     if F.art then F:Subhead(L["My Toon:"], { gap = 18 }) else F:Section(L["My Toon"]) end
     F:Action(L["Open My Toon"], L["Your main and offspec. The guild sees them on your roster tooltip."], function()
         GuildOS.UI:OpenWindow("mychar")
@@ -913,7 +923,7 @@ local RESET = {
             "Guild crate openings", "Warn me when a banned player is in my group", "Automatic memory cleanup", "Saved data size warning", "OutlawOS music",
             "Snow on the Now tab", "Matriarch's entrance: sound and kneel", "New-zone recruiting prompt", "Tips on new pages" },
         off = { "Quiet mode (raiders)", "Quiet mode", "Reduce motion", "Faster guild crate pop-ups", "Rarity letters", "OutlawOS sounds follow the Sound Effects volume" },
-        keeps = "Your raid roles and the privacy choice stay.",
+        keeps = "Your raid roles, what you enjoy and the privacy choice stay.",
     },
     interface = {
         on = { L["Show minimap button"], L["Show guildmates in your zone on the minimap"], L["Guild button opens OutlawOS"] },

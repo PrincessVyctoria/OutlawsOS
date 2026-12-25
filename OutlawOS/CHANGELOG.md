@@ -1,3 +1,16 @@
+## 2.36.00 (24 Dec 2026) — [Feature] Much lighter with the window open, versions and interests
+
+- **Inner Circle's Desk and the Alliance tab are far lighter.** The Desk worked out every promotion, cleanup and anniversary again every 5 seconds and went through the whole join log once for each member. Each is now one pass, kept for a while, and worked out at once after an officer does something there.
+- **The guild list is updated, not made again:** only what changed in a member's row is written.
+- **The Now tab refreshes one card at a time**, so an open window no longer holds up a frame with all of them.
+- **Mentorship, Newsroom, Member Reports, guild cores and alliance cores use their own pieces again** on every click and update (UI/PartsBox.lua), so they stop growing.
+- **The Shop's big pictures are in memory only while their page is on screen.** Up to 54 MB of them stayed until the next reload.
+- **/outlawos perf lists what each opened page took to build**, biggest first.
+- **Polls that closed while you were offline show their votes.** They come with the next login, from an officer on this version.
+- **Versions** (Inner Circle > People > Officer Activity): how many members are on each OutlawOS version. Click one for the names.
+- **What do you enjoy?** A new welcome step, also in Settings > Profile and with /outlawos interests: raiding, dungeons, leveling, crafting, guild events, hanging out, learning or teaching. It shows on the Ledger's tooltip, the Ledger's search finds it, and officers see the guild's picks under Officer Activity > Interests.
+- **Do this:** quit WoW fully and start it again: there are new files.
+
 ## 2.35.02 (24 Dec 2026) — [Performance] Memory no longer climbs from opening pages
 
 - **Memory no longer climbs from opening pages.** The game never gives back a row, a button or a text once it is made, and several pages made all of theirs again every time they were opened or refreshed. Raids > Audit was by far the worst: a new row for every member of the guild, each time.

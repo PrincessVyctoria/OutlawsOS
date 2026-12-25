@@ -2665,7 +2665,8 @@ function GuildOS:CreateDashboardPanel(panel)
     end
 
     local lastHeight
-    function f.Refresh()
+    local rows, myRow
+    local function drawGrid()
         -- Drawn alone (no Agora yet), the panel's own size, one column of three.
         local l = last or {}
         local w = l.w or panel:GetWidth() or 0
@@ -2684,12 +2685,16 @@ function GuildOS:CreateDashboardPanel(panel)
             GuildOS:SafeCall(fillSetup, cSetup, GuildOS.Activation:Read(GetServerTime()))
         end
 
-        -- One readiness scan powers both the readiness + pulse cards.
-        local rows = GuildOS.Readiness and GuildOS.Readiness:GetReport() or {}
+    end
+    -- One readiness scan powers both the readiness + pulse cards.
+    local function scan()
+        rows = GuildOS.Readiness and GuildOS.Readiness:GetReport() or {}
         local myShort = GuildOS.Compat.PlayerName()
-        local myRow
+        myRow = nil
         for _, r in ipairs(rows) do if r.name == myShort then myRow = r break end end
-
+    end
+    local function drawReady()
+        rows = rows or {}
         if cSign:IsShown() or outlawArt then
             -- On the Outlaw layout the banner stays hidden; its existing signup button is
             -- mounted inside Raids Open so the action remains available without the banner.
@@ -2704,13 +2709,28 @@ function GuildOS:CreateDashboardPanel(panel)
             cReady.hdr:SetText(L["YOUR READINESS"])
             fillReady(cReady, myRow)
         end
-        fillPulse(cPulse, rows)
-        fillRecruit(cRecruit)
+    end
+    local function drawPulse()
+        fillPulse(cPulse, rows or {})
+        rows, myRow = nil, nil
+    end
+    local function drawEvents()
         local okE, errE = GuildOS:SafeCall(fillEvents, cEvents)
         if okE == false and errE then GuildOS:Print("OutlawOS Events: " .. tostring(errE)) end
-        if cLoot:IsShown() then fillGazette(cLoot) end
-        if cUpdate:IsShown() then fillUpdate(cUpdate) end
-        chatRefresh()
+    end
+    -- One card a frame (2.36.00); the first drawing all at once, so the page never opens empty.
+    local run = GuildOS.UI:Stepper(panel, {
+        drawGrid, scan, drawReady, drawPulse,
+        function() fillRecruit(cRecruit) end,
+        drawEvents,
+        function() if cLoot:IsShown() then fillGazette(cLoot) end end,
+        function() if cUpdate:IsShown() then fillUpdate(cUpdate) end end,
+        function() chatRefresh() end,
+    })
+    local drawnOnce
+    function f.Refresh()
+        run(not drawnOnce)
+        drawnOnce = true
     end
 
     -- Refresh whenever the tab becomes visible.

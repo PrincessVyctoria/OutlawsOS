@@ -3,6 +3,7 @@
 -- icons, status jewels). It paints only on the outlaw theme (EKO.themeOn); the other looks are untouched.
 -- Each builder asks Art.Active() when it makes a frame, so a theme change takes effect after a reload.
 ----------------------------------------------------------------------
+local CreateFrame = GuildOS.MakeFrame   -- UI/PartsBox.lua: from the page's box where it has one
 local Art = {}
 GuildOS.Art = Art
 
@@ -1146,6 +1147,7 @@ function Art.Ornate(parent, c)
     if bg.SetGradient and CreateColor then
         pcall(bg.SetGradient, bg, "VERTICAL", CreateColor(0.01, 0.04, 0.07, 0.95), CreateColor(0.03, 0.08, 0.13, 0.95))
     else bg:SetVertexColor(0.02, 0.06, 0.10, 0.95) end
+    bg.partsShaded = true   -- its shading is taken off before it is used again (UI/PartsBox.lua)
     f.bg = bg
     local e = math.max(5, math.floor(c * 0.22))
     local function t(name) local x = f:CreateTexture(nil, "BORDER"); x:SetTexture(tex(name)); return x end

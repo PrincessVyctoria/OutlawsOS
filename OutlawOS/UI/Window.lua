@@ -793,7 +793,7 @@ local function createWindow()
         -- refused until /reload instead of opening empty.
         if not panel.built then
             panel.built = true
-            panel.buildFailed = not GuildOS:RunStartup("Tab:" .. key, nil, def.build, panel, self)
+            panel.buildFailed = not GuildOS.PerfInfo:Page(def.label or key, GuildOS.RunStartup, GuildOS, "Tab:" .. key, nil, def.build, panel, self)
         end
         if panel.buildFailed then
             GuildOS:Print(string.format(L["%s could not start on this client. Type /outlawos errors for details."], def.label))

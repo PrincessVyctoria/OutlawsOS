@@ -207,6 +207,42 @@ function S:MeetingText(days)
 end
 
 ----------------------------------------------------------------------
+-- Versions (2.36.00): who runs which OutlawOS, from the check-ins of the last two weeks. Newest first.
+-- Returns rows { v, n, online, who }, how many checked in, how many of them are behind the newest, and the guild's size.
+----------------------------------------------------------------------
+function S:Versions()
+    local E = GuildOS.EKO
+    local by, rows, seen, total = {}, {}, 0, 0
+    if not (E and E.Roster) then return rows, 0, 0, 0 end
+    local db = E:DB()
+    local cut = GetServerTime() - (E.PATCH_RECENT_DAYS or 14) * 86400
+    local roster = E:Roster()
+    for name, m in pairs(roster) do
+        total = total + 1
+        local u = db and db.patchUsers and db.patchUsers[name]
+        if type(u) == "table" and u.v and (tonumber(u.at) or 0) >= cut then
+            local v = tostring(u.v)
+            local r = by[v]
+            if not r then r = { v = v, num = E.ParseVersion(v) or 0, n = 0, online = 0, who = {} }; by[v] = r; rows[#rows + 1] = r end
+            r.n, seen = r.n + 1, seen + 1
+            if m.online then r.online = r.online + 1 end
+            r.who[#r.who + 1] = m
+        end
+    end
+    table.sort(rows, function(a, b) if a.num ~= b.num then return a.num > b.num end return a.v > b.v end)
+    for _, r in ipairs(rows) do
+        table.sort(r.who, function(a, b) if a.online ~= b.online then return a.online end return a.name < b.name end)
+    end
+    return rows, seen, seen - (rows[1] and rows[1].n or 0), total
+end
+
+local function nameList(who)
+    local out = {}
+    for i, m in ipairs(who) do out[i] = m.name .. (m.online and " (online)" or "") end
+    return table.concat(out, "\n")
+end
+
+----------------------------------------------------------------------
 -- The page
 ----------------------------------------------------------------------
 function S:BuildSub(panel)
@@ -220,8 +256,10 @@ function S:BuildSub(panel)
     end
     button("people", "Officer Activity", 140, 0, function() st.view = "people" end)
     button("meeting", "Meeting report", 140, 146, function() st.view = "meeting" end)
-    button("d7", "7 days", 74, 310, function() st.days = 7 end)
-    button("d30", "30 days", 74, 390, function() st.days = 30 end)
+    button("likes", "Interests", 110, 292, function() st.view = "likes" end)
+    button("versions", "Versions", 110, 408, function() st.view = "versions" end)
+    button("d7", "7 days", 74, 536, function() st.days = 7 end)
+    button("d30", "30 days", 74, 616, function() st.days = 30 end)
     local copy = UI:CreateButton(panel, "Copy for Discord", 140, 24); copy:SetPoint("TOPRIGHT", 0, 0)
     copy:SetScript("OnClick", function() GuildOS:ShowExportPopup("Meeting report", S:MeetingText(st.days), 380) end)
     local note = UI:CreateText(panel, "", 11, C.textSoft.r, C.textSoft.g, C.textSoft.b); note:SetPoint("TOPLEFT", 0, -32)
@@ -243,8 +281,27 @@ function S:BuildSub(panel)
         if y then f:SetPoint("TOPLEFT", x, -y) else f:SetPoint("LEFT", x, 0) end
         return f
     end
+    -- A row with a bar as long as its share of `most`; a click opens its names, ready to copy.
+    local function barRow(y, i, r, title, right, most, col, click)
+        local f = line(y, i)
+        text(f, title, 13, 10, col)
+        text(f, right, 12, 200, { C.textSoft.r, C.textSoft.g, C.textSoft.b })
+        if not f.bar then
+            f.bar = f:CreateTexture(nil, "ARTWORK"); f.bar:SetTexture("Interface\\Buttons\\WHITE8x8"); f.bar:SetPoint("LEFT", 360, 0); f.bar:SetHeight(10)
+            f.hit = CreateFrame("Button", nil, f); f.hit:SetAllPoints()
+            local hl = f.hit:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 0.9, 0.6, 0.07)
+        end
+        f.bar:SetVertexColor(col[1], col[2], col[3], 0.8)
+        f.bar:SetWidth(math.max(2, 420 * r / math.max(1, most)))
+        f.bar:Show(); f.hit:Show()
+        f.hit:SetScript("OnClick", click)
+    end
+
     refresh = function()
         reuse:Clear()
+        for _, r in ipairs(reuse.rows) do if r.bar then r.bar:Hide(); r.hit:Hide() end end
+        local dated = st.view == "people" or st.view == "meeting"
+        b.d7:SetShown(dated); b.d30:SetShown(dated)
         for k, k2 in pairs(b) do UI:SetSelected(k2, k == st.view or k == "d" .. st.days) end
         copy:SetShown(st.view == "meeting")
         if head then head:SetShown(st.view == "people") end
@@ -269,6 +326,32 @@ function S:BuildSub(panel)
                     local n = r[c[1]]
                     text(f, n > 0 and tostring(n) or "\226\128\147", 12, X0 + (j - 1) * STEP, n == 0 and { C.textSoft.r, C.textSoft.g, C.textSoft.b } or nil)
                 end
+                y = y + 30
+            end
+        elseif st.view == "versions" then
+            local rows, seen, behind, total = S:Versions()
+            note:SetText(string.format("%d of %d members checked in with OutlawOS in the last two weeks; %d are not on the newest version seen. Click a row for the names.", seen, total, behind))
+            y = 4
+            local most = 1
+            for _, r in ipairs(rows) do most = math.max(most, r.n) end
+            for i, r in ipairs(rows) do
+                local col = i == 1 and { C.ok.r, C.ok.g, C.ok.b } or i <= 3 and { C.gold.r, C.gold.g, C.gold.b } or { C.warn.r, C.warn.g, C.warn.b }
+                barRow(y, i, r.n, r.v, string.format("%d (%d online)", r.n, r.online), most, col, function()
+                    GuildOS:ShowExportPopup("OutlawOS " .. r.v, nameList(r.who), 380)
+                end)
+                y = y + 30
+            end
+            if #rows == 0 then text(child, "Nobody has checked in yet.", 12, 10, nil, y); y = y + 24 end
+        elseif st.view == "likes" then
+            local I = GuildOS.Interests
+            local rows, answered, total = {}, 0, 0
+            if I then rows, answered, total = I:Board() end
+            note:SetText(string.format("%d of %d members told us what they enjoy. They pick it in the welcome steps or in Settings > Profile. Click a row for the names.", answered, total))
+            y = 4
+            for i, r in ipairs(rows) do
+                barRow(y, i, #r.who, r.name, string.format("%d (%d online)", #r.who, r.online), answered, { C.gold.r, C.gold.g, C.gold.b }, function()
+                    GuildOS:ShowExportPopup(r.name, nameList(r.who), 380)
+                end)
                 y = y + 30
             end
         else

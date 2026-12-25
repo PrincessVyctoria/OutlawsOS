@@ -7,6 +7,7 @@
 -- there. Every change goes through CoreManager; the loot rule is the Loot window's (Rule says which
 -- and opens it).
 ----------------------------------------------------------------------
+local CreateFrame = GuildOS.MakeFrame   -- UI/PartsBox.lua: from the page's box where it has one
 local UI = GuildOS.UI
 local C = GuildOS.Colors
 local L = GuildOS.L
@@ -494,13 +495,12 @@ function GuildOS:CreateGuildCoresPanel(panel)
     end
 
     local function ClearSettings()
-        for _, w in ipairs(cfgWidgets) do
-            if w.Hide then w:Hide() end
+        for i = #cfgWidgets, 1, -1 do
+            if cfgWidgets[i].Hide then cfgWidgets[i]:Hide() end
+            cfgWidgets[i] = nil
         end
-        cfgWidgets = {}
-        -- Section titles and labels are drawn straight on the content and the header: hide them too.
-        for _, region in pairs({ rightContent:GetRegions() }) do region:Hide() end
-        for _, region in pairs({ header:GetRegions() }) do region:Hide() end
+        -- Section titles and labels are drawn straight on the content and the header: they go too.
+        GuildOS.Parts(rightContent); GuildOS.Parts(header); GuildOS.Parts(subBar, true)
         noCoreLbl:Hide()
     end
 
@@ -1389,11 +1389,18 @@ function GuildOS:CreateGuildCoresPanel(panel)
             local typeIn = track(MakeInput(rightContent, 190, false, L["Type a name..."]))
             typeIn:SetPoint("TOPLEFT", 0, y)
             local SUGG_N = 8
-            local sugg = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
-            sugg:SetFrameStrata("TOOLTIP"); sugg:SetWidth(190); sugg:Hide()
-            sugg:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-            sugg:SetBackdropColor(0.03, 0.05, 0.09, 0.98); sugg:SetBackdropBorderColor(0.75, 0.58, 0.32, 0.8)
-            local matches, suggRows = {}, {}
+            -- One list for the panel, over everything; it is not part of the drawing, so it is made once (2.36.00).
+            local sugg = panel.nameSugg
+            if not sugg then
+                sugg = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+                sugg:SetFrameStrata("TOOLTIP"); sugg:SetWidth(190)
+                sugg:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+                sugg:SetBackdropColor(0.03, 0.05, 0.09, 0.98); sugg:SetBackdropBorderColor(0.75, 0.58, 0.32, 0.8)
+                sugg.rows = {}
+                panel.nameSugg = sugg
+            end
+            sugg:Hide()
+            local matches, suggRows = {}, sugg.rows
             local function chooseMember(gm)
                 addGMName  = gm.name
                 addGMKey   = GuildOS:KeyOfRosterName(gm.full)
@@ -1406,10 +1413,13 @@ function GuildOS:CreateGuildCoresPanel(panel)
                 typeIn:ClearFocus()
             end
             for i = 1, SUGG_N do
-                local r = CreateFrame("Button", nil, sugg)
-                r:SetHeight(20); r:SetPoint("TOPLEFT", 3, -3 - (i - 1) * 20); r:SetPoint("TOPRIGHT", -3, -3 - (i - 1) * 20)
-                local hl = r:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 0.9, 0.6, 0.15)
-                r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); r.text:SetPoint("LEFT", 6, 0); r.text:SetJustifyH("LEFT")
+                local r = suggRows[i]
+                if not r then
+                    r = CreateFrame("Button", nil, sugg)
+                    r:SetHeight(20); r:SetPoint("TOPLEFT", 3, -3 - (i - 1) * 20); r:SetPoint("TOPRIGHT", -3, -3 - (i - 1) * 20)
+                    local hl = r:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 0.9, 0.6, 0.15)
+                    r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); r.text:SetPoint("LEFT", 6, 0); r.text:SetJustifyH("LEFT")
+                end
                 r:SetScript("OnClick", function(self) if self.gm then chooseMember(self.gm) end end)
                 suggRows[i] = r
             end
@@ -2997,10 +3007,8 @@ function GuildOS:CreateAllianceCoresPanel(panel)
         status:SetTextColor(col.r, col.g, col.b)
     end
     local function clearRight()
-        for _, w in ipairs(widgets) do if w.Hide then w:Hide() end end
-        widgets = {}
-        for _, region in pairs({ rc:GetRegions() }) do region:Hide() end
-        for _, region in pairs({ header:GetRegions() }) do region:Hide() end
+        for i = #widgets, 1, -1 do if widgets[i].Hide then widgets[i]:Hide() end widgets[i] = nil end
+        GuildOS.Parts(rc); GuildOS.Parts(header); GuildOS.Parts(subBar, true)
     end
 
     local TABS = { { "roster", "Roster" }, { "req", "Requests" }, { "rule", "Rule" }, { "cfg", "Config" } }

@@ -4030,7 +4030,7 @@ function GuildOS:CreateAlliancePanel(parent, _mainFrame)
         GuildOS.AllianceUIRefresh = function() if H.Draw then H.Draw() end end
         A.home:SetScript("OnSizeChanged", function() H.Draw() end)
         local since = 0
-        A.home:SetScript("OnUpdate", function(_, el) since = since + el; if since >= 4 then since = 0; H.Draw() end end)
+        A.home:SetScript("OnUpdate", function(_, el) since = since + el; if since >= 10 then since = 0; H.Draw() end end)   -- news draws it at once
         if Art.OnFontsRedrawn then Art.OnFontsRedrawn(A.home, function() H.Draw() end) end
         if GuildOS.JoinRequests and GuildOS.JoinRequests.Listen then GuildOS.JoinRequests:Listen(function() if A.home:IsVisible() then H.Draw() end end) end
         if GuildOS.Alliance and GuildOS.Alliance.ListenJoinReqs then GuildOS.Alliance:ListenJoinReqs(function() if A.home:IsVisible() then H.Draw() end end) end

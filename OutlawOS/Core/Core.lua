@@ -790,6 +790,7 @@ end
 -- EKO patch: save each member's last-online time, rank, level and class into the guild's
 -- saved data (db.ekoLastOnline), so it can be read from the file outside the game.
 local lastEkoSnapshotAt = 0
+local dayKeys = {}   -- a day's number to its name, for one pass
 local function ekoSnapshotLastOnline()
     local db = GuildOS.db
     if not db or not IsInGuild() then return end
@@ -806,6 +807,7 @@ local function ekoSnapshotLastOnline()
     local days = db.ekoDaily or {}
     db.ekoDaily = days
     local roster = GetNumGuildMembers() or 0
+    wipe(dayKeys)
     for i = 1, roster do
         local name, rankName, rankIndex, level, _, zone, _, _, isOnline, _, classFile = GetGuildRosterInfo(i)
         if name then
@@ -820,17 +822,18 @@ local function ekoSnapshotLastOnline()
                     seen = now - hours * 3600
                 end
             end
-            local e = store[short] or {}
-            store[short] = e
+            local e = store[short]
+            if not e then e = {}; store[short] = e end
             if seen then e.lastOnline = seen end
             e.rank, e.rankIndex, e.level, e.class = rankName, rankIndex, level, classFile
             -- Last known zone: only written while the member is online, so it holds the last place they were seen.
             if isOnline and zone and zone ~= "" then e.zone, e.zoneAt = zone, now end
             -- EKO patch: the day each member was last seen, for the Activity % card.
             if seen and seen >= now - 30 * 86400 then
-                local key = date("!%Y-%m-%d", seen)
-                local rec = days[key] or { active = 0, total = 0, who = {} }
-                days[key] = rec
+                local dayN = math.floor(seen / 86400)
+                local key = dayKeys[dayN]
+                if not key then key = date("!%Y-%m-%d", seen); dayKeys[dayN] = key end
+                if not rec then rec = { active = 0, total = 0, who = {} }; days[key] = rec end
                 if not rec.who[short] then rec.who[short] = true; rec.active = rec.active + 1 end
                 rec.total = math.max(rec.total, roster)
             end

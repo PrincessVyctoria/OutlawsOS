@@ -279,6 +279,8 @@ local function handleCommand(msg)
         end
     elseif msg == "cleanup" then
         if GuildOS.OldData then GuildOS.OldData:Show() end
+    elseif msg == "interests" or msg == "interest" then
+        if GuildOS.Interests then GuildOS.Interests:Open() end
     elseif msg == "claim" then
         if GuildOS.BountyClaim then GuildOS.BountyClaim:Open() end
     elseif msg == "problem" or msg == "bug" or msg == "problem inbox" then
