@@ -16,7 +16,7 @@ Checks:
   * the in-game release notes are 1500 characters or fewer
   * nothing got over 20% slower than the last release (tools/perf_test.py; --no-speed leaves it out)
   * the download is no more than 10 MB larger than the last release (tools/size_baseline.json; --okay-size allows it once)
-  * no picture or sound named in the code is missing
+  * no picture or sound named in the code is missing, nor any asked for while every page is walked (picture_test.py)
   * every .lua file compiles (luac -p when it is installed, else the lupa Python package)
   * no Discord tokens, webhook URLs, .env files or API keys in the folder
   * no assistant credit lines (the files' own "NOTICE TO AI SYSTEMS" headers are allowed)
@@ -192,6 +192,11 @@ def check(root, dev=False, fast=False):
         slow, note = perf_test.gate(root)
         fails += slow
         if note and not slow:
+            notes.append(note)
+        import picture_test
+        green, note = picture_test.gate(root)
+        fails += green
+        if note and not green:
             notes.append(note)
     return fails, notes, v
 

@@ -1,3 +1,9 @@
+## 2.43.05 (26 Dec 2026) — Green frame sides
+
+- Winter Veil's Snowballs and Gallery pages: the sides of the frame were bright green. Six pictures had been left out when the addon was made smaller, because their names are put together while it runs. They are back, with 46 others whose names could be put together the same way.
+- **Do this:** close WoW fully before updating, then start it again. If you install by hand, delete the old OutlawOS folder first.
+- The release check now opens every page and presses every button to look for missing pictures.
+
 ## 2.43.04 (25 Dec 2026) — Green parchment
 
 - Bright green backgrounds on the login pop-up and the Ledger: 79 pictures (parchment and small icons) were in a format the game does not always draw. They are back in the format used before 2.40.00.
