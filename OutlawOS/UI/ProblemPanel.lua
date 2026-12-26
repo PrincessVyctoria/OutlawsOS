@@ -78,7 +78,7 @@ local function buildReport(p)
     p.where = fs(p, "", 12, SOFT); p.where:SetPoint("TOPLEFT", 0, -94)
     p.box = UI:CreateTextArea(p, W - 48, 76, { max = P.TEXT_MAX, counter = true, placeholder = "One or two sentences: what you clicked, and what you saw." })
     p.box:SetPoint("TOPLEFT", 0, -116)
-    p.shot = wide(fs(p, "Have a screenshot? It can't be sent from here. Post it in the known bugs channel on Discord.", 11, SOFT), W - 48)
+    p.shot = wide(fs(p, "Have a screenshot? It can't be sent from here. Post it in the OutlawOS Feedback channel on Discord.", 11, SOFT), W - 48)
     p.shot:SetPoint("TOPLEFT", 0, -198)
 
     p.hits = CreateFrame("Frame", nil, p); p.hits:SetPoint("TOPLEFT", 0, -222); p.hits:SetPoint("TOPRIGHT", 0, -222); p.hits:SetHeight(1)
@@ -380,24 +380,39 @@ end
 ----------------------------------------------------------------------
 function P:AttachIcon(f)
     local b = CreateFrame("Button", nil, f)
-    b:SetSize(24, 24); b:SetPoint("BOTTOMRIGHT", -30, 5)
+    -- The bug and its words are one button (2.43.06): the words stand to the left of it, away from the corner's grip.
+    local SIZE, GAP = artOn() and 30 or 24, 5
+    b:SetHeight(SIZE); b:SetPoint("BOTTOMRIGHT", -28, 5)
     b:SetFrameLevel(f:GetFrameLevel() + 60)
-    local t = b:CreateTexture(nil, "ARTWORK"); t:SetTexture("Interface\\AddOns\\OutlawOS\\Media\\pr_bug"); t:SetAllPoints()
-    local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetTexture("Interface\\AddOns\\OutlawOS\\Media\\pr_bug"); hl:SetAllPoints(); hl:SetBlendMode("ADD"); hl:SetAlpha(0.4)
-    b.n = fs(b, "", 11, ORANGE, nil, "CENTER"); b.n:SetPoint("BOTTOMRIGHT", b, "TOPLEFT", 8, -10)
+    local t = b:CreateTexture(nil, "ARTWORK"); t:SetTexture("Interface\\AddOns\\OutlawOS\\Media\\pr_bug"); t:SetSize(SIZE, SIZE); t:SetPoint("RIGHT")
+    local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetTexture("Interface\\AddOns\\OutlawOS\\Media\\pr_bug"); hl:SetAllPoints(t); hl:SetBlendMode("ADD"); hl:SetAlpha(0.4)
+    b.words = fs(b, "Report a Bug", 14, GOLD, "serifBold", "RIGHT"); b.words:SetPoint("RIGHT", t, "LEFT", -GAP, 0)
+    b.words:SetWordWrap(false); b.words:SetShadowOffset(1, -1); b.words:SetShadowColor(0, 0, 0, 1)
+    -- In a window too narrow for them beside the motto's plate, or without the guild's art, the bug stands alone.
+    local function fit()
+        local w = GAP + math.ceil(math.max(60, b.words:GetStringWidth() or 0))
+        local room = artOn() and (f:GetWidth() or 0) / 2 - 294 - 28 - SIZE >= w + 8
+        b.words:SetShown(room and true or false)
+        b:SetWidth(SIZE + (room and w or 0))
+    end
+    local foot = f.footer or f
+    foot:HookScript("OnSizeChanged", fit)   -- the footer is as wide; the window's own handler is replaced later
+    fit()
+    b.n = fs(b, "", 11, ORANGE, nil, "CENTER"); b.n:SetPoint("BOTTOMRIGHT", t, "TOPLEFT", 9, -11)
     function b:Count()
         local n = GuildOS:InEKO() and P:NewCount() or 0
         self.n:SetText(n > 0 and n or "")
     end
     b:SetScript("OnClick", function() if P.win and P.win:IsShown() then P.win:Hide() else P:Open() end end)
     b:SetScript("OnEnter", function(self)
+        self.words:SetTextColor(1, 1, 1)
         GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
-        GameTooltip:AddLine("Report a problem", 0.98, 0.82, 0.45)
+        GameTooltip:AddLine("Report a Bug", 0.98, 0.82, 0.45)
         GameTooltip:AddLine("Something broken, laggy or confusing on this page? Or an idea? Tell us here.", 1, 1, 1, true)
         GameTooltip:Show()
     end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:SetScript("OnLeave", function(self) self.words:SetTextColor(GOLD[1], GOLD[2], GOLD[3]); GameTooltip:Hide() end)
     P.onChange.icon = function() if f:IsShown() then b:Count() end end
-    f:HookScript("OnShow", function() GuildOS:SafeCall(b.Count, b) end)
+    f:HookScript("OnShow", function() fit(); GuildOS:SafeCall(b.Count, b) end)
     return b
 end

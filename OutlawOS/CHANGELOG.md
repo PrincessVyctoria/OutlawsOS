@@ -1,3 +1,8 @@
+## 2.43.06 (26 Dec 2026) — Report a Bug
+
+- The bug in the window's corner is a quarter larger and says "Report a Bug" beside it. The words are part of the button. In a very narrow window the bug stands alone.
+- Its window now says to post screenshots in the OutlawOS Feedback channel on Discord.
+
 ## 2.43.05 (26 Dec 2026) — Green frame sides
 
 - Winter Veil's Snowballs and Gallery pages: the sides of the frame were bright green. Six pictures had been left out when the addon was made smaller, because their names are put together while it runs. They are back, with 46 others whose names could be put together the same way.
