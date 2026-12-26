@@ -31,24 +31,6 @@ def blp(rgba, solid):
     return head + data
 
 
-def blp256(rgba, solid):
-    """The other kind the game reads: 256 colours chosen for this picture, a byte a pixel, and another for how solid it
-    is. For light parchment, which DXT tints, and for small sharp art."""
-    h, w = rgba.shape[:2]
-    rgb = rgba[..., :3].copy()
-    if not solid and (rgba[..., 3] > 0).any():
-        rgb[rgba[..., 3] == 0] = np.median(rgb[rgba[..., 3] > 0], axis=0).astype(np.uint8)
-    im = Image.fromarray(rgb)
-    pal = im.quantize(256, method=Image.Quantize.MEDIANCUT, kmeans=3)
-    idx = np.asarray(im.quantize(palette=pal, dither=Image.Dither.FLOYDSTEINBERG))
-    c = np.array((pal.getpalette() + [0] * 768)[:768], np.uint8).reshape(256, 3)
-    data = idx.tobytes() + (b"" if solid else rgba[..., 3].tobytes())
-    head = b"BLP2" + struct.pack("<I4B2I", 1, 1, 0 if solid else 8, 0 if solid else 8, 0, w, h)
-    head += struct.pack("<16I", 148 + 1024, *[0] * 15) + struct.pack("<16I", len(data), *[0] * 15)
-    head += b"".join(bytes((int(x[2]), int(x[1]), int(x[0]), 255)) for x in c)
-    return head + data, np.dstack([c[idx], rgba[..., 3]])
-
-
 def looks(a, page):
     al = a[..., 3:].astype(np.float32) / 255
     return a[..., :3].astype(np.float32) * al + page * (1 - al)
@@ -111,9 +93,7 @@ def main():
                 new = blp(a, solid)
                 back = np.asarray(Image.open(io.BytesIO(new)).convert("RGBA"))
                 db, patch = compare(a, back)
-                if not (db >= least and patch <= 36 and not tinted(a, back)):
-                    new, back = blp256(a, solid)
-                    db, patch = compare(a, back)
+                # The 256-colour kind of .blp is left out on purpose: the game drew it bright green (2.43.04).
                 if db >= least and patch <= 36 and not tinted(a, back):
                     size, done = len(new), done + 1
                     if not check:

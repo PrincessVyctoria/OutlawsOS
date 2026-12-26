@@ -1,3 +1,9 @@
+## 2.43.04 (25 Dec 2026) — Green parchment
+
+- Bright green backgrounds on the login pop-up and the Ledger: 79 pictures (parchment and small icons) were in a format the game does not always draw. They are back in the format used before 2.40.00.
+- **Do this:** close WoW fully before updating, then start it again. If you install by hand, delete the old OutlawOS folder first.
+- The release check now stops a version with a picture of that kind.
+
 ## 2.43.03 (25 Dec 2026) — Green spots on Challenges
 
 - The Shop's Challenges tab: the coin and the progress bar's background asked for pictures under names that do not exist, which the game draws bright green.

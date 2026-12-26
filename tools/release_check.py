@@ -133,12 +133,13 @@ def scan(root):
 
 def missing_pictures(root):
     """Files of the addon named in full in the code but not in it (the game draws those bright green)."""
-    have = set()
+    have, out = set(), set()
     for d, _, fs in os.walk(root):
         for x in fs:
+            if x.lower().endswith(".blp") and open(os.path.join(d, x), "rb").read(9)[8:] != b"\x02":
+                out.add("%s is a .blp of a kind the game may draw bright green: ship it as .tga" % x)
             r = os.path.relpath(os.path.join(d, x), root).replace(os.sep, "/").lower()
             have.add(r); have.add(os.path.splitext(r)[0])
-    out = set()
     for d, _, fs in os.walk(root):
         for x in fs:
             if not x.endswith(".lua"):

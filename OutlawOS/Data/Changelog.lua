@@ -5,8 +5,9 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "2.43.03",
-    text = [[- Fixed bright green spots on the Challenges tab.
+    version = "2.43.04",
+    text = [[- Fixed bright green backgrounds on the login pop-up and the Ledger. Restart WoW fully after updating.
+- Fixed bright green spots on the Challenges tab.
 - Festive music stops before a dungeon loads, so the dungeon can play its own.
 - Fixed an error that could show up near boss fights.
 - Much lighter: Settings, waiting in the background and My Toon effects.
@@ -23,6 +24,5 @@ GuildOS.RELEASE_NOTES = {
 Christmas gift: log in on Christmas Day for 250 Marks and five Winter Veil crates (Shop > Inventory).
 The Now tab puts what matters to your rank first. Leadership can click "Showing" to see it as any rank.
 Much smaller: under 100 MB on disk instead of over 500. Delete your old OutlawOS folder before you put this one in, then fully restart WoW.
-Officers: the weekly backup no longer freezes the game after login.
-Smaller saved data. The cleanup window (Settings > Data and support) finds more old data, and opens by itself when a lot has gathered. Nothing goes unless you say so.]],
+Officers: the weekly backup no longer freezes the game after login.]],
 }
