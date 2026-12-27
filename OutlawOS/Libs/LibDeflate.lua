@@ -2362,7 +2362,13 @@ local function CreateReader(input_string)
     cache = (cache - cache % rshift_mask) / rshift_mask
   end
 
-  return ReadBits, ReadBytes, Decode, ReaderBitlenLeft, SkipToByteBoundary
+  -- OutlawOS: the same reader for the next string.
+  local function Reset(new_input)
+    input, input_strlen = new_input, #new_input
+    input_next_byte_pos, cache_bitlen, cache = 1, 0, 0
+  end
+
+  return ReadBits, ReadBytes, Decode, ReaderBitlenLeft, SkipToByteBoundary, Reset
 end
 
 -- Create a deflate state, so I can pass in less arguments to functions.
@@ -2377,9 +2383,20 @@ end
 -- (one very large message) is let go rather than kept.
 local shared_buffer = {}
 local SHARED_BUFFER_KEEP = 32768
+-- And one reader with its state (2.46.01): they were made again for every message, 1.4 KB each time.
+local shared_state
 
 local function CreateDecompressState(str, dictionary)
-  local ReadBits, ReadBytes, Decode, ReaderBitlenLeft, SkipToByteBoundary =
+  if not dictionary and shared_state then
+    local state = shared_state
+    shared_state = nil   -- taken, as the buffer is
+    state.Reset(str)
+    state.buffer = shared_buffer
+    shared_buffer = {}
+    state.buffer_size, state.max_out, state.out_bytes = 0, nil, nil
+    return state
+  end
+  local ReadBits, ReadBytes, Decode, ReaderBitlenLeft, SkipToByteBoundary, Reset =
     CreateReader(str)
   local buffer
   if dictionary then
@@ -2394,6 +2411,7 @@ local function CreateDecompressState(str, dictionary)
     Decode = Decode,
     ReaderBitlenLeft = ReaderBitlenLeft,
     SkipToByteBoundary = SkipToByteBoundary,
+    Reset = Reset,
     buffer_size = 0,
     buffer = buffer,
     result_buffer = {},
@@ -2406,6 +2424,12 @@ end
 local function ReleaseDecompressState(state)
   if state.shared and (state.buffer_size or 0) <= SHARED_BUFFER_KEEP and not state.out_bytes then
     shared_buffer = state.buffer
+  end
+  if state.shared then
+    state.buffer = nil
+    _wipe(state.result_buffer)
+    state.Reset("")   -- the message is not kept
+    shared_state = state
   end
 end
 
@@ -2774,11 +2798,11 @@ local function DecompressDeflateInternal(str, dictionary, max_out)
   local state = CreateDecompressState(str, dictionary)
   state.max_out = max_out
   local ok, result, status = pcall(Inflate, state)
+  local bitlen_left = state.ReaderBitlenLeft()
   ReleaseDecompressState(state)
   if not ok then error(result, 0) end
   if not result then return nil, status end
 
-  local bitlen_left = state.ReaderBitlenLeft()
   local bytelen_left = (bitlen_left - bitlen_left % 8) / 8
   return result, bytelen_left
 end

@@ -25,6 +25,50 @@ LoginSync.heard = {}         -- [sender] = GetTime() of their last "have"
 LoginSync.heardMore = {}     -- [sender] = true when it also told their bans, audit lines and events
 LoginSync.FEW = 8
 
+-- 2.46.01: answers by whisper. A login used to be answered on the guild channel: everybody online sent their own data
+-- and the officers what was missed, and everybody online unpacked all of it, for one person. An asker who says w = 1
+-- is answered by whisper instead: each member's own data from each member, and the shared records from the one officer
+-- the asker names, who tells the guild with one small "got" that it is taken care of. An older client, or a crowd of
+-- askers at once, is still answered on the guild channel.
+LoginSync.DIRECT_MAX = 4      -- more askers than this at once: one answer for the guild
+LoginSync.TRUST_FOR = 300     -- seconds an officer I named may send me officers' records by whisper
+LoginSync.SETTLED = 150       -- seconds online before this client answers for the others
+LoginSync.MIN_DIRECT = "2.46.1"
+LoginSync.direct, LoginSync.got, LoginSync.named = {}, {}, {}
+local bornAt = GetTime and GetTime() or 0
+local function low(n) return type(n) == "string" and (n:match("^([^-]+)") or n):lower() or "?" end
+-- WoW: Forever only, where a name is one person: elsewhere a namesake of another realm could whisper as a guildmate.
+function LoginSync:CanDirect() return not GuildOS:RealmBound() end
+function LoginSync:SettledNow() return GetTime() - bornAt >= self.SETTLED end
+-- The askers to whisper to, or nil when the guild channel has to answer.
+function LoginSync:Direct(askers)
+    if not self:CanDirect() or not askers then return nil end
+    local list, t = {}, GetTime()
+    for name in pairs(askers) do
+        local at = self.direct[name]
+        if not at or t - at > self.HELD_FOR or #list >= self.DIRECT_MAX then return nil end
+        list[#list + 1] = name
+    end
+    return list[1] and list or nil
+end
+-- Has an officer said they look after this asker (or all of these), since `since`?
+function LoginSync:GotFor(who, since)
+    if type(who) == "table" then
+        for name in pairs(who) do if not self:GotFor(name, since) then return false end end
+        return true
+    end
+    local at = self.got[low(who)]
+    return at ~= nil and at >= (since or 0)
+end
+-- May this sender whisper officers' records to me? Only the officer I named, for a few minutes after I asked.
+function LoginSync:Expected(sender)
+    local at = self.named[low(sender)]
+    return at ~= nil and GetTime() - at <= self.TRUST_FOR and self:CanDirect() and GuildOS:IsOfficerByName(sender) or false
+end
+function LoginSync:IsGuildmateWhisper(sender)
+    return self:CanDirect() and type(sender) == "string" and GuildOS:IsGuildmate(GuildOS:KeyOfRosterName(sender)) or false
+end
+
 -- A number for a text and a time; the sum over a table does not depend on its order.
 local byte = string.byte
 local function hash(s, h)
@@ -81,7 +125,17 @@ function LoginSync:Ask()
     if self._askedAt and t - self._askedAt < self.ASK_GAP then return end
     self._askedAt = t
     local mine = self:Mine()
-    mine.to = GuildOS.SyncService:PickOne(true)
+    local E = GuildOS.EKO
+    if self:CanDirect() then
+        mine.w = 1
+        mine.c = not (E and E._gotListAt) and 1 or nil   -- nobody has handed me the check-in lists yet
+        if GuildOS:IsOfficer() and GuildOS.TrialTracker and GuildOS.TrialTracker.Digest then mine.t = GuildOS.TrialTracker:Digest() end
+        mine.to = GuildOS.SyncService:PickOne(true, self.MIN_DIRECT)
+    end
+    -- One on an older version, or whose version I last heard before they updated, may be named too: it says itself
+    -- whether it whispers.
+    mine.to = mine.to or GuildOS.SyncService:PickOne(true)
+    if mine.to and mine.w then self.named[low(mine.to)] = t end
     GuildOS.SyncService:Publish("loginsync", "have", mine, { priority = "BULK" })
 end
 
@@ -123,12 +177,37 @@ function LoginSync.LacksRecord(have, kind, rec, merges)
     return merges and type(have.u) == "table" and have.u[kind] ~= hash(tostring(rec.by)) or false
 end
 
+-- Which of the leaders' records an officer who has just logged in holds newer than I do: { kind = 1 }.
+function LoginSync:Wants(have)
+    local db = GuildOS.EKO and GuildOS.EKO.DB and GuildOS.EKO:DB()
+    local out, merges = {}, GuildOS.EKO and GuildOS.EKO.SharedMerge or {}
+    for kind, rev in pairs(type(have.m) == "table" and have.m or {}) do
+        local rec = db and db.shared and db.shared[kind]
+        local ours = type(rec) == "table" and tonumber(rec.rev) or 0
+        rev = tonumber(rev) or 0
+        if rev > ours or rev == ours and merges[kind] and type(have.u) == "table" and have.u[kind] ~= hash(tostring(rec and rec.by)) then out[kind] = 1 end
+    end
+    return out
+end
+
 function LoginSync:OnHave(sender, have)
     if type(have) ~= "table" then return end
     local t = GetTime()
     self.heard[sender] = t
     self.heardMore[sender] = type(have.e) == "table" and type(have.n) == "table" and type(have.l) == "table" or nil
+    self.direct[sender] = have.w == 1 and t or nil
     if not GuildOS:IsOfficer() then return end
+    local mine = have.w == 1 and low(have.to) == low(GuildOS.Compat.PlayerName()) and self:CanDirect()
+        and self:SettledNow()
+    if mine then
+        have.direct = sender
+        self.answering = self.answering or {}
+        self.answering[sender] = true   -- my own check-in brings them the release notes (EKO:AnswerRequest)
+        self.got[low(sender)] = t
+        GuildOS.SyncService:Publish("loginsync", "got", { n = low(sender), w = self:Wants(have) }, { priority = "NORMAL" })
+    end
+    -- What another officer has taken on is left to them.
+    local function theirs() return not mine and self:GotFor(sender, t) end
     local officer = GuildOS:IsOfficerByName(sender)
     -- The officer it names sends within a few seconds, a piece at a time; the others wait and send what is still missing.
     local k = 0
@@ -138,13 +217,13 @@ function LoginSync:OnHave(sender, have)
         return w
     end
     GuildOS.Compat.After(wait(), function()
-        if GuildOS.CommSystem then GuildOS.CommSystem:BroadcastAltLinks(t, have.a or {}) end
+        if GuildOS.CommSystem and not theirs() then GuildOS.CommSystem:BroadcastAltLinks(t, have.a or {}, have.direct) end
     end)
     if self.heardMore[sender] then
         for _, name in ipairs({ "BanList", "RosterLog", "Calendar", "ThankYou" }) do
             local mod = GuildOS[name]
             if mod and mod.Backfill then
-                GuildOS.Compat.After(wait(), function() GuildOS:SafeCall(mod.Backfill, mod, t, have) end)
+                GuildOS.Compat.After(wait(), function() if not theirs() then GuildOS:SafeCall(mod.Backfill, mod, t, have) end end)
             end
         end
     end
@@ -152,14 +231,24 @@ function LoginSync:OnHave(sender, have)
     if EKO and EKO.SendRecords then
         local at = GetServerTime()
         GuildOS.Compat.After(wait(), function()
-            EKO:SendRecords(at, have, officer)
+            if not theirs() then EKO:SendRecords(at, have, officer) end
         end)
+    end
+    if mine and have.c and EKO and EKO.ShareList then
+        GuildOS.Compat.After(wait(), function() GuildOS:SafeCall(EKO.ShareList, EKO, sender) end)
+    end
+    if mine and officer and type(have.t) == "table" and GuildOS.TrialTracker then
+        GuildOS.Compat.After(wait(), function() GuildOS:SafeCall(GuildOS.TrialTracker.SendMissing, GuildOS.TrialTracker, have.t, sender) end)
     end
 end
 
 if GuildOS.SyncService then
     GuildOS.SyncService.GUILD_ONLY_DOMAINS.loginsync = true
     GuildOS.SyncService:On("loginsync", function(env, sender)
-        if env.act == "have" then LoginSync:OnHave(sender, env.data) end
+        if env.act == "have" then LoginSync:OnHave(sender, env.data)
+        elseif env.act == "got" and type(env.data) == "table" and GuildOS:IsOfficerByName(sender) then
+            LoginSync.got[low(env.data.n)] = GetTime()
+            if low(env.data.n) == low(GuildOS.Compat.PlayerName()) then LoginSync.want = type(env.data.w) == "table" and env.data.w or nil end
+        end
     end)
 end

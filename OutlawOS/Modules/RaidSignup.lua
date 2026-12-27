@@ -407,6 +407,20 @@ local function countSignups()
     for _, e in pairs(store() or {}) do if not e.removed then n = n + 1 end end
     return n
 end
+-- 2.46.01: what this client holds, a sum over each of SUMS groups of names: an answer leaves out the groups that are the
+-- same. An asker before it says nothing and gets the whole list, as before.
+local SUMS = 16
+local function groupOf(name) return GuildOS.LoginSync.Hash(name) % SUMS + 1 end
+local function sums()
+    local out = {}
+    for i = 1, SUMS do out[i] = 0 end
+    for name, e in pairs(store() or {}) do
+        local g = groupOf(name)
+        out[g] = (out[g] + GuildOS.LoginSync.Hash(name) + (tonumber(e.rev) or 0)) % 2147483647
+    end
+    return out
+end
+local function ask(since) publish("ask", { since = since, h = GuildOS.LoginSync and sums() or nil }, "NORMAL") end
 local lastAsk = 0
 function RS:AskForList()
     if not IsInGuild() then return false end
@@ -417,7 +431,7 @@ function RS:AskForList()
     end
     lastAsk = t
     local before = countSignups()
-    publish("ask", { since = 0 }, "NORMAL")
+    ask(0)
     GuildOS:Print("Raid sign-ups: asking the guild for the full list. Any member who is online and has it answers within a few seconds.")
     C_Timer.After(14, function()
         GuildOS:SafeCall(function()
@@ -432,7 +446,7 @@ function RS:AskForList()
     return true
 end
 
-local askedAt, ansSeen = {}, {}
+local askedAt, ansSeen, saidAt = {}, {}, {}   -- saidAt: when the guild last heard each entry, and which revision
 local function isResponder(name)
     local CM = GuildOS.CoreManager
     return GuildOS:IsOfficerByName(name) or (CM and CM.IsRaidLeaderByName and CM:IsRaidLeaderByName(name)) or false
@@ -466,6 +480,7 @@ if GuildOS.SyncService then
                 if type(row) == "table" then
                     local e = clean(row, type(row.name) == "string" and row.name:sub(1, 24) or nil, true)
                     if e and short(e.name) == e.name then
+                        if isResponder(sender) then saidAt[e.name] = { t = GetTime(), rev = e.rev or 0 } end
                         local ok = trusted or (not e.removed and e.name ~= me and not s0[e.name])
                         if ok and put(e) then any = true end
                     end
@@ -500,8 +515,17 @@ if GuildOS.SyncService then
                 GuildOS:SafeCall(function()
                     if not responder and (ansSeen[who] or 0) >= t then return end
                     local s, newer = store(), {}
-                    for _, e in pairs(s or {}) do
-                        if (e.rev or 0) > since and not (e.removed and not responder) then newer[#newer + 1] = e end
+                    local theirs = type(d.h) == "table" and #d.h == SUMS and d.h
+                    local mine = theirs and sums()
+                    local function said(e)   -- another officer has just sent this very entry
+                        local x = saidAt[e.name]
+                        return x and x.t >= t and x.rev >= (e.rev or 0)
+                    end
+                    for name, e in pairs(s or {}) do
+                        if (e.rev or 0) > since and not (e.removed and not responder) and not said(e) then
+                            local g = theirs and groupOf(name)
+                            if not g or theirs[g] ~= mine[g] then newer[#newer + 1] = e end
+                        end
                     end
                     if #newer == 0 then return end
                     table.sort(newer, function(a, b) return a.rev < b.rev end)
@@ -510,7 +534,10 @@ if GuildOS.SyncService then
                         if #batch == 0 then return end
                         local out = batch
                         n = n + 1
-                        C_Timer.After((n - 1) * 1.5, function() publish("ans", { list = out, to = who }, "BULK") end)
+                        C_Timer.After((n - 1) * 1.5, function()
+                            for i = #out, 1, -1 do if said(out[i]) then table.remove(out, i) end end
+                            if out[1] then publish("ans", { list = out, to = who }, "BULK") end
+                        end)
                         batch = {}
                     end
                     for i = 1, math.min(#newer, 120) do
@@ -539,10 +566,10 @@ ev:SetScript("OnEvent", function()
             -- An officer or raid leader asks for the whole list, and once more a few minutes later for
             -- anyone who was still logging in: they are the ones who have to end up with every name.
             local lead = isResponder(UnitName("player"))
-            publish("ask", { since = lead and 0 or newest }, "NORMAL")
+            ask(lead and 0 or newest)
             if lead then
                 C_Timer.After(180, function()
-                    GuildOS:SafeCall(function() publish("ask", { since = 0 }, "NORMAL") end)
+                    GuildOS:SafeCall(function() ask(0) end)
                 end)
             end
         end)

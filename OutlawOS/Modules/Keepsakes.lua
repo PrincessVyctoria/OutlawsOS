@@ -703,7 +703,7 @@ function K:EggEarn(id)
     return true
 end
 -- Say which secrets I have (a few seconds after login, and to anyone who asks)
-function K:PublishEggs()
+function K:PublishEggs(to)
     local e = E()
     local db = e and e.DB and e:DB()
     local mine = db and type(db.eggs) == "table" and me() and db.eggs[me():lower()]
@@ -711,7 +711,7 @@ function K:PublishEggs()
     if not (S and type(mine) == "table" and next(mine)) then return end
     local list = {}
     for id, at in pairs(mine) do if K.BY_ID[id] and K.BY_ID[id].egg then list[id] = at end end
-    pcall(S.Publish, S, "keepsake", "eggs", { list = list }, { priority = "BULK" })
+    pcall(S.Publish, S, "keepsake", "eggs", { list = list }, { priority = "BULK", target = to })
 end
 
 function K:Awards()
@@ -940,13 +940,13 @@ function K:ShowcaseOf(name)
 end
 
 local SYNC = "keepsake"
-function K:PublishPins()
+function K:PublishPins(to)   -- `to` (2.46.01): whispered to that asker
     local S = GuildOS.SyncService
     if not S then return end
     local pins = {}
     for _, id in ipairs(self:Pins()) do if K.BY_ID[id] then pins[#pins + 1] = id end end
-    self.lastPub = GetTime and GetTime() or 0
-    S:Publish(SYNC, "pins", { pins = pins }, { priority = "BULK" })
+    if not to then self.lastPub = GetTime and GetTime() or 0 end
+    S:Publish(SYNC, "pins", { pins = pins }, { priority = "BULK", target = to })
 end
 function K:PublishPinsSoon()
     if self.pubPending then return end
@@ -991,6 +991,13 @@ function K:OnSync(env, sender)
             end
         end
         if env.act == "gift" then return end
+    end
+    if env.act == "pull" and type(env.data) == "table" and env.data.w == 1 and GuildOS.LoginSync and GuildOS.LoginSync:CanDirect() then
+        C_Timer.After(3 + math.random() * 15, function()
+            if #self:Pins() > 0 then pcall(self.PublishPins, self, sender) end
+            pcall(self.PublishEggs, self, sender)
+        end)
+        return
     end
     if env.act == "pull" then
         if not self.eggPubAt or (GetTime() - self.eggPubAt) > 120 then
@@ -1181,7 +1188,7 @@ function K:Initialize()
         C_Timer.After(25 + math.random() * 20, function()
             if #K:Pins() > 0 then pcall(K.PublishPins, K) end
             pcall(K.PublishEggs, K)
-            pcall(S.Publish, S, SYNC, "pull", {}, { priority = "BULK" })
+            pcall(S.Publish, S, SYNC, "pull", { w = GuildOS.LoginSync and GuildOS.LoginSync:CanDirect() and 1 or nil }, { priority = "BULK" })
         end)
     end
 end

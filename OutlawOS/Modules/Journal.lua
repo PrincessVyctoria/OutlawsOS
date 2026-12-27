@@ -114,7 +114,7 @@ function Journal:Initialize()
     end
     Compat.After(SNAP_DELAY, function() Journal:Snap() end)
     -- An add that went to nobody who uploads, or was lost on the way, is not lost for good (#327).
-    if not self.ticker then self.ticker = Compat.NewTicker(SNAP_EVERY, function() Journal:Snap() end) end
+    if not self.ticker then self.ticker = Compat.NewTicker(SNAP_EVERY, function() Journal:Snap(nil, true) end) end
 end
 
 -- Oldest out first: past 30 days, then past 1,000.
@@ -196,7 +196,10 @@ end
 
 -- My own entries of the last week, again, for whoever was offline when they happened or missed them:
 -- at login and every ten minutes after. Each receiver keeps an entry once, by its id.
-function Journal:Snap()
+-- 2.46.01: the ticker sends the same list again only half an hour later; each copy costs every guildmate an unpacking.
+-- `to`: whispered to somebody who has just logged in.
+Journal.SAME_AGAIN = 1800
+function Journal:Snap(to, ticker)
     -- The ticker outlives the login: a guild joined, left or changed since then, or the journal switched
     -- off, says nothing to anyone (#150).
     if not GuildOS:IsOnGuildDB() or not GuildOS:IsFeatureEnabled("journal") then return end
@@ -204,7 +207,12 @@ function Journal:Snap()
     for _, e in ipairs(entries()) do
         if GuildOS:LocalMemberKey(e.subjectKey) == key and e.at >= since then mine[#mine + 1] = e end
     end
-    if #mine > 0 and GuildOS.SyncService then GuildOS.SyncService:Publish("journal", "snap", { entries = mine }, SEND) end
+    if #mine == 0 or not GuildOS.SyncService then return end
+    if to then GuildOS.SyncService:Publish("journal", "snap", { entries = mine }, { priority = "BULK", target = to }) return end
+    local sig, t = #mine .. ":" .. tostring(mine[1].id) .. ":" .. tostring(mine[#mine].id) .. ":" .. tostring(mine[#mine].data and mine[#mine].data.bosses), GetTime()
+    if ticker and sig == self.snapSig and t - (self.snapAt or 0) < self.SAME_AGAIN then return end
+    self.snapSig, self.snapAt = sig, t
+    GuildOS.SyncService:Publish("journal", "snap", { entries = mine }, SEND)
 end
 
 function Journal:OnLevelUp(level)

@@ -816,11 +816,11 @@ function GuildBank:SnapshotPayload()
     return { tabs = tabs, nt = db.numTabs, m = db.moneyNow, mt = db.moneyTs }
 end
 
-function GuildBank:PublishSnapshot()
+function GuildBank:PublishSnapshot(to)
     if not GuildOS.SyncService then return end
     local s = state()
     s.lastPublish = now()
-    GuildOS.SyncService:Publish("gbank", "snap", self:SnapshotPayload(), { priority = "BULK" })
+    GuildOS.SyncService:Publish("gbank", "snap", self:SnapshotPayload(), { priority = "BULK", target = to })
 end
 
 -- Take, tab by tab, what is newer than ours from a picture someone shared. Returns whether
@@ -941,6 +941,12 @@ function GuildBank:OnSync(env, sender)
             -- Another officer answered as new as we would have: our answer is not needed.
             if s.reqAnswer and (GuildOS.Finite(data.mark) or 0) >= s.reqAnswer then s.reqAnswer = nil end
         end
+    elseif env.act == "done" then
+        if s.asked and sameName(s.asked, sender) then s.asked = nil end
+    elseif env.act == "ask" and env.whisper then
+        -- Just logged in myself: silence, and the guild is asked instead.
+        local LS = GuildOS.LoginSync
+        if LS and LS:SettledNow() then GuildOS.Compat.After(0.5 + math.random() * 2, function() GuildOS:SafeCall(GuildBank.AnswerOne, GuildBank, data, sender) end) end
     elseif env.act == "ask" then
         self:OnAsk(data, sender)
     end
@@ -960,7 +966,37 @@ end
 function GuildBank:Ask()
     if not (GuildOS.SyncService and IsInGuild() and self:Available()) then return end
     local ts, lt, rq = self:Marks()
-    GuildOS.SyncService:Publish("gbank", "ask", { ts = ts, lt = lt, rq = rq }, { priority = "BULK" })
+    -- 2.46.01: one officer is asked, by whisper, and answers by whisper. No answer in 40 seconds: the guild is asked, as before.
+    local LS, SS = GuildOS.LoginSync, GuildOS.SyncService
+    local one = LS and LS:CanDirect() and SS:PickOne(true, LS.MIN_DIRECT)
+    if one then
+        LS.named[one:lower()] = GetTime()
+        state().asked = one
+        SS:Publish("gbank", "ask", { ts = ts, lt = lt, rq = rq, nr = SS:GetRevision("gbankneed", "needs"), cr = SS:GetRevision("gbankclean", "marks"), w = 1 }, { priority = "BULK", target = one })
+        GuildOS.Compat.After(40, function()
+            if not state().asked then return end
+            state().asked = nil
+            local a, b, c = GuildBank:Marks()
+            SS:Publish("gbank", "ask", { ts = a, lt = b, rq = c }, { priority = "BULK" })
+        end)
+        return
+    end
+    SS:Publish("gbank", "ask", { ts = ts, lt = lt, rq = rq }, { priority = "BULK" })
+end
+
+-- Asked alone: everything newer than what they have, by whisper, and a word that that was all.
+function GuildBank:AnswerOne(data, to)
+    local SS = GuildOS.SyncService
+    local ts, lt, rq = self:Marks()
+    if ts > (GuildOS.Finite(data.ts) or 0) then self:PublishSnapshot(to) end
+    local theirLt = GuildOS.Finite(data.lt) or 0
+    if lt > theirLt + 3600 then self:PublishHistory(theirLt, to) end
+    if GuildOS:IsOfficer() then
+        if rq > (GuildOS.Finite(data.rq) or 0) then SS:Publish("gbank", "reqs", { req = self:Store().requests, mark = rq }, { priority = "BULK", target = to }) end
+        if SS:GetRevision("gbankneed", "needs") > (GuildOS.Finite(data.nr) or 0) then self:BroadcastNeeds(true, to) end
+        if GuildOS.GuildBankCleanup and SS:GetRevision("gbankclean", "marks") > (GuildOS.Finite(data.cr) or 0) then GuildOS.GuildBankCleanup:Broadcast(true, to) end
+    end
+    SS:Publish("gbank", "done", {}, { priority = "BULK", target = to })
 end
 
 -- Someone asked: answer, once a random wait passes with nobody else answering, with what is newer.
@@ -1010,7 +1046,7 @@ end
 
 -- The ledger since `since` (a little before, so the receiver can line it up), and the open and
 -- recent requests.
-function GuildBank:PublishHistory(since)
+function GuildBank:PublishHistory(since, to)
     local from = (since or 0) - MATCH_HOURS * 3600
     local streams, reads = {}, {}
     for _, e in ipairs(self:Store().ledger) do
@@ -1023,7 +1059,7 @@ function GuildBank:PublishHistory(since)
     for _, r in ipairs(reads) do
         while #r.list > HIST_MAX do table.remove(r.list, 1) end
     end
-    GuildOS.SyncService:Publish("gbank", "hist", { v = LEDGER_V, reads = reads }, { priority = "BULK" })
+    GuildOS.SyncService:Publish("gbank", "hist", { v = LEDGER_V, reads = reads }, { priority = "BULK", target = to })
 end
 
 ----------------------------------------------------------------------
@@ -1062,12 +1098,12 @@ function GuildBank:SetNeed(id, n, note)
     return true
 end
 
-function GuildBank:BroadcastNeeds(backfill)
+function GuildBank:BroadcastNeeds(backfill, to)
     if not (GuildOS:IsOfficer() and GuildOS.SyncService) then return end
     local SS = GuildOS.SyncService
     local rev = backfill and SS:GetRevision("gbankneed", "needs") or SS:NextRevision("gbankneed", "needs")
     if rev <= 0 then return end
-    SS:Publish("gbankneed", "snap", { needs = self:Store().needs }, { rev = rev, priority = "BULK" })
+    SS:Publish("gbankneed", "snap", { needs = self:Store().needs }, { rev = rev, priority = "BULK", target = to })
 end
 
 function GuildBank:OnNeedSync(env)

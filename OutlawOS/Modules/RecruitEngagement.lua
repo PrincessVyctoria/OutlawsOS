@@ -340,10 +340,10 @@ end
 -- Derive and broadcast this client's compact self-report over GUILD.
 -- Answered from CommSystem:HandleRequest (login + periodic pull), so an
 -- officer logging in converges on a fresh picture. Small; no throttle need.
-function RecruitEngagement:BroadcastStats()
+function RecruitEngagement:BroadcastStats(to)   -- `to` (2.46.01): whispered to that officer
     if not GuildOS.CommSystem or not IsInGuild() then return end
     GuildOS.CommSystem:SendMessage(GuildOS.CommSystem.MSG_TYPES.RECRUIT_STATS,
-        LibSerialize:Serialize(self:_OwnPacket(time())))
+        LibSerialize:Serialize(self:_OwnPacket(time())), to)
 end
 
 -- What is kept of a report: lists of nothing but zeros and an empty week before stay out (2.38.00). Most members post
@@ -365,7 +365,7 @@ end
 -- ever file under their own name. Accepted only over GUILD. Only officers
 -- store (members drop it). Every number is clamped in _SanitizeStats.
 function RecruitEngagement:HandleStats(sender, data, channel)
-    if channel ~= "GUILD" then return end
+    if channel ~= "GUILD" and not (channel == "WHISPER" and GuildOS.LoginSync and GuildOS.LoginSync:IsGuildmateWhisper(sender)) then return end
     if not sender then return end
     if not (GuildOS.IsOfficer and GuildOS:IsOfficer()) then return end
     local ok, p = LibSerialize:Deserialize(data)

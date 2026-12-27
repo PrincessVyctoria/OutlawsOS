@@ -206,7 +206,7 @@ end
 function RosterLog:OnSync(env)
     if env.act == "add" and env.data and env.data.evt then
         local id = env.data.evt.id
-        if id then   -- heard from another officer: Backfill leaves it to them
+        if id and not env.whisper then   -- heard from another officer: Backfill leaves it to them
             if not self._heard or (self._heardN or 0) > 500 then self._heard, self._heardN = {}, 0 end
             if not self._heard[id] then self._heardN = self._heardN + 1 end
             self._heard[id] = GetTime()
@@ -596,10 +596,10 @@ if hooksecurefunc then
     end
 end
 
-function RosterLog:_Publish(evt)
+function RosterLog:_Publish(evt, to)
     if not GuildOS.SyncService or not GuildOS:IsOfficer() then return end
     -- broadcast; convergence is by id-dedup on receipt (no rev, no ACK).
-    GuildOS.SyncService:Publish("audit", "add", { evt = evt })
+    GuildOS.SyncService:Publish("audit", "add", { evt = evt }, { target = to })
 end
 
 -- Cold-sync backfill: re-broadcast the last BACKFILL_N audit events so an
@@ -621,7 +621,7 @@ function RosterLog:Backfill(since, have)
         for i = 1, #recent do
             local id = recent[i].id
             local at = id and since and self._heard and self._heard[id]
-            if id and not have.l[GuildOS.LoginSync.Hash(id)] and not (at and at >= since) then self:_Publish(recent[i]) end
+            if id and not have.l[GuildOS.LoginSync.Hash(id)] and not (at and at >= since) then self:_Publish(recent[i], have.direct) end
         end
         return
     end

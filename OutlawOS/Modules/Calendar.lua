@@ -1877,7 +1877,7 @@ function Calendar:Backfill(since, have)
     end
     if #out == 0 and ng == 0 then return end
     if self:SnapshotCovered(out, gone, since) then return end
-    GuildOS.SyncService:Publish("event", "snapshot", { events = out, gone = ng > 0 and gone or nil })
+    GuildOS.SyncService:Publish("event", "snapshot", { events = out, gone = ng > 0 and gone or nil }, { target = have and have.direct })
 end
 
 -- 1.51.53: one event again, at the revision it has: nobody who holds it takes it twice, anybody who missed it
@@ -1958,6 +1958,7 @@ function Calendar:OnSync(env, sender)
     if env.act == "snapshot" then
         if type(d) == "table" and type(d.events) == "table" then
             self:NoteSnapshot(d)
+            if env.whisper then self._snapHeard.at = -1e9 end   -- the others have not heard it
             self:OfferMissing()
             local merged = false
             for _, item in ipairs(d.events) do

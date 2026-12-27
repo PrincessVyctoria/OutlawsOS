@@ -5,8 +5,10 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "2.46.00",
-    text = [[- New for leadership: Staff Kit (/outlawos staff). How-tos, a first-week checklist, event numbers, gold and member history.
+    version = "2.46.01",
+    text = [[- Much less sent and unpacked when somebody logs in, and less garbage from every message.
+- It works best when everybody is on this version: please update.
+- New for leadership: Staff Kit (/outlawos staff). How-tos, a first-week checklist, event numbers, gold and member history.
 - The calendar warns when a new event overlaps another one.
 - Fixed people showing twice on event sign-ups, and votes counting twice in polls.
 - Discord names and rank roles can now follow your main and your rank in game.
@@ -23,7 +25,5 @@ GuildOS.RELEASE_NOTES = {
 - Settings search jumps right to the switch.
 - Times read the same on every page: server time and yours.
 - Raid standby shows who sat out last time.
-- Trials say what is still needed, like "Needs 1 more level".
-- Mentors: a reminder after three quiet days with a mentee.
-- Click your Marks balance to see the last five changes.]],
+- Trials say what is still needed, like "Needs 1 more level".]],
 }

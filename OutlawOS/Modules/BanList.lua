@@ -207,8 +207,8 @@ function BanList:Backfill(since, have)
         local rev = GuildOS.SyncService:GetRevision("ban", key)
         local h = heard and heard[key]
         local b = theirs and LS.Hash(tostring(key)) % LS.FEW + 1
-        if not (b and mine[b] == theirs[b]) and not (h and h.at >= since and h.rev >= (tonumber(rev) or 0)) then
-            GuildOS.SyncService:Publish("ban", "set", { key = key, entry = entry }, { rev = rev })
+        if not (b and mine[b] == theirs[b]) and not (h and h.at and h.at >= since and h.rev >= (tonumber(rev) or 0)) then
+            GuildOS.SyncService:Publish("ban", "set", { key = key, entry = entry }, { rev = rev, target = have and have.direct })
         end
     end
 end
@@ -225,7 +225,7 @@ function BanList:OnSync(env)
     self._heard = self._heard or {}
     local h = self._heard[env.data.key]
     if not h then h = {}; self._heard[env.data.key] = h end
-    h.at, h.rev = GetTime(), tonumber(env.rev) or 0
+    if not env.whisper then h.at, h.rev = GetTime(), tonumber(env.rev) or 0 end
     if self:_ApplyRemote(env.data.key, env.data.entry, env.rev) then
         self:Refresh()
     end

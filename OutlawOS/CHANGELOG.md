@@ -1,3 +1,13 @@
+## 2.46.01 (26 Dec 2026) — Lighter guild sync
+
+- **Logins cost the guild far less.** Somebody who logs in is now answered by whisper. One officer sends what they missed, and each member sends only their own details, instead of everybody sending everything to the whole guild.
+  - Trials, raid sign-ups and leaders' records: only what is different goes out. An officer's login no longer sends every leaders' record again.
+  - Marks: one line at login instead of the last two weeks.
+  - Release notes: at most every half hour instead of with every check-in. The journal repeats an unchanged list every half hour, not every ten minutes.
+  - The guild bank asks one officer first, and the guild only when nobody answers.
+- **Lighter reading.** Every message from the guild makes less garbage to unpack, from any version of OutlawOS. Looking up a member's alts no longer rebuilds the whole list of links.
+- Members on an older version still get everything the old way, and whole lists for them go out at most every ten minutes. The savings grow as the guild updates.
+
 ## 2.46.00 (26 Dec 2026) — Staff Kit
 
 - **Staff Kit,** a new page for leadership: Inner Circle > People > Staff Kit, or `/outlawos staff` for leaders without Inner Circle.

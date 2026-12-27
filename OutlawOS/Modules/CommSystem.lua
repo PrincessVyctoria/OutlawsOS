@@ -53,7 +53,7 @@ CommSystem.lastBroadcast = 0
 function CommSystem:Take(msg, channel, sender)
     -- Timed by the type it carried (issue #324); a chunk still waiting for the rest says "chunk".
     local st, t = GuildOS.State.comm, GuildOS.Perf:Start()
-    st.recvKind = nil
+    st.recvKind, st.recvBytes = nil, nil
     -- Who sends how much, for /outlawos perf (this session only).
     local from = st.from
     if not from then from = {}; st.from = from end
@@ -64,7 +64,8 @@ function CommSystem:Take(msg, channel, sender)
         st.recvErrors = (st.recvErrors or 0) + 1
         st.lastRecvError = tostring(err)
     end
-    GuildOS.Perf:Stop("guild sync in " .. (st.recvKind or "chunk"), t, #msg)
+    -- A message in parts counts whole, under what it was, with its last part (2.46.01).
+    GuildOS.Perf:Stop("guild sync in " .. (st.recvKind or "chunk"), t, st.recvKind and st.recvBytes or #msg)
 end
 
 function CommSystem:Initialize()
@@ -340,6 +341,12 @@ end
 -- to how a message arrived, not just to who claims to have authored the body.
 -- For a reassembled multi-chunk message this is the channel of the arriving
 -- chunk; every chunk of one message travels over the same distribution.
+-- An officer over GUILD, or the officer this client asked a moment ago by whisper (Modules/LoginSync.lua).
+local function officers(channel, sender)
+    if channel == "GUILD" then return GuildOS:IsOfficerByName(sender) end
+    return channel == "WHISPER" and GuildOS.LoginSync and GuildOS.LoginSync:Expected(sender) or false
+end
+
 function CommSystem:OnMessageReceived(msg, channel, sender)
     -- Don't process our own messages
     local myName = GuildOS.Compat.PlayerName()
@@ -370,7 +377,10 @@ function CommSystem:OnMessageReceived(msg, channel, sender)
         if not self.pendingMessages[key] then
             local slot = sender .. (guild and "|g" or "|w")
             local open = self.openBySender[slot] or 0
-            if open >= (guild and self.MAX_OPEN or self.MAX_OPEN_WHISPER) then return end
+            if open >= (guild and self.MAX_OPEN or self.MAX_OPEN_WHISPER) then
+                -- A guildmate's answer to my login is several messages at once.
+                if guild or open >= self.MAX_OPEN or not (GuildOS.LoginSync and GuildOS.LoginSync:IsGuildmateWhisper(sender)) then return end
+            end
             self.openBySender[slot] = open + 1
             local started = { chunks = {}, total = total, received = 0, bytes = 0, slot = slot }
             self.pendingMessages[key] = started
@@ -404,11 +414,7 @@ function CommSystem:OnMessageReceived(msg, channel, sender)
         end
 
         -- All chunks received, reassemble
-        local parts = {}
-        for i = 1, pending.total do
-            parts[i] = pending.chunks[i] or ""
-        end
-        encoded = table.concat(parts)
+        encoded = table.concat(pending.chunks, "", 1, pending.total)   -- every part is in
         self.pendingMessages[key] = nil
         self:_ReleaseOpen(pending.slot)
         -- The same large message from the same guildmate again within five minutes (a sync answered twice, a
@@ -443,6 +449,7 @@ function CommSystem:OnMessageReceived(msg, channel, sender)
     -- Parse message type
     local msgType, data = decompressed:match("^(%w+):(.*)$")
     if not msgType then return end
+    GuildOS.State.comm.recvBytes = #encoded
     GuildOS.State.comm.recvKind = msgType   -- for /outlawos perf; SyncService narrows SV to its domain
 
     if msgType == CommSystem.MSG_TYPES.BROADCAST then
@@ -476,7 +483,7 @@ function CommSystem:OnMessageReceived(msg, channel, sender)
             GuildOS.RecipeTracker:HandleIncoming(sender, data)
         end
     elseif msgType == "TR" then
-        if GuildOS.TrialTracker and GuildOS:IsOfficer() and channel == "GUILD" and GuildOS:IsOfficerByName(sender) then
+        if GuildOS.TrialTracker and GuildOS:IsOfficer() and officers(channel, sender) then
             -- 1.53.12: a batch this client already merged in the last ten minutes (an officer re-sending the same
             -- open trials) is not unpacked and merged again: unpacking one made about 35 KB of garbage.
             local seen, n = self._trSeen, self._trSeenN or 0
@@ -513,10 +520,11 @@ function CommSystem:OnMessageReceived(msg, channel, sender)
     elseif msgType == CommSystem.MSG_TYPES.ALT_LINK2 then
         -- Officer-authored snapshot with the time each link last changed. Merged per link, so a
         -- stale officer copy cannot undo a newer change (GuildOS:MergeAltLinks).
-        if channel == "GUILD" and GuildOS:IsOfficerByName(sender) then
+        if officers(channel, sender) then
             local ok, snap = LibSerialize:Deserialize(data)
             if ok and type(snap) == "table" and type(snap.links) == "table" and type(snap.stamps) == "table" then
-                CommSystem:_NoteAlts(CommSystem.MergeAltSnapshot(snap.links, snap.stamps))
+                local taken = CommSystem.MergeAltSnapshot(snap.links, snap.stamps)
+                if channel == "GUILD" then CommSystem:_NoteAlts(taken) end   -- the guild has heard them
             end
         end
     elseif msgType == CommSystem.MSG_TYPES.SELF_ALT then
@@ -613,13 +621,16 @@ end
 -- under BODY_REPEAT seconds ago. Everyone else already holds it, and each copy costs every guildmate a decode and
 -- merge. An answer to a request (periodic nil) always sends, since the asker may have nothing of ours.
 CommSystem.BODY_REPEAT = 1800
-function CommSystem:BroadcastMyData(force, periodic)
+-- `to` (2.46.01): a list of askers to whisper it to instead; what the guild was last sent stays as it is.
+function CommSystem:BroadcastMyData(force, periodic, to)
     if not IsInGuild() then return end
 
     -- Throttle
     local now = GetTime()
-    if not force and now - self.lastBroadcast < self.THROTTLE_INTERVAL then return end
-    self.lastBroadcast = now
+    if not to then
+        if not force and now - self.lastBroadcast < self.THROTTLE_INTERVAL then return end
+        self.lastBroadcast = now
+    end
 
     -- Collect fresh data
     if GuildOS.DataCollector then
@@ -640,6 +651,13 @@ function CommSystem:BroadcastMyData(force, periodic)
             return
         end
         self.lastBody = body
+    end
+    if to then
+        local packed
+        for _, name in ipairs(to) do
+            if packed then self:_SendEncoded(packed, name) else packed = self:SendMessage(self.MSG_TYPES.BROADCAST, LibSerialize:Serialize(data), name) end
+        end
+        return
     end
     self.lastBodyAt = now
     local serialized = LibSerialize:Serialize(data)
@@ -724,7 +742,10 @@ function CommSystem:_NeedsAnswer(sender, data, now)
     rec.at = now
     local routine = data == "TICK" or (since and since >= 530 and since <= 640)
     if routine then
-        if st.answeredAt and now - st.answeredAt < self.ROUTINE_GAP then
+        -- 2.46.01: an answer by whisper reached its asker alone, so only the guild's answers count here, and the one
+        -- this very asker had by whisper in the last three hours.
+        local served = st.whispered and st.whispered[sender]
+        if (st.guildAt and now - st.guildAt < self.ROUTINE_GAP) or (served and now - served < 3 * self.ROUTINE_GAP) then
             GuildOS.Perf:Count("guild sync request routine, skipped")
             return false
         end
@@ -796,6 +817,29 @@ function CommSystem:Turn()
     return math.min(self.TURN_MAX, before * self.TURN_GAP) + math.random() * 2
 end
 
+-- 2.46.01: a whole list (alt links, bans, events) goes to the guild for clients too old to say what they hold, which ask
+-- every ten minutes. At most once in FULL_GAP: requests that come sooner share one answer at its end.
+CommSystem.FULL_GAP = 600
+function CommSystem:SendFull(what, since, fn)
+    self._full = self._full or {}
+    local rec = self._full[what]
+    if not rec then rec = {}; self._full[what] = rec end
+    local now = GetTime()
+    if rec.at and now - rec.at < self.FULL_GAP then
+        if rec.due then return end
+        rec.due = true
+        GuildOS.Perf:Count("guild sync whole list held")
+        C_Timer.After(rec.at + self.FULL_GAP - now + math.random() * self.SHARE_SPREAD, function()
+            rec.due = nil
+            rec.at = GetTime()
+            GuildOS:SafeCall(fn, since)
+        end)
+        return
+    end
+    rec.at = now
+    GuildOS:SafeCall(fn, since)
+end
+
 function CommSystem:_Answer(officerAsked, trialFull, askers)
     -- 2.12.05: what every officer holds alike (alt links, bans, the roster log, the bulletin, events, leave) and the
     -- recruiting ad go out at a random moment over SHARE_SPREAD seconds. Whoever is first covers it: the others,
@@ -815,11 +859,34 @@ function CommSystem:_Answer(officerAsked, trialFull, askers)
     -- staggered response — ChatThrottleLib would keep sending each queued
     -- chunk even after the player went offline.  Broadcasting to GUILD is
     -- safe and already happens every 5 minutes anyway.
-    C_Timer.After(math.random() * 3, function()  -- Stagger responses
-        self:BroadcastMyData()
+    -- 2.46.01: not before three seconds, so what the asker holds (LoginSync's "have") is here, and says whether a
+    -- whisper will do.
+    C_Timer.After(3 + math.random() * 3, function()  -- Stagger responses
+        local st = GuildOS.State.comm
+        local direct = GuildOS.LoginSync and GuildOS.LoginSync:Direct(askers)
+        if direct then
+            st.whispered = st.whispered or {}
+            for _, name in ipairs(direct) do st.whispered[name] = GetTime() end
+            GuildOS.Perf:Count("guild sync request answered by whisper")
+        else
+            st.guildAt = GetTime()
+        end
+        -- Trials: an officer who said which they hold gets the rest from the officer they named.
+        if direct and trialFull then
+            trialFull = false
+            for _, name in ipairs(direct) do
+                if GuildOS:IsOfficerByName(name) and not GuildOS.LoginSync:GotFor(name, since - 20) then trialFull = true end
+            end
+        end
+        self:BroadcastMyData(nil, nil, direct)
 
         -- Everyone also re-sends its own My Toon record, so a member who logged in after it was saved gets it.
-        if GuildOS.MySpecs then GuildOS:SafeCall(GuildOS.MySpecs.PublishOwn) end
+        for _, name in ipairs(direct or { false }) do
+            if GuildOS.MySpecs then GuildOS:SafeCall(GuildOS.MySpecs.PublishOwn, name or nil) end
+        end
+        if direct and GuildOS.Journal and GuildOS.Journal.Snap then
+            for _, name in ipairs(direct) do GuildOS:SafeCall(GuildOS.Journal.Snap, GuildOS.Journal, name) end
+        end
 
         -- Officers hand each other the leave reports they hold, so one who was offline still gets them.
         if GuildOS:IsOfficer() and GuildOS.Leave and GuildOS.Leave.Relay then
@@ -827,7 +894,7 @@ function CommSystem:_Answer(officerAsked, trialFull, askers)
         end
 
         -- OutlawOS: the leaders' shared records and the check-in lists (UI/EKO.lua).
-        if GuildOS.EKO and GuildOS.EKO.AnswerRequest then GuildOS:SafeCall(GuildOS.EKO.AnswerRequest, GuildOS.EKO, askers) end
+        if GuildOS.EKO and GuildOS.EKO.AnswerRequest then GuildOS:SafeCall(GuildOS.EKO.AnswerRequest, GuildOS.EKO, askers, direct) end
 
         -- Officers also send the alt/main link table. This REQUEST handler
         -- is what a member's automatic login-time pull (and the periodic
@@ -842,7 +909,7 @@ function CommSystem:_Answer(officerAsked, trialFull, askers)
                     GuildOS.Perf:Count("guild sync alt list not needed")
                     return
                 end
-                self:BroadcastAltLinks(since)
+                self:SendFull("alts", since, function(from) self:BroadcastAltLinks(from) end)
             end)
         end
 
@@ -910,9 +977,12 @@ function CommSystem:_Answer(officerAsked, trialFull, askers)
 
         -- Every member answers with its own recruitment engagement self-report,
         -- so an officer logging in converges on a fresh picture of who is active.
-        if GuildOS.RecruitEngagement then
+        -- 2.46.01: only officers keep it, so only an officer's request is answered with it.
+        if GuildOS.RecruitEngagement and officerAsked then
             C_Timer.After(4, function()
-                GuildOS.RecruitEngagement:BroadcastStats()
+                for _, name in ipairs(direct or { false }) do
+                    if not name or GuildOS:IsOfficerByName(name) then GuildOS.RecruitEngagement:BroadcastStats(name or nil) end
+                end
             end)
         end
 
@@ -921,7 +991,7 @@ function CommSystem:_Answer(officerAsked, trialFull, askers)
         -- is instead of waiting for each peer's next zone change.
         if GuildOS.GuildMap then
             C_Timer.After(4.5, function()
-                GuildOS.GuildMap:Broadcast(true)
+                for _, name in ipairs(direct or { false }) do GuildOS.GuildMap:Broadcast(true, name or nil) end
             end)
         end
 
@@ -934,7 +1004,7 @@ function CommSystem:_Answer(officerAsked, trialFull, askers)
         -- change. Members must never re-broadcast these, hence the gate.
         if GuildOS:IsOfficer() and GuildOS.BanList then
             C_Timer.After(5 + spread, function()
-                if not told() then GuildOS.BanList:Backfill(since) end
+                if not told() then self:SendFull("bans", since, function(from) GuildOS.BanList:Backfill(from) end) end
             end)
         end
 
@@ -953,7 +1023,7 @@ function CommSystem:_Answer(officerAsked, trialFull, askers)
         -- And the upcoming calendar events, for a member who was offline when they were made.
         if GuildOS:IsOfficer() and GuildOS.Calendar then
             C_Timer.After(6.5 + spread, function()
-                if not told() then GuildOS.Calendar:Backfill(since) end
+                if not told() then self:SendFull("events", since, function(from) GuildOS.Calendar:Backfill(from) end) end
             end)
         end
         -- 1.51.53: and a member who makes events (not an officer) sends their own, which no officer may hold.
@@ -1079,7 +1149,7 @@ end
 -- as much as ours. 2.12.05: the plain table for clients before the times is no longer sent beside this one; every
 -- OutlawOS since 1.41.95 reads this one, and the plain one still counts when an old client sends it.
 -- `have` (2.30.02): what the asker holds, from LoginSync; only what is missing goes, or nothing.
-function CommSystem:BroadcastAltLinks(since, have)
+function CommSystem:BroadcastAltLinks(since, have, to)   -- `to` (2.46.01): whispered to that asker alone
     if not GuildOS:IsOfficer() then return end
     if not IsInGuild() then return end
     local links = GuildOS.db.altLinks or {}
@@ -1098,6 +1168,21 @@ function CommSystem:BroadcastAltLinks(since, have)
             if not at[lk] or at[lk] < since or ts[lk] < t then covered = false; break end
         end
         if covered then GuildOS.Perf:Count("guild sync answer left to another officer"); return end
+    end
+    if to then
+        local n, l, s, k = 0, {}, {}, 0
+        local function flush()
+            if n == 0 then return end
+            local part = { links = l, stamps = s }
+            GuildOS.Compat.After(k * self.ALT_GAP, function() self:SendMessage(self.MSG_TYPES.ALT_LINK2, LibSerialize:Serialize(part), to) end)
+            n, l, s, k = 0, {}, {}, k + 1
+        end
+        for key, t in pairs(stamps) do
+            l[key], s[key], n = links[key], t, n + 1
+            if n >= self.ALT_PART then flush() end
+        end
+        flush()
+        return
     end
     -- Our own send answers whoever asked before it, as another officer's does.
     self:_NoteAlts(stamps)

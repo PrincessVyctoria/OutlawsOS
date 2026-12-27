@@ -190,8 +190,22 @@ function GuildOS:GetLinkedChars(playerKey)
     local t = GetTime and GetTime() or 0
     local ix = linkIndex
     if ix.of ~= altLinks or ix.at ~= t or ix.rev ~= (self.altRev or 0) then
-        ix = { of = altLinks, at = t, rev = self.altRev or 0, root = {}, alts = {} }
-        for altK in pairs(altLinks) do
+        -- 2.46.01: in a later frame the index is kept while every link still points where it did. Building it made 58 KB of
+        -- garbage, in every frame that asked for one member's characters.
+        local was, n = ix.link, 0
+        local same = was ~= nil
+        if same then
+            for k, v in pairs(altLinks) do
+                n = n + 1
+                if was[k] ~= v then same = false break end
+            end
+        end
+        if same and n == ix.n then
+            ix.of, ix.at, ix.rev = altLinks, t, self.altRev or 0
+        else
+        ix = { of = altLinks, at = t, rev = self.altRev or 0, root = {}, alts = {}, link = {}, n = 0 }
+        for altK, v in pairs(altLinks) do
+            ix.link[altK], ix.n = v, ix.n + 1
             local main = GuildOS.AltRootOf(altLinks, altK)
             ix.root[altK] = main
             local list = ix.alts[main]
@@ -199,6 +213,7 @@ function GuildOS:GetLinkedChars(playerKey)
             list[#list + 1] = altK
         end
         linkIndex = ix
+        end
     end
     -- Resolve canonical main, at the end of the chain if a main was linked under another one
     local mainKey = ix.root[playerKey] or playerKey

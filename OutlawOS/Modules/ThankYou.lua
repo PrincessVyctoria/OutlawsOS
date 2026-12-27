@@ -87,7 +87,7 @@ function T:Backfill(since, have)
         local h = self._heard and self._heard[id]
         if mine[b] ~= have.k[b] and not (h and h >= since) and n < 200 then n = n + 1; list[id] = { x.to, x.from, x.t, x.at, x.off } end
     end
-    if n > 0 then GuildOS.SyncService:Publish("thanks", "list", list) end
+    if n > 0 then GuildOS.SyncService:Publish("thanks", "list", list, { target = have.direct }) end
 end
 
 local function take(id, to, from, text, at, off)

@@ -29,7 +29,7 @@ function ProfSync:Initialize()
     GuildOS.SyncService:On(DOMAIN, function(env, sender) ProfSync:OnEnvelope(env, sender) end)
     Compat.After(math.random(5, 15), function()
         ProfSync:PublishSummary()
-        GuildOS.SyncService:Publish(DOMAIN, "ask", {})
+        GuildOS.SyncService:Publish(DOMAIN, "ask", { w = GuildOS.LoginSync and GuildOS.LoginSync:CanDirect() and 1 or nil })   -- w: a whisper will do (2.46.01)
     end)
     Compat.NewTicker(self.SUMMARY_EVERY, function() ProfSync:PublishSummary(true) end)
 end
@@ -38,8 +38,12 @@ end
 -- HEARTBEAT_REPEAT seconds ago; guildmates already hold it and each copy costs them a decode. A change, a login
 -- and an answer to an ask always send.
 ProfSync.HEARTBEAT_REPEAT = 1800
-function ProfSync:PublishSummary(heartbeat)
+function ProfSync:PublishSummary(heartbeat, to)   -- `to` (2.46.01): a list of askers to whisper it to
     local p = GuildOS.Professions:OwnSummary()
+    if to then
+        for _, name in ipairs(to) do GuildOS.SyncService:Publish(DOMAIN, "sum", { p = p }, { target = name }) end
+        return
+    end
     local lines = {}
     for line, e in pairs(type(p) == "table" and p or {}) do
         lines[#lines + 1] = tostring(line) .. ":" .. tostring(type(e) == "table" and (e.r or "") .. "/" .. (e.m or "") .. "/" .. tostring(e.s or "") .. "/" .. tostring(e.h or "") .. "/" .. tostring(e.n or "") or e)
@@ -93,11 +97,18 @@ function ProfSync:OnEnvelope(env, sender)
     elseif env.act == "ask" then
         -- On its own short timer: a member busy levelling (the change debounce keeps moving) still
         -- answers a guildmate who just logged in.
+        -- 2.46.01: only the ones who asked, by whisper, unless one of them is on an older version or they are many.
+        local LS = GuildOS.LoginSync
+        self.askers = self.askers or {}
+        if data.w == 1 and LS and LS:CanDirect() then self.askers[#self.askers + 1] = sender else self.askGuild = true end
         if not self.askPending then
             self.askPending = true
             Compat.After(math.random(1, 8), function()
                 self.askPending = false
-                self:PublishSummary()
+                local list, guild = self.askers, self.askGuild
+                self.askers, self.askGuild = {}, nil
+                if guild or #list > LS.DIRECT_MAX then list = nil end
+                self:PublishSummary(nil, list)
             end)
         end
     elseif env.act == "req" then

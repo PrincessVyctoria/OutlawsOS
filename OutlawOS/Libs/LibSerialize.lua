@@ -1835,6 +1835,190 @@ function LibSerialize:SerializeAsyncEx(opts, ...)
     return self:SerializeEx(opts, ...)
 end
 
+--[[---------------------------------------------------------------------------
+    OutlawOS (2.46.01): reading a plain string at once, which is every guild message.
+    The same format and the same results as the reader above, without what that one leaves behind: five tables for each
+    call, a piece of string for each number, and each table made again two to five times as it grows. The values of a
+    table are gathered on one stack first and the table is then made in its final size.
+    A table that holds itself cannot be made that way: LOOP sends that input to the reader above.
+--]]---------------------------------------------------------------------------
+local LOOP = {}
+local fInput, fPos, fStack, fTop = "", 1, {}, 0
+local fStrings, fNStrings, fTables, fNTables = {}, 0, {}, 0
+
+-- The size a table grows to for n entries, by the smallest constructor that asks for it.
+local MAKE = {
+    [1] = function(s, a) return { [s[a + 1]] = s[a + 2] } end,
+    [2] = function(s, a) return { [s[a + 1]] = s[a + 2], [s[a + 3]] = s[a + 4] } end,
+    [3] = function(s, a) return { [s[a + 1]] = s[a + 2], [s[a + 3]] = s[a + 4], [s[a + 5]] = s[a + 6] } end,
+    [5] = function(s, a) return { [s[a + 1]] = s[a + 2], [s[a + 3]] = s[a + 4], [s[a + 5]] = s[a + 6], [s[a + 7]] = s[a + 8], [s[a + 9]] = s[a + 10] } end,
+    [9] = function(s, a) return { [s[a + 1]] = s[a + 2], [s[a + 3]] = s[a + 4], [s[a + 5]] = s[a + 6], [s[a + 7]] = s[a + 8], [s[a + 9]] = s[a + 10], [s[a + 11]] = s[a + 12], [s[a + 13]] = s[a + 14], [s[a + 15]] = s[a + 16], [s[a + 17]] = s[a + 18] } end,
+    [17] = function(s, a) return { [s[a + 1]] = s[a + 2], [s[a + 3]] = s[a + 4], [s[a + 5]] = s[a + 6], [s[a + 7]] = s[a + 8], [s[a + 9]] = s[a + 10], [s[a + 11]] = s[a + 12], [s[a + 13]] = s[a + 14], [s[a + 15]] = s[a + 16], [s[a + 17]] = s[a + 18], [s[a + 19]] = s[a + 20], [s[a + 21]] = s[a + 22], [s[a + 23]] = s[a + 24], [s[a + 25]] = s[a + 26], [s[a + 27]] = s[a + 28], [s[a + 29]] = s[a + 30], [s[a + 31]] = s[a + 32], [s[a + 33]] = s[a + 34] } end,
+    [33] = function(s, a) return { [s[a + 1]] = s[a + 2], [s[a + 3]] = s[a + 4], [s[a + 5]] = s[a + 6], [s[a + 7]] = s[a + 8], [s[a + 9]] = s[a + 10], [s[a + 11]] = s[a + 12], [s[a + 13]] = s[a + 14], [s[a + 15]] = s[a + 16], [s[a + 17]] = s[a + 18], [s[a + 19]] = s[a + 20], [s[a + 21]] = s[a + 22], [s[a + 23]] = s[a + 24], [s[a + 25]] = s[a + 26], [s[a + 27]] = s[a + 28], [s[a + 29]] = s[a + 30], [s[a + 31]] = s[a + 32], [s[a + 33]] = s[a + 34], [s[a + 35]] = s[a + 36], [s[a + 37]] = s[a + 38], [s[a + 39]] = s[a + 40], [s[a + 41]] = s[a + 42], [s[a + 43]] = s[a + 44], [s[a + 45]] = s[a + 46], [s[a + 47]] = s[a + 48], [s[a + 49]] = s[a + 50], [s[a + 51]] = s[a + 52], [s[a + 53]] = s[a + 54], [s[a + 55]] = s[a + 56], [s[a + 57]] = s[a + 58], [s[a + 59]] = s[a + 60], [s[a + 61]] = s[a + 62], [s[a + 63]] = s[a + 64], [s[a + 65]] = s[a + 66] } end,
+}
+local MAKE_FOR = {}
+for n = 1, 33 do MAKE_FOR[n] = n >= 33 and 33 or n >= 17 and 17 or n >= 9 and 9 or n >= 5 and 5 or n >= 3 and 3 or n end
+
+local function fInt(n)
+    local p = fPos
+    fPos = p + n
+    if n == 1 then
+        return string_byte(fInput, p) + 0
+    elseif n == 2 then
+        local b1, b2 = string_byte(fInput, p, p + 1)
+        return b1 * 256 + b2
+    elseif n == 3 then
+        local b1, b2, b3 = string_byte(fInput, p, p + 2)
+        return (b1 * 256 + b2) * 256 + b3
+    elseif n == 4 then
+        local b1, b2, b3, b4 = string_byte(fInput, p, p + 3)
+        return ((b1 * 256 + b2) * 256 + b3) * 256 + b4
+    end
+    local b2, b3, b4, b5, b6, b7, b8 = string_byte(fInput, p, p + 6)
+    return (((((b2 * 256 + b3) * 256 + b4) * 256 + b5) * 256 + b6) * 256 + b7) * 256 + b8
+end
+
+local function fString(len)
+    local p = fPos
+    fPos = p + len
+    local value = string_sub(fInput, p, p + len - 1)
+    if len > 2 then
+        fNStrings = fNStrings + 1
+        fStrings[fNStrings] = value
+    end
+    return value
+end
+
+local fObject
+
+local function fMap(n, value)
+    local ref
+    if not value then
+        fNTables = fNTables + 1
+        ref = fNTables
+        fTables[ref] = LOOP
+        if n == 0 then value = {}; fTables[ref] = value; return value end
+    end
+    local base, make = fTop, value and 0 or MAKE_FOR[n] or 33
+    fTop = base + 2 * make
+    for i = base + 1, base + 2 * make do fStack[i] = fObject() end
+    if make > 0 then
+        for i = base + 1, base + 2 * make, 2 do
+            if fStack[i] == nil then error("nil key") end
+        end
+        value = MAKE[make](fStack, base)
+        for i = base + 1, base + 2 * make do fStack[i] = false end
+        fTables[ref] = value
+    end
+    fTop = base
+    for _ = make + 1, n do
+        local k = fObject()
+        value[k] = fObject()
+    end
+    return value
+end
+
+local function fArray(n)
+    fNTables = fNTables + 1
+    local ref, value = fNTables, nil
+    if n > 0 and n <= 200 then
+        fTables[ref] = LOOP
+        local base = fTop
+        fTop = base + n
+        for i = base + 1, base + n do fStack[i] = fObject() end
+        value = { unpack(fStack, base + 1, base + n) }
+        for i = base + 1, base + n do fStack[i] = false end
+        fTop = base
+        fTables[ref] = value
+    else
+        value = {}
+        fTables[ref] = value
+        for i = 1, n do value[i] = fObject() end
+    end
+    return value
+end
+
+local function fMixed(arrayCount, mapCount)
+    local value = {}
+    fNTables = fNTables + 1
+    fTables[fNTables] = value
+    for i = 1, arrayCount do value[i] = fObject() end
+    return fMap(mapCount, value)
+end
+
+local function fTableRef(i)
+    local value = fTables[i <= fNTables and i or 0]
+    if value == LOOP then error(LOOP) end
+    return value
+end
+local function fStringRef(i) return fStrings[i <= fNStrings and i or 0] end
+local function fPiece(len) local p = fPos; fPos = p + len; return string_sub(fInput, p, p + len - 1) end
+
+local R = LibSerializeInt._ReaderIndex
+local fRead = {
+    [R.NIL] = function() return nil end,
+    [R.NUM_16_POS] = function() return fInt(2) end, [R.NUM_16_NEG] = function() return -fInt(2) end,
+    [R.NUM_24_POS] = function() return fInt(3) end, [R.NUM_24_NEG] = function() return -fInt(3) end,
+    [R.NUM_32_POS] = function() return fInt(4) end, [R.NUM_32_NEG] = function() return -fInt(4) end,
+    [R.NUM_64_POS] = function() return fInt(7) end, [R.NUM_64_NEG] = function() return -fInt(7) end,
+    [R.NUM_FLOAT] = function() return StringToFloat(fPiece(8)) end,
+    [R.NUM_FLOATSTR_POS] = function() return tonumber(fPiece(fInt(1))) end,
+    [R.NUM_FLOATSTR_NEG] = function() return -tonumber(fPiece(fInt(1))) end,
+    [R.BOOL_T] = function() return true end, [R.BOOL_F] = function() return false end,
+    [R.STR_8] = function() return fString(fInt(1)) end, [R.STR_16] = function() return fString(fInt(2)) end, [R.STR_24] = function() return fString(fInt(3)) end,
+    [R.TABLE_8] = function() return fMap(fInt(1)) end, [R.TABLE_16] = function() return fMap(fInt(2)) end, [R.TABLE_24] = function() return fMap(fInt(3)) end,
+    [R.ARRAY_8] = function() return fArray(fInt(1)) end, [R.ARRAY_16] = function() return fArray(fInt(2)) end, [R.ARRAY_24] = function() return fArray(fInt(3)) end,
+    [R.MIXED_8] = function() local a = fInt(1); return fMixed(a, fInt(1)) end,
+    [R.MIXED_16] = function() local a = fInt(2); return fMixed(a, fInt(2)) end,
+    [R.MIXED_24] = function() local a = fInt(3); return fMixed(a, fInt(3)) end,
+    [R.STRINGREF_8] = function() return fStringRef(fInt(1)) end, [R.STRINGREF_16] = function() return fStringRef(fInt(2)) end, [R.STRINGREF_24] = function() return fStringRef(fInt(3)) end,
+    [R.TABLEREF_8] = function() return fTableRef(fInt(1)) end, [R.TABLEREF_16] = function() return fTableRef(fInt(2)) end, [R.TABLEREF_24] = function() return fTableRef(fInt(3)) end,
+}
+
+fObject = function()
+    local value = string_byte(fInput, fPos)
+    fPos = fPos + 1
+    if value % 2 == 1 then return (value - 1) / 2 end
+    if value % 4 == 2 then
+        local typ = (value - 2) / 4
+        local count = (typ - typ % 4) / 4
+        typ = typ % 4
+        if typ == 0 then return fString(count) end
+        if typ == 1 then return fMap(count) end
+        if typ == 2 then return fArray(count) end
+        return fMixed((count % 4) + 1, math_floor(count / 4) + 1)
+    end
+    if value % 8 == 4 then
+        local packed = string_byte(fInput, fPos) * 256 + value
+        fPos = fPos + 1
+        if value % 16 == 12 then return -(packed - 12) / 16 end
+        return (packed - 4) / 16
+    end
+    return fRead[value / 8]()
+end
+
+-- Every message holds one value. More than one (or none) goes the long way, as before.
+local function fOne()
+    assert(fInt(1) <= DESERIALIZATION_VERSION, "Unknown serialization version!")
+    if fPos > #fInput then error(LOOP) end
+    local value = fObject()
+    if fPos <= #fInput then error(LOOP) end
+    return value
+end
+
+local KEEP = 4096   -- stacks longer than this are let go
+local function ReadString(input)
+    fInput, fPos, fTop, fNStrings, fNTables = input, 1, 0, 0, 0
+    local ok, value = pcall(fOne)
+    fInput = ""
+    -- Nothing of the message stays on them. After an error the stack may hold some: it is let go.
+    if not ok or #fStack > KEEP then fStack = {} end
+    if fNStrings > KEEP then fStrings = {} else for i = 1, fNStrings do fStrings[i] = false end end
+    if fNTables > KEEP then fTables = {} else for i = 1, fNTables do fTables[i] = false end end
+    fNStrings, fNTables = 0, 0
+    return ok, value
+end
+
 function LibSerialize:DeserializeValue(input, opts)
     opts = opts or defaultDeserializeOptions
     local deser = CreateDeserializer(input, opts)
@@ -1850,6 +2034,10 @@ function LibSerialize:DeserializeValue(input, opts)
 end
 
 function LibSerialize:Deserialize(input)
+    if type(input) == "string" then
+        local ok, value = ReadString(input)
+        if ok or value ~= LOOP then return ok, value end
+    end
     return pcall(self.DeserializeValue, self, input)
 end
 

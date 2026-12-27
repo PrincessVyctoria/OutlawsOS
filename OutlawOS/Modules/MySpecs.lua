@@ -202,9 +202,9 @@ function MySpecs.Refresh()
   redrawRoster()
 end
 
-local function Publish(r)
+local function Publish(r, to)
   if GuildOS.SyncService and IsInGuild() then
-    GuildOS.SyncService:Publish("myspec", "set", r, { priority = "BULK" })
+    GuildOS.SyncService:Publish("myspec", "set", r, { priority = "BULK", target = to })
   end
 end
 
@@ -235,10 +235,10 @@ end
 
 -- Re-sends this character's own record. It rides on the answer to a guild sync request (CommSystem), so a
 -- member who logged in after the record was saved still gets it. Receivers apply it only when it is newer.
-function MySpecs.PublishOwn()
+function MySpecs.PublishOwn(to)   -- `to` (2.46.01): whispered to that asker
   local st, me = Store(), Me()
   local r = st and me and st[me]
-  if r and r.ed == me then Publish(r) end
+  if r and r.ed == me then Publish(r, to) end
 end
 
 -- The spec this character is playing right now, as a key, or nil.

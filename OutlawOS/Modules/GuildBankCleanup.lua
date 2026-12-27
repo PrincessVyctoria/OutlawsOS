@@ -410,12 +410,12 @@ function Cleanup:ClearMarks()
     Bank():Refresh()
 end
 
-function Cleanup:Broadcast(backfill)
+function Cleanup:Broadcast(backfill, to)
     if not (GuildOS:IsOfficer() and GuildOS.SyncService) then return end
     local SS = GuildOS.SyncService
     local rev = backfill and SS:GetRevision("gbankclean", "marks") or SS:NextRevision("gbankclean", "marks")
     if rev <= 0 then return end
-    SS:Publish("gbankclean", "snap", { marks = self:Store().clean.marks }, { rev = rev, priority = "BULK" })
+    SS:Publish("gbankclean", "snap", { marks = self:Store().clean.marks }, { rev = rev, priority = "BULK", target = to })
 end
 
 function Cleanup:OnSync(env)

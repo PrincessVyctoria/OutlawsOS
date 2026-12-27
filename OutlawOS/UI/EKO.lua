@@ -4041,9 +4041,9 @@ function EKO:BoardHas(dungeonName)
     return false
 end
 
-local function sendBounty(b)
+local function sendBounty(b, to)
     if GuildOS.SyncService and b then
-        GuildOS.SyncService:Publish("ekobounty", "set", { text = b.text, rev = b.rev, by = b.by, week = b.week }, { priority = "NORMAL" })
+        GuildOS.SyncService:Publish("ekobounty", "set", { text = b.text, rev = b.rev, by = b.by, week = b.week }, { priority = "NORMAL", target = to })
     end
 end
 
@@ -4101,7 +4101,7 @@ if GuildOS.SyncService then
         local db = EKO:DB()
         if not db then return end
         EKO._heardMisc = EKO._heardMisc or {}
-        EKO._heardMisc["#bounty"] = { rev = d.rev, at = now() }
+        if not env.whisper then EKO._heardMisc["#bounty"] = { rev = d.rev, at = now() } end
         if db.bounty and (db.bounty.rev or 0) >= d.rev then return end
         db.bounty = { text = d.text, rev = d.rev, by = d.by or sender, week = d.week }
         if EKO.journalRefresh then GuildOS:SafeCall(EKO.journalRefresh) end
@@ -4633,7 +4633,7 @@ if GuildOS.SyncService then
         if type(d) ~= "table" or type(d.kind) ~= "string" or type(d.rev) ~= "number" then return end
         if not GuildOS:IsOfficerByName(sender) then return end
         EKO._heardMisc = EKO._heardMisc or {}
-        EKO._heardMisc[d.kind] = { rev = d.rev, at = now(), by = d.by or sender }   -- another officer has just sent this record
+        if not env.whisper then EKO._heardMisc[d.kind] = { rev = d.rev, at = now(), by = d.by or sender } end   -- another officer has just sent this record
         if OFFICER_ONLY[d.kind] and not GuildOS:IsOfficer() then return end
         local db = EKO:DB()
         if not db then return end
@@ -4663,7 +4663,11 @@ miscEv:SetScript("OnEvent", function()
         GuildOS:SafeCall(function()
             if not GuildOS:IsOfficer() or not GuildOS.SyncService then return end
             if GuildOS.WebExtras and GuildOS.WebExtras.PublishCfg then GuildOS.WebExtras.PublishCfg() end
-            EKO:SendRecords(now() - 35)   -- not what another officer has sent since this login
+            -- 2.46.01: the officer who took care of this login has compared notes: only what I hold newer goes out.
+            local LS = GuildOS.LoginSync
+            local want = LS and LS:GotFor(short(meName())) and LS.want
+            if want and not next(want) then GuildOS.Perf:Count("guild sync leaders' records not needed") return end
+            EKO:SendRecords(now() - 35, nil, nil, want)   -- not what another officer has sent since this login
         end)
     end)
 end)
@@ -4672,7 +4676,7 @@ end)
 -- another officer (or this client) has sent at this revision or newer since `since`, and with `have` (LoginSync,
 -- 2.30.02) one the asker holds already, or that only officers keep when `officer` is false.
 EKO.RECORD_GAP = 0.4
-function EKO:SendRecords(since, have, officer)
+function EKO:SendRecords(since, have, officer, only)   -- `only`: just these kinds
     if not GuildOS:IsOfficer() or not GuildOS.SyncService then return end
     local db = EKO:DB()
     if not db then return end
@@ -4680,7 +4684,7 @@ function EKO:SendRecords(since, have, officer)
     local merges = EKO.SharedMerge or {}
     local list = {}
     for kind, rec in pairs(db.shared or {}) do
-        if type(rec) == "table" and not (have and ((OFFICER_ONLY[kind] and not officer)
+        if type(rec) == "table" and (not only or only[kind]) and not (have and ((OFFICER_ONLY[kind] and not officer)
             or not GuildOS.LoginSync.LacksRecord(have, kind, rec, merges[kind]))) then
             list[#list + 1] = kind
         end
@@ -4689,8 +4693,8 @@ function EKO:SendRecords(since, have, officer)
         local b, h = EKO:Bounties(), EKO._heardMisc["#bounty"]
         local rev = b and tonumber(b.rev) or 0
         if rev > (tonumber(have.b) or 0) and not (h and h.at >= since and h.rev >= rev) then
-            sendBounty(b)
-            EKO._heardMisc["#bounty"] = { rev = rev, at = now() }
+            sendBounty(b, have.direct)
+            if not have.direct then EKO._heardMisc["#bounty"] = { rev = rev, at = now() } end
         end
     end
     local i = 0
@@ -4702,8 +4706,8 @@ function EKO:SendRecords(since, have, officer)
         local h = EKO._heardMisc[kind]
         local rev = type(rec) == "table" and tonumber(rec.rev) or 0
         if type(rec) == "table" and not (h and h.at >= since and (h.rev > rev or (h.rev == rev and (not merges[kind] or h.by == rec.by)))) then
-            GuildOS.SyncService:Publish("ekomisc", "set", { kind = kind, rev = rec.rev, by = rec.by, data = rec.data }, { priority = "BULK" })
-            EKO._heardMisc[kind] = { rev = rev, at = now(), by = rec.by }
+            GuildOS.SyncService:Publish("ekomisc", "set", { kind = kind, rev = rec.rev, by = rec.by, data = rec.data }, { priority = "BULK", target = have and have.direct })
+            if not (have and have.direct) then EKO._heardMisc[kind] = { rev = rev, at = now(), by = rec.by } end
         end
         if list[i + 1] then C_Timer.After(EKO.RECORD_GAP, function() GuildOS:SafeCall(step) end) end
     end
@@ -4759,6 +4763,8 @@ askEv:SetScript("OnEvent", function()
             if not (IsInGuild and IsInGuild()) or not GuildOS.SyncService then return end
             local db = EKO:DB()
             if not db then return end
+            -- 2.46.01: an officer has already said they bring me what I lack (LoginSync), these included.
+            if GuildOS.LoginSync and GuildOS.LoginSync:GotFor(short(meName())) then return end
             local revs = { bounty = db.bounty and db.bounty.rev or 0 }
             for _, kind in ipairs(EKO.ASK_KINDS) do
                 local rec = db.shared and db.shared[kind]
@@ -12079,7 +12085,11 @@ local function rememberPatch(name, v, notes, pad)
     end
 end
 
-function EKO:SayHello(act)
+-- `to` (2.46.01): whispered to somebody who has just logged in. The release notes are a kilobyte, and every check-in
+-- carried them: now one in NOTES_EVERY does, for the version it is about, and nobody needs them by whisper but from the
+-- officer who answers for the others.
+EKO.NOTES_EVERY = 1800
+function EKO:SayHello(act, to, notes)
     local pad = self:PadMode()
     rememberPatch(meName(), self.PATCH_VERSION, self.RELEASE_NOTES_TEXT, pad)
     -- /eko quiet: testing a new build, so this client does not tell the guild its version (no update pop-ups for them).
@@ -12088,7 +12098,12 @@ function EKO:SayHello(act)
     if GuildOS.QUIET_CHECKIN then return end
     if GuildOS.TEST_BUILD then return end   -- a build being tested (Core/Config.lua): the guild hears nothing
     if GuildOS.SyncService then
-        GuildOS.SyncService:Publish("ekowho", act or "hello", { v = self.PATCH_VERSION, n = self.RELEASE_NOTES_TEXT, pad = pad }, { priority = "BULK" })
+        local t = GetTime()
+        local n = self.RELEASE_NOTES_TEXT
+        if to then n = notes and n or nil
+        elseif self._notesAt and t - self._notesAt < self.NOTES_EVERY then n = nil
+        else self._notesAt = t end
+        GuildOS.SyncService:Publish("ekowho", act or "hello", { v = self.PATCH_VERSION, n = n, pad = pad }, { priority = "BULK", target = to })
     end
 end
 
@@ -12096,10 +12111,13 @@ end
 -- count converges instead of depending on who was online for which check-in. Sent in chunks of 50 names
 -- as "name=hours ago" (domain "ekolist", guild only). A receiver keeps the newer check-in per name and
 -- never moves a check-in later than the time it was heard.
-function EKO:ShareList()
+-- `to` (2.46.01): whispered whole to somebody who has just logged in and has heard no list yet.
+function EKO:ShareList(to)
     if not GuildOS.SyncService then return end
-    if self._listSentAt and now() - self._listSentAt < 600 then return end   -- once per ten minutes
-    self._listSentAt = now()
+    if not to then
+        if self._listSentAt and now() - self._listSentAt < 600 then return end   -- once per ten minutes
+        self._listSentAt = now()
+    end
     local db = self:DB()
     local recent = now() - EKO.PATCH_RECENT_DAYS * DAY
     local items = {}
@@ -12116,10 +12134,10 @@ function EKO:ShareList()
         end
     end
     if #dayItems > 0 then
-        GuildOS.SyncService:Publish("ekoactive", "days", { d = table.concat(dayItems, ",") }, { priority = "BULK" })
+        GuildOS.SyncService:Publish("ekoactive", "days", { d = table.concat(dayItems, ",") }, { priority = "BULK", target = to })
     end
-    if self.ShareDiscord then self:ShareDiscord() end   -- the Discord marks too
-    if self.SharePlay then self:SharePlay() end         -- and the time zones and playtimes
+    if self.ShareDiscord then self:ShareDiscord(to) end   -- the Discord marks too
+    if self.SharePlay then self:SharePlay(to) end         -- and the time zones and playtimes
     table.sort(items)
     -- 1.51.47: a test build (or /eko quiet) does not hand on the versions it has heard, so nobody's client can read a
     -- newer version out of this one and show "Your OutlawOS version might be outdated".
@@ -12128,7 +12146,7 @@ function EKO:ShareList()
     while i <= #items and i <= 300 do
         local chunk = {}
         for j = i, math.min(i + 49, #items) do chunk[#chunk + 1] = items[j] end
-        GuildOS.SyncService:Publish("ekolist", "list", { u = table.concat(chunk, ",") }, { priority = "BULK" })
+        GuildOS.SyncService:Publish("ekolist", "list", { u = table.concat(chunk, ",") }, { priority = "BULK", target = to })
         i = i + 50
     end
 end
@@ -12150,6 +12168,7 @@ if GuildOS.SyncService then
         local prev = pdb and pdb.patchUsers and pdb.patchUsers[short(sender)]
         local same = prev and prev.v == d.v and (now() - (prev.at or 0)) < 600
         rememberPatch(sender, d.v, d.n, d.pad)
+        if d.n and d.v == EKO.PATCH_VERSION and not env.whisper then EKO._notesAt = GetTime() end   -- the guild has just had them
         if same and env.act ~= "ping" then return end
         GuildOS:SafeCall(function() EKO:CheckOutdated() end)
         -- A check: answer after a short random wait so twenty clients don't answer in the same second.
@@ -12166,7 +12185,8 @@ if GuildOS.SyncService then
     GuildOS.SyncService:On("ekolist", function(env, sender)
         local d = env and env.data
         if type(d) ~= "table" or type(d.u) ~= "string" then return end
-        EKO._heardListAt = now()   -- someone has just handed the list on: answering a request can be left to them
+        if not env.whisper then EKO._heardListAt = now() end   -- someone has just handed the list on: answering a request can be left to them
+        EKO._gotListAt = now()
         local db = EKO:DB()
         if not db then return end
         db.patchUsers = db.patchUsers or {}
@@ -12177,6 +12197,9 @@ if GuildOS.SyncService then
             if name and hrs and hrs >= 0 then
                 local at = now() - hrs * 3600
                 local rec = db.patchUsers[short(name)]
+                -- What I know better than the guild (three hours or more): worth telling it, once (2.46.01).
+                if EKO._newer and not env.whisper and rec and (rec.at or 0) - at > 3 * 3600 then EKO._newer[short(name)] = true
+                elseif EKO._newer then EKO._newer[short(name)] = nil end
                 if at >= recent and (not rec or (rec.at or 0) < at) then
                     db.patchUsers[short(name)] = { v = (ver ~= "" and ver) or (rec and rec.v) or "?", at = at, pad = rec and rec.pad }
                 end
@@ -12273,7 +12296,7 @@ function EKO:SetMyDiscord(on)
 end
 
 -- Hands on every mark held, in chunks of 40 as "name=1@time".
-function EKO:ShareDiscord()
+function EKO:ShareDiscord(to)
     if not GuildOS.SyncService then return end
     local items = {}
     for name, rec in pairs(discStore()) do
@@ -12286,7 +12309,7 @@ function EKO:ShareDiscord()
     while i <= #items and i <= 400 do
         local chunk = {}
         for j = i, math.min(i + 39, #items) do chunk[#chunk + 1] = items[j] end
-        GuildOS.SyncService:Publish("ekodisc", "list", { u = table.concat(chunk, ",") }, { priority = "BULK" })
+        GuildOS.SyncService:Publish("ekodisc", "list", { u = table.concat(chunk, ",") }, { priority = "BULK", target = to })
         i = i + 40
     end
 end
@@ -12415,7 +12438,7 @@ function EKO:SetMyPlay(r)
 end
 
 -- Hands on every record held, 25 to a message.
-function EKO:SharePlay()
+function EKO:SharePlay(to)
     if not GuildOS.SyncService then return end
     local names = {}
     for name, rec in pairs(playStore()) do if type(rec) == "table" and rec.at then names[#names + 1] = name end end
@@ -12427,7 +12450,7 @@ function EKO:SharePlay()
             local r = playStore()[names[j]]
             chunk[#chunk + 1] = { n = names[j], tz = r.tz, d = r.d, s = r.s, note = r.note, at = r.at }
         end
-        GuildOS.SyncService:Publish("ekoplay", "list", { r = chunk }, { priority = "BULK" })
+        GuildOS.SyncService:Publish("ekoplay", "list", { r = chunk }, { priority = "BULK", target = to })
         i = i + 25
     end
 end
@@ -12476,16 +12499,26 @@ end
 -- leader logged in, so a member who logged in later waited for the next login of each of them.
 -- Everyone sends their check-in and the lists of who has OutlawOS and the daily activity; those who may
 -- edit a record send it again, and a receiver keeps it only if the sender has the right to send it.
-function EKO:AnswerRequest(askers)
+function EKO:AnswerRequest(askers, direct)   -- `direct` (2.46.01): the askers a whisper will do for
     local wanted = GuildOS.State.comm and GuildOS.State.comm.wantedAt
     local since = now() - math.max(0, math.ceil(GetTime() - (wanted or GetTime())))   -- when the newest request came
     C_Timer.After(5 + math.random() * 15, function()
         GuildOS:SafeCall(function()
-            EKO:SayHello("hello")
+            local LS = GuildOS.LoginSync
+            if direct then
+                -- The officer they named brings the lists; the release notes come with that officer's check-in.
+                for _, name in ipairs(direct) do
+                    local mineToo = LS.answering and LS.answering[name]
+                    EKO:SayHello("hello", name, mineToo and true or nil)
+                    if mineToo then LS.answering[name] = nil end
+                end
+            else
+                EKO:SayHello("hello")
+            end
             -- Every client used to answer each login with its whole list, about a hundred copies of the same
             -- thing. The answers wait a random 5 to 20 seconds, so the first to go covers it and the rest,
             -- having heard it, stay quiet.
-            if not (EKO._heardListAt and now() - EKO._heardListAt < 90) then EKO:ShareList() end
+            if not (EKO._heardListAt and now() - EKO._heardListAt < 90) and not (direct and LS:GotFor(askers, (wanted or 0) - 20)) then EKO:ShareList() end
             if not GuildOS.SyncService then return end
             if GuildOS:IsOfficer() then
                 -- 2.30.02: askers who said what they hold get what they lack from LoginSync instead.
@@ -12525,7 +12558,22 @@ whoEv:SetScript("OnEvent", function()
         if GuildOS.TEST_BUILD then GuildOS:Print("EKO: test build. This client is not telling the guild its version, so nobody gets an update pop-up from it.") end
         if db and db.quietHello then GuildOS:Print("EKO: quiet mode is ON. This client is not telling the guild its version. Type /eko quiet to turn it off.") end
     end)
-    C_Timer.After(60 + math.random() * 20, function() GuildOS:SafeCall(function() EKO:ShareList() end) end)
+    -- 2.46.01: the list a login brings is mostly older than what the guild holds. With somebody's list heard since, only
+    -- the names it had older than mine go out; with none, the whole list, as before.
+    EKO._newer = {}
+    C_Timer.After(75 + math.random() * 30, function() GuildOS:SafeCall(function()
+        local newer = EKO._newer or {}
+        EKO._newer = nil
+        if not EKO._gotListAt then return EKO:ShareList() end
+        local db, chunk = EKO:DB(), {}
+        for name in pairs(newer) do
+            local rec = db and db.patchUsers and db.patchUsers[name]
+            if rec and rec.at and #chunk < 50 then chunk[#chunk + 1] = string.format("%s=%d|%s", name, math.floor((now() - rec.at) / 3600), tostring(rec.v or "?")) end
+        end
+        if #chunk > 0 and not (GuildOS.QUIET_CHECKIN or GuildOS.TEST_BUILD or (db and db.quietHello)) then
+            GuildOS.SyncService:Publish("ekolist", "list", { u = table.concat(chunk, ",") }, { priority = "BULK" })
+        end
+    end) end)
 end)
 
 -- The list for the Outlaw Desk: { name, v, at, online, rank }, online first.

@@ -1030,6 +1030,59 @@ local sentSig = setmetatable({}, {
         d[k] = v ~= nil and sh(v) or nil
     end,
 })
+-- 2.46.01: which trials an officer holds, for the login's "have": a sum over each of BUCKETS groups. Left out is what
+-- each officer's client sees for itself: when the member was first missing from the roster, and the progress snapshots.
+TrialTracker.BUCKETS = 48
+local function sharedTrial(self, t, cutoff)
+    if type(t) ~= "table" then return false end
+    if self:IsUnresolved(t) then return true end
+    local at = math.max(tonumber(t.startDate) or 0, tonumber(t.resolvedDate) or 0, tonumber(t.revertedAt) or 0)
+    local last = type(t.notes) == "table" and t.notes[#t.notes]
+    if type(last) == "table" then at = math.max(at, tonumber(last.timestamp) or 0) end
+    return at >= cutoff
+end
+local function heldSig(t)
+    local notes = type(t.notes) == "table" and t.notes or nil
+    local last = notes and notes[#notes]
+    local d = type(t.discord) == "table" and t.discord or nil
+    return GuildOS.LoginSync.Hash(string.format("%s|%s|%s|%s|%s|%s|%s|%s|%d|%s", tostring(t.status), tostring(t.resolvedDate), tostring(t.resolvedBy),
+        tostring(t.sponsor), tostring(t.extraDays), tostring(t.revertedAt), tostring(t.startDate),
+        d and (tostring(d.on) .. tostring(d.at)) or "", notes and #notes or 0, type(last) == "table" and tostring(last.timestamp) or ""))
+end
+local function groupOf(key) return GuildOS.LoginSync.Hash((tostring(key):match("^([^-]+)") or tostring(key)):lower()) end
+function TrialTracker:Digest()
+    local sums, cutoff = {}, GetServerTime() - 30 * DAY
+    for i = 1, self.BUCKETS do sums[i] = 0 end
+    for key, t in pairs(GuildOS.db.trials or {}) do
+        if sharedTrial(self, t, cutoff) then
+            local h = groupOf(key)
+            local b = h % self.BUCKETS + 1
+            sums[b] = (sums[b] + h + heldSig(t)) % 2147483647
+        end
+    end
+    return sums
+end
+-- Whispers the asker the trials of every group that differs from theirs.
+function TrialTracker:SendMissing(theirs, to)
+    if not GuildOS:IsOfficer() or not GuildOS.CommSystem then return end
+    local mine, cutoff = self:Digest(), GetServerTime() - 30 * DAY
+    local cur, n, k = {}, 0, 0
+    local function flush()
+        if n == 0 then return end
+        local batch = cur
+        C_Timer.After(k * 0.4, function() GuildOS.CommSystem:SendMessage("TR", LibStub("GuildOS-LibSerialize"):Serialize(batch), to) end)
+        cur, n, k = {}, 0, k + 1
+    end
+    for key, t in pairs(GuildOS.db.trials or {}) do
+        local b = groupOf(key) % self.BUCKETS + 1
+        if mine[b] ~= tonumber(theirs[b]) and sharedTrial(self, t, cutoff) then
+            cur[key], n = t, n + 1
+            if n >= 20 then flush() end
+        end
+    end
+    flush()
+end
+
 local inSeenSig, inSeenAt = {}, {}   -- the last signature merged in for each trial, and when
 
 function TrialTracker:BroadcastTrials(windowSecs, everything)

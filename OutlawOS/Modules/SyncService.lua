@@ -95,6 +95,12 @@ SyncService.RANKED_ACTIONS = {
     event = { create = true, update = true, cancel = true, delete = true, seat = true, lock = true, recap = true },   -- seat (2.13.00): somebody put on the list
 }
 
+-- 2.46.01: what may also come by whisper (Modules/LoginSync.lua), on WoW: Forever only. A member's own records, from
+-- that member; and what officers share, from the one officer this client asked a moment ago.
+SyncService.WHISPER_OWN = { ekowho = true, myspec = true, keepsake = true, prof = true, marks = true, journal = true, gbank = true }
+SyncService.WHISPER_SHARED = { ban = true, audit = true, event = true, thanks = true, ekomisc = true, ekobounty = true,
+    ekolist = true, ekoactive = true, ekodisc = true, ekoplay = true, gbankneed = true, gbankclean = true }
+
 SyncService.handlers    = {}   -- [domain] = function(env, sender)
 SyncService.seenIds     = {}   -- messageId dedup set
 SyncService.seenCount   = 0
@@ -319,6 +325,7 @@ function SyncService:OnEnvelope(sender, raw, channel)
         return
     end
 
+    env.whisper = channel == "WHISPER" or nil   -- told to me alone: no sign that the guild has heard it
     local handler = self.handlers[env.dom]
     if handler then
         local t0 = GuildOS.Perf and GuildOS.Perf:Start()
@@ -372,9 +379,13 @@ function SyncService:Validate(env, sender, channel)
     if type(env.id) ~= "string" and type(env.id) ~= "number" then return false end
     if type(env.dom) ~= "string" or type(env.act) ~= "string" then return false end
     if env.v > self.PROTOCOL_VERSION then return false end   -- newer protocol than we speak
-    if self.GUILD_ONLY_DOMAINS[env.dom] and channel ~= "GUILD" then return false end
+    if channel ~= "GUILD" and (self.GUILD_ONLY_DOMAINS[env.dom] or self.OFFICER_DOMAINS[env.dom]) then
+        local LS = GuildOS.LoginSync
+        if channel ~= "WHISPER" or not LS then return false end
+        if self.WHISPER_OWN[env.dom] then if not LS:IsGuildmateWhisper(sender) then return false end
+        elseif not (self.WHISPER_SHARED[env.dom] and LS:Expected(sender)) then return false end
+    end
     if self.OFFICER_DOMAINS[env.dom] then
-        if channel ~= "GUILD" then return false end
         local member = self.MEMBER_ACTIONS[env.dom]
         local ranked = self.RANKED_ACTIONS[env.dom]
         if not (member and member[env.act]) and not GuildOS:IsOfficerByName(sender)
@@ -447,7 +458,12 @@ end
 local asked = {}      -- who was named this session: the next time it is somebody else
 local function nameOf(n) return type(n) == "string" and (n:match("^([^-]+)") or n):lower() or nil end
 -- `officer`: only an officer holds the answer. nil when nobody fits: then everybody answers in the usual time.
-function SyncService:PickOne(officer)
+-- `from` (2.46.01): only somebody on this version of OutlawOS or a newer one.
+local function versionNumber(v)
+    local a, b, c = tostring(v or ""):match("^(%d+)%.(%d+)%.(%d+)")
+    return a and #a < 4 and a * 1000000 + b * 1000 + c or 0
+end
+function SyncService:PickOne(officer, from)
     local E, me = GuildOS.EKO, nameOf(GuildOS.Compat.PlayerName())
     if not (E and E.OutlawVersionFor and IsInGuild and IsInGuild()) then return nil end
     local pick, n = nil, 0
@@ -456,7 +472,8 @@ function SyncService:PickOne(officer)
         if on and full then
             local short = full:match("^([^-]+)") or full
             local k = short:lower()
-            if k ~= me and not asked[k] and (not officer or GuildOS:IsOfficerByName(short)) and E:OutlawVersionFor(short) then
+            if k ~= me and not asked[k] and (not officer or GuildOS:IsOfficerByName(short)) and E:OutlawVersionFor(short)
+                and (not from or versionNumber(E:OutlawVersionFor(short)) >= versionNumber(from)) then
                 n = n + 1
                 if math.random(n) == 1 then pick = short end
             end

@@ -1767,9 +1767,9 @@ function M:Append(e)
     return true, c
 end
 
-function M:Publish(act, data, prio, immediate)
+function M:Publish(act, data, prio, immediate, to)
     local S = GuildOS.SyncService
-    if S and S.Publish then pcall(S.Publish, S, SYNC, act, data, { priority = prio or "NORMAL", now = immediate or nil }) end
+    if S and S.Publish then pcall(S.Publish, S, SYNC, act, data, { priority = prio or "NORMAL", now = immediate or nil, target = to }) end
 end
 
 -- 2.12.06: what this client holds of every family's ledger, in one line: "family=entries:highest id:sum of ids;". It goes with
@@ -1810,7 +1810,7 @@ end
 -- Answers a request, 5 to 45 seconds later and at most once every two minutes. Requests that come while one waits share its
 -- answer: it carries what the one missing most needs.
 M.GAP_AGAIN = 6 * 3600   -- a gap that stays (an entry their version refuses) brings the whole ledger again only this often
-function M:AnswerLedger(h, cap, who)
+function M:AnswerLedger(h, cap, who, to)   -- `to` (2.46.01): the asker, whispered to
     local need, gap, tail = self:LedgerNeed(h, cap)
     if gap then
         self._gapAt = self._gapAt or {}
@@ -1819,6 +1819,19 @@ function M:AnswerLedger(h, cap, who)
         else self._gapAt[who or "?"] = t end
     end
     if not need then return end
+    if to then
+        -- Each asker on their own, once at a time: two requests of one asker share the fuller answer.
+        self._toNeed = self._toNeed or {}
+        local waiting = self._toNeed[to]
+        self._toNeed[to] = waiting and math.min(waiting, need) or need
+        if waiting then return end
+        C_Timer.After(2 + math.random() * 20, function()
+            local from = self._toNeed[to]
+            self._toNeed[to] = nil
+            pcall(self.PublishLedger, self, from, nil, to)
+        end)
+        return
+    end
     -- a client before 2.12.07 keeps 500 entries of a family: it is sent the first 500, unless somebody else waits for all
     local lim = (tonumber(cap) or 0) < M.LEDGER_MAX and M.LEDGER_OLD or nil
     if self._ansNeed == nil then self._ansLim = lim elseif not lim then self._ansLim = nil end
@@ -1835,6 +1848,15 @@ function M:AnswerLedger(h, cap, who)
     end
 end
 
+-- At login, in place of the last two weeks for everybody (2.46.01): one line that says how much there is.
+function M:PublishOwnLine()
+    local d, f = self:DB(), self:MyFam()
+    local map = d and f and d.led[f]
+    if not map then return end
+    local n, top, sum = digestOf(map)
+    if n > 0 then self:Publish("own", { n = n, top = top, sum = sum }, "BULK") end
+end
+
 -- At login: what is new lately (two weeks, and at least the last hundred entries). Whoever misses more says so.
 function M:PublishRecent()
     local d, f = self:DB(), self:MyFam()
@@ -1849,7 +1871,7 @@ function M:PublishRecent()
 end
 
 -- My family's ledger, twelve entries a message. `from`: only the entries with a higher id. `limit`: at most so many.
-function M:PublishLedger(from, limit)
+function M:PublishLedger(from, limit, to)
     local d, f = self:DB(), self:MyFam()
     local map = d and f and d.led[f]
     if not map then return end
@@ -1864,7 +1886,7 @@ function M:PublishLedger(from, limit)
         local chunk = {}
         for j = i, math.min(#list, i + step - 1) do chunk[#chunk + 1] = list[j] end
         if #chunk == 0 then return end
-        self:Publish("led", { list = chunk, first = i == 1 }, "BULK")
+        self:Publish("led", { list = chunk, first = i == 1 }, "BULK", nil, to)
         i = i + step
         if i <= #list and C_Timer and C_Timer.After then C_Timer.After(3, sendNext) end
     end
@@ -2687,12 +2709,30 @@ function M:OnSync(env, sender)
     if env.act == "pull" or env.act == "have" then
         if who == low(me()) then return end
         local q = type(env.data) == "table" and env.data or {}
-        self:AnswerLedger(q.h, tonumber(q.cap), who)
+        local LS = GuildOS.LoginSync
+        self:AnswerLedger(q.h, tonumber(q.cap), who, q.w == 1 and LS and LS:CanDirect() and sender or nil)
         return
     end
     if who == low(me()) then return end
     local d = env.data
     if type(d) ~= "table" then return end
+    -- 2.46.01: somebody logged in and says in one line how long their ledger is. Whoever has less of it asks them.
+    if env.act == "own" then
+        local f, db = self:Fam(sender), self:DB()
+        local n, top, sum = tonumber(d.n), tonumber(d.top), tonumber(d.sum)
+        if not (f and db and n and top and sum) then return end
+        local n2, top2, sum2 = 0, 0, 0
+        if db.led[f] then n2, top2, sum2 = digestOf(db.led[f]) end
+        if (n2 == n and sum2 == sum) or n2 > n or n2 >= M.LEDGER_MAX then return end
+        self._ownAsked = self._ownAsked or {}
+        local mark = n .. ":" .. sum
+        if self._ownAsked[f] == mark then return end   -- asked for this very ledger already
+        self._ownAsked[f] = mark
+        C_Timer.After(1 + math.random() * 20, function()
+            self:Publish("pull", { h = n2 > 0 and (";" .. f .. "=" .. n2 .. ":" .. top2 .. ":" .. sum2 .. ";") or ";", cap = M.LEDGER_MAX, w = 1 }, "BULK", nil, sender)
+        end)
+        return
+    end
     if env.act == "sk" then
         local n, day = tonumber(d.n), tonumber(d.day)
         local f = self:Fam(sender); local db = self:DB()
@@ -4443,12 +4483,14 @@ function M:Init()
         C_Timer.After(40 + math.random() * 20, function()
             pcall(M.AutoClaims, M)
             pcall(M.EarnAuto, M)
-            pcall(M.PublishRecent, M)
-            M:Publish("pull", { h = M:LedgerDigest(), cap = M.LEDGER_MAX }, "BULK")
+            local LS = GuildOS.LoginSync
+            local w = LS and LS:CanDirect() and 1 or nil
+            pcall(w and M.PublishOwnLine or M.PublishRecent, M)
+            M:Publish("pull", { h = M:LedgerDigest(), cap = M.LEDGER_MAX, w = w }, "BULK")
             -- once an hour, for an entry that was lost on the way; clients before 2.12.06 do not answer it
             if C_Timer.NewTicker then
                 GuildOS.Compat.NewTicker(3600, function()
-                    C_Timer.After(math.random() * 600, function() pcall(function() M:Publish("have", { h = M:LedgerDigest(), cap = M.LEDGER_MAX }, "BULK") end) end)
+                    C_Timer.After(math.random() * 600, function() pcall(function() M:Publish("have", { h = M:LedgerDigest(), cap = M.LEDGER_MAX, w = w }, "BULK") end) end)
                 end)
             end
             pcall(M.WagerTick, M)

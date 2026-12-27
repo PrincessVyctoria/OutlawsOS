@@ -202,7 +202,7 @@ end
 -- Send our own position over GUILD. Throttled to one send per BROADCAST_THROTTLE
 -- seconds unless `force` (the login/periodic request answer, which must converge
 -- a guildmate who just logged in). Returns true when a packet actually went out.
-function GuildMap:Broadcast(force)
+function GuildMap:Broadcast(force, to)   -- `to` (2.46.01): whispered to that asker
     if not GuildOS.CommSystem or not IsInGuild() then return false end
     local now = GetTime()
     if not force and (now - (self._lastBroadcast or 0)) < BROADCAST_THROTTLE then
@@ -210,9 +210,9 @@ function GuildMap:Broadcast(force)
     end
     local packet = self:_ReadPosition()
     if not packet then return false end
-    self._lastBroadcast = now
+    if not to then self._lastBroadcast = now end
     GuildOS.CommSystem:SendMessage(GuildOS.CommSystem.MSG_TYPES.MAP_POS,
-        LibSerialize:Serialize(packet))
+        LibSerialize:Serialize(packet), to)
     return true
 end
 
@@ -244,7 +244,7 @@ end
 -- member can only ever place its own pin and a hostile packet cannot break the
 -- UI. exact is honored only when real coordinates survived the clamp.
 function GuildMap:HandlePosition(sender, data, channel)
-    if channel ~= "GUILD" then return end
+    if channel ~= "GUILD" and not (channel == "WHISPER" and GuildOS.LoginSync and GuildOS.LoginSync:IsGuildmateWhisper(sender)) then return end
     if not sender then return end
     local ok, p = LibSerialize:Deserialize(data)
     if not ok or type(p) ~= "table" then return end
