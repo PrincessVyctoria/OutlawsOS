@@ -78,10 +78,10 @@ local function buildReport(p)
     p.where = fs(p, "", 12, SOFT); p.where:SetPoint("TOPLEFT", 0, -94)
     p.box = UI:CreateTextArea(p, W - 48, 76, { max = P.TEXT_MAX, counter = true, placeholder = "One or two sentences: what you clicked, and what you saw." })
     p.box:SetPoint("TOPLEFT", 0, -116)
-    p.shot = wide(fs(p, "Have a screenshot? It can't be sent from here. Post it in the OutlawOS Feedback channel on Discord.", 11, SOFT), W - 48)
+    p.shot = wide(fs(p, "Your words are posted in OutlawOS Feedback on Discord, without your name. Got a screenshot? Post it there.", 11, SOFT), W - 48)
     p.shot:SetPoint("TOPLEFT", 0, -198)
 
-    p.hits = CreateFrame("Frame", nil, p); p.hits:SetPoint("TOPLEFT", 0, -222); p.hits:SetPoint("TOPRIGHT", 0, -222); p.hits:SetHeight(1)
+    p.hits = CreateFrame("Frame", nil, p); p.hits:SetPoint("TOPLEFT", 0, -230); p.hits:SetPoint("TOPRIGHT", 0, -230); p.hits:SetHeight(1)
 
     p.see = button(p, "What gets sent", 130, function() st.open = not st.open; p:Paint() end); p.see:SetPoint("BOTTOMLEFT", 0, 0)
     p.send = button(p, "Send", 130, function()
@@ -108,7 +108,7 @@ local function buildReport(p)
         self.info:SetShown(st.open and st.info ~= nil)
         self.see:SetShown(st.info ~= nil)
         self.see.label:SetText(st.open and "Hide the details" or "What gets sent")
-        if st.open then self.info.edit:SetText("Your words, your name, and this:\n\n" .. (st.info or "")) end
+        if st.open then self.info.edit:SetText("To the Guild Master: your words, your name, and this. On Discord: only your words, the page and your version.\n\n" .. (st.info or "")) end
         self:Hits()
     end
     function p:Hits()
@@ -248,7 +248,7 @@ local function buildInbox(p)
                 local function save() box:ClearFocus(); local v = P.Clean and P.Clean(box:GetText()) or strtrim(box:GetText()); if v ~= "" then P:Set(t, { title = v }) end; p.refresh(true) end
                 box:SetScript("OnEnterPressed", save)
                 local b = button(c, "Rename", 76, save); b:SetPoint("LEFT", box, "RIGHT", 8, 0)
-                UI:AddTooltip(b, "Rename", { "A short clear name. Members see this name in the list of known problems, never who reported it or what they wrote." })
+                UI:AddTooltip(b, "Rename", { "A short clear name. Members see this name in the list of known problems and on Discord, never who reported it." })
                 cy = cy + 34
                 local rs = {}
                 for _, r in pairs(t.r) do rs[#rs + 1] = r end

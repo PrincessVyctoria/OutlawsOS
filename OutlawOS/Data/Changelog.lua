@@ -5,8 +5,9 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "2.43.06",
-    text = [[- The bug icon is bigger and says "Report a Bug".
+    version = "2.44.00",
+    text = [[- Bug reports are now posted in the Discord feedback channel, without your name.
+- The bug icon is bigger and says "Report a Bug".
 - Fixed bright green sides on the Snowballs and Gallery pages. Restart WoW fully after updating.
 - Fixed bright green backgrounds on the login pop-up and the Ledger. Restart WoW fully after updating.
 - Fixed bright green spots on the Challenges tab.
@@ -24,6 +25,5 @@ GuildOS.RELEASE_NOTES = {
 - A leaver's open requests and orders close by themselves.
 - Right-click a crate pop-up to make it go away.
 Christmas gift: log in on Christmas Day for 250 Marks and five Winter Veil crates (Shop > Inventory).
-The Now tab puts what matters to your rank first. Leadership can click "Showing" to see it as any rank.
-Much smaller: under 100 MB on disk instead of over 500. Delete your old OutlawOS folder before you put this one in, then fully restart WoW.]],
+The Now tab puts what matters to your rank first. Leadership can click "Showing" to see it as any rank.]],
 }

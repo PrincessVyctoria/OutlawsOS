@@ -1,3 +1,8 @@
+## 2.44.00 (26 Dec 2026) — Bug reports on Discord
+
+- **Problem reports for Discord:** the file OutlawBot reads now has the reports from Report a Bug, so the bot can post them in the feedback channel. Only the member's words, the page, the version and the status: never a name, an answer or the technical details. Written only by the Guild Master's or her helper's client.
+- **The report window says so:** it tells members their words are posted on Discord without their name. Reports sent from older versions, which did not say it, are never posted.
+
 ## 2.43.06 (26 Dec 2026) — Report a Bug
 
 - The bug in the window's corner is a quarter larger and says "Report a Bug" beside it. The words are part of the button. In a very narrow window the bug stands alone.

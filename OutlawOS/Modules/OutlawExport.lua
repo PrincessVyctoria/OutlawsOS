@@ -34,6 +34,12 @@
 --     },
 --     -- Each section below is there only with the web companion switched on, like the roster.
 --     marks = { { key = "name", bal = 120, shards = 4 } },   -- Marks balances for OutlawBot's /marks (2.04.00)
+--     problems = {            -- only from the Guild Master's or her helper's client, web companion or not (2.44.00):
+--                             -- problem reports for OutlawBot to post, oldest first, at most 60, no names in them
+--       { id = "...", also = { "ids merged into it" }, kind = "It's laggy", page = "Calendar", title = "..." or nil,
+--         st = "new",         -- new, look, fixed or wont
+--         ver = "2.44.00" or nil, at = 1797000000, people = 2, said = { { t = "...", v = "2.44.00" } } },
+--     },
 --     leave = {               -- who is on leave, from the Time away tab (the officer's private note left out)
 --       { name = "Name", untilAt = 1797000000, note = "Visiting family", at = 1796000000 },
 --     },
@@ -493,10 +499,16 @@ function OE:MarksBalances()
     return out
 end
 
+function OE:ProblemReports()
+    local P = GuildOS.Problems
+    return P and P.ForDiscord and P:ForDiscord() or nil
+end
+
 -- Each section is built in its own pcall: one that fails leaves the others, and the error is kept for /outlawos errors.
-OE.SECTIONS = { "roster", "leave", "trials", "rosterlog", "notes", "polls", "bulletin", "gazette", "showcase", "bank", "motd", "marks" }
+OE.SECTIONS = { "roster", "leave", "trials", "rosterlog", "notes", "polls", "bulletin", "gazette", "showcase", "bank", "motd", "marks", "problems" }
 OE.BUILDERS = { roster = "Roster", leave = "Leave", trials = "Trials", rosterlog = "RosterLog", notes = "OfficerNotes",
-    polls = "Polls", bulletin = "Bulletin", gazette = "Gazette", showcase = "Showcase", bank = "Bank", motd = "Motd", marks = "MarksBalances" }
+    polls = "Polls", bulletin = "Bulletin", gazette = "Gazette", showcase = "Showcase", bank = "Bank", motd = "Motd", marks = "MarksBalances", problems = "ProblemReports" }
+OE.ALWAYS = { roster = true, problems = true }   -- the ones that decide for themselves
 
 function OE:Build()
     local guild, _, _, realm = GetGuildInfo and GetGuildInfo("player")
@@ -512,10 +524,10 @@ function OE:Build()
         if ok and type(off) == "number" then OutlawOSExport.realmOffset = off end
     end
     -- Each in its own pcall: a section that cannot be built must never cost the calendar or another section.
-    -- Only the roster checks the web companion itself; the others are left out with it switched off.
+    -- The roster checks the web companion itself and problem reports do not need it; the others are left out with it switched off.
     local sharing = self:Sharing()
     for _, name in ipairs(self.SECTIONS) do
-        if name == "roster" or sharing then
+        if self.ALWAYS[name] or sharing then
             local ok, v = pcall(self[self.BUILDERS[name]], self)
             if ok then OutlawOSExport[name] = v
             elseif GuildOS.RecordError then GuildOS:RecordError("export " .. name .. ": " .. tostring(v)) end

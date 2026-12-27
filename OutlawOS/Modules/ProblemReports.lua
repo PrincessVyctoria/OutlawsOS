@@ -193,7 +193,8 @@ function P:Submit(kind, page, text, info, too)
     end
     local t = now()
     local rec = { id = string.format("%s%d%02d", (me():lower():gsub("[^%a]", "")):sub(1, 5), t, math.random(0, 99)), n = me(), k = kind,
-        p = clean(page or "", 60), t = text, v = tostring(GuildOS.VERSION), at = t, too = too, i = info }
+        p = clean(page or "", 60), t = text, v = tostring(GuildOS.VERSION), at = t, too = too, i = info,
+        dc = 1 }   -- the window told them their words go to Discord, without their name
     d.mine[#d.mine + 1] = { id = rec.id, k = kind, p = rec.p, t = text ~= "" and text or nil, at = t, tk = too }
     while #d.mine > 25 do table.remove(d.mine, 1) end
     if self:IsStaff() then
@@ -276,7 +277,7 @@ function P:Take(rec)
         t = { id = rec.id, at = rec.at, k = rec.k, p = rec.p, st = "new", title = clean(rec.t ~= "" and rec.t or P.KIND_TEXT[rec.k], P.TITLE_MAX), r = {}, al = {}, srev = 0 }
         d.tickets[t.id] = t
     end
-    t.r[rec.id] = { n = rec.n, v = rec.v, at = rec.at, t = rec.t }
+    t.r[rec.id] = { n = rec.n, v = rec.v, at = rec.at, t = rec.t, dc = rec.dc }
     t.last = math.max(t.last or 0, rec.at)
     -- One page of details is plenty; a newer one replaces it, as it is from the newer version.
     if rec.i and rec.i ~= "" then t.i, t.iby = rec.i, rec.n .. ", " .. rec.v end
@@ -411,6 +412,32 @@ function P:Text(t)
     return table.concat(out, "\n")
 end
 
+-- For OutlawBot, which posts them in the Discord's feedback channel, where every member reads them: never a name, an
+-- answer, a question or the technical details, and only the words of members whose window said they would be posted.
+P.OUT_DAYS, P.OUT_MAX, P.OUT_WORDS = 30, 60, 4
+function P:ForDiscord()
+    if not self:DB() or not self:IsStaff() then return nil end
+    local out, t0 = {}, now()
+    for _, t in pairs(self:DB().tickets) do
+        if t0 - math.max(t.last or 0, t.done or 0) < P.OUT_DAYS * 86400 then
+            local said = {}
+            for _, r in pairs(t.r) do if r.dc and r.t ~= "" then said[#said + 1] = r end end
+            if #said > 0 then
+                table.sort(said, function(a, b) return a.at < b.at end)
+                local texts = {}
+                for i = 1, math.min(#said, P.OUT_WORDS) do texts[i] = { t = said[i].t, v = said[i].v } end
+                out[#out + 1] = { id = t.id, also = t.al and #t.al > 0 and t.al or nil, kind = P.KIND_TEXT[t.k], page = t.p,
+                    title = t.pub and t.title or nil, st = t.st == "info" and "look" or t.st, ver = t.ver, at = t.at,
+                    people = (self:People(t)), said = texts }
+            end
+        end
+    end
+    table.sort(out, function(a, b) if a.at ~= b.at then return a.at > b.at end return a.id < b.id end)
+    while #out > P.OUT_MAX do out[#out] = nil end
+    table.sort(out, function(a, b) if a.at ~= b.at then return a.at < b.at end return a.id < b.id end)
+    return out
+end
+
 ----------------------------------------------------------------------
 -- The known problems everyone can see: titles and statuses only, never a name or a report's own words
 ----------------------------------------------------------------------
@@ -499,7 +526,7 @@ local function block(v) return type(v) == "string" and v:gsub("|", "/"):sub(1, P
 local function readReport(d, who)
     if type(d) ~= "table" or type(d.id) ~= "string" or #d.id > 30 or not P.KIND_TEXT[d.k] or not same(d.n, who) then return nil end
     return { id = d.id, n = who, k = d.k, p = str(d.p, 60) or "?", t = str(d.t, P.TEXT_MAX) or "", v = str(d.v, 12) or "?",
-        at = math.min(tonumber(d.at) or now(), now()), too = type(d.too) == "string" and d.too or nil, i = block(d.i) }
+        at = math.min(tonumber(d.at) or now(), now()), too = type(d.too) == "string" and d.too or nil, i = block(d.i), dc = d.dc == 1 and 1 or nil }
 end
 
 local function readTicket(d)
@@ -510,7 +537,7 @@ local function readTicket(d)
     if d.pub ~= nil then t.pub = d.pub and true or false end
     for id, r in pairs(d.r) do
         if type(id) == "string" and type(r) == "table" and type(r.n) == "string" then
-            t.r[id] = { n = clean(r.n, 40), v = str(r.v, 12) or "?", at = tonumber(r.at) or t.at, t = str(r.t, P.TEXT_MAX) or "", a = str(r.a, P.TEXT_MAX) }
+            t.r[id] = { n = clean(r.n, 40), v = str(r.v, 12) or "?", at = tonumber(r.at) or t.at, t = str(r.t, P.TEXT_MAX) or "", a = str(r.a, P.TEXT_MAX), dc = r.dc == 1 and 1 or nil }
         end
     end
     for _, a in ipairs(type(d.al) == "table" and d.al or {}) do if type(a) == "string" then t.al[#t.al + 1] = a end end
@@ -527,7 +554,11 @@ function P:Absorb(t)
     end
     if #mine == 0 then self:DB().tickets[t.id] = t; return t end
     for _, x in ipairs(mine) do
-        for id, r in pairs(t.r) do if x.r[id] and r.a and not x.r[id].a then x.r[id].a = r.a end end
+        for id, r in pairs(t.r) do
+            local o = x.r[id]
+            if o and r.a and not o.a then o.a = r.a end
+            if o then r.dc = r.dc or o.dc; o.dc = r.dc end   -- a helper on an older version sends it back without the mark
+        end
         if x.id == t.id then
             for id, r in pairs(x.r) do t.r[id] = t.r[id] or r end
             if (x.srev or 0) > (t.srev or 0) then t.st, t.title, t.ver, t.pub, t.q, t.srev, t.by, t.done = x.st, x.title, x.ver, x.pub, x.q, x.srev, x.by, x.done end
