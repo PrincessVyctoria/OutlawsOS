@@ -34,6 +34,13 @@
 --     },
 --     -- Each section below is there only with the web companion switched on, like the roster.
 --     marks = { { key = "name", bal = 120, shards = 4 } },   -- Marks balances for OutlawBot's /marks (2.04.00)
+--     people = {              -- only from an officer's client, web companion or not (2.45.00): who holds which rank, for
+--                             -- OutlawBot's nicknames and rank roles. Names are joined with ";" to keep the file small.
+--       ranks = { { name = "Officer", who = "Name;Name" } },   -- highest rank first, the whole guild
+--       alts = "Alt=Main;Alt=Main",
+--       left = "Name=1797000000;Name=1796000000",              -- left or removed in the last 90 days and not back
+--       hidden = "Name;Name",                                  -- in the guild, kept out of outside tools: no rank given
+--     },
 --     problems = {            -- only from the Guild Master's or her helper's client, web companion or not (2.44.00):
 --                             -- problem reports for OutlawBot to post, oldest first, at most 60, no names in them
 --       { id = "...", also = { "ids merged into it" }, kind = "It's laggy", page = "Calendar", title = "..." or nil,
@@ -499,16 +506,52 @@ function OE:MarksBalances()
     return out
 end
 
+-- Written only when the whole roster was read: OutlawBot takes somebody missing from it for gone.
+function OE:People()
+    if not GuildOS:IsOfficer() or not GuildOS:WholeRoster() then return nil end
+    local E = GuildOS.EKO
+    local byRank, here, top, alts, hidden = {}, {}, 0, {}, {}
+    for i = 1, GetNumGuildMembers() do
+        local full, rank, index = GetGuildRosterInfo(i)
+        local name = shortOf(full)
+        here[name] = true
+        if self:Hidden(name) then hidden[#hidden + 1] = name
+        else
+            index = (tonumber(index) or 0) + 1
+            local r = byRank[index]
+            if not r then r = { name = str(rank, 40) or "?", list = {} }; byRank[index] = r end
+            r.list[#r.list + 1] = name
+            if index > top then top = index end
+            local main = E and E.MainOf and shortOf(E:MainOf(name))
+            if main and main ~= name then alts[#alts + 1] = name .. "=" .. main end
+        end
+    end
+    local ranks = {}
+    for i = 1, top do
+        local r = byRank[i]
+        if r then ranks[#ranks + 1] = { name = r.name, who = table.concat(r.list, ";") } end
+    end
+    local left, seen = {}, {}
+    for _, e in ipairs(GuildOS.RosterLog and GuildOS.RosterLog:GetLog() or {}) do   -- newest first
+        local name = shortOf(e.target)
+        if name and (e.action == "leave" or e.action == "kick") and not here[name] and not seen[name] and not self:Hidden(name) then
+            seen[name] = true
+            left[#left + 1] = name .. "=" .. (int(e.timestamp) or 0)
+        end
+    end
+    return { ranks = ranks, alts = table.concat(alts, ";"), left = table.concat(left, ";"), hidden = table.concat(hidden, ";") }
+end
+
 function OE:ProblemReports()
     local P = GuildOS.Problems
     return P and P.ForDiscord and P:ForDiscord() or nil
 end
 
 -- Each section is built in its own pcall: one that fails leaves the others, and the error is kept for /outlawos errors.
-OE.SECTIONS = { "roster", "leave", "trials", "rosterlog", "notes", "polls", "bulletin", "gazette", "showcase", "bank", "motd", "marks", "problems" }
+OE.SECTIONS = { "roster", "leave", "trials", "rosterlog", "notes", "polls", "bulletin", "gazette", "showcase", "bank", "motd", "marks", "problems", "people" }
 OE.BUILDERS = { roster = "Roster", leave = "Leave", trials = "Trials", rosterlog = "RosterLog", notes = "OfficerNotes",
-    polls = "Polls", bulletin = "Bulletin", gazette = "Gazette", showcase = "Showcase", bank = "Bank", motd = "Motd", marks = "MarksBalances", problems = "ProblemReports" }
-OE.ALWAYS = { roster = true, problems = true }   -- the ones that decide for themselves
+    polls = "Polls", bulletin = "Bulletin", gazette = "Gazette", showcase = "Showcase", bank = "Bank", motd = "Motd", marks = "MarksBalances", problems = "ProblemReports", people = "People" }
+OE.ALWAYS = { roster = true, problems = true, people = true }   -- the ones that decide for themselves
 
 function OE:Build()
     local guild, _, _, realm = GetGuildInfo and GetGuildInfo("player")
@@ -524,7 +567,7 @@ function OE:Build()
         if ok and type(off) == "number" then OutlawOSExport.realmOffset = off end
     end
     -- Each in its own pcall: a section that cannot be built must never cost the calendar or another section.
-    -- The roster checks the web companion itself and problem reports do not need it; the others are left out with it switched off.
+    -- The roster checks the web companion itself and problem reports and people do not need it; the others are left out with it switched off.
     local sharing = self:Sharing()
     for _, name in ipairs(self.SECTIONS) do
         if self.ALWAYS[name] or sharing then

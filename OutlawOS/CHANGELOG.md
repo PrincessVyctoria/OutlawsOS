@@ -1,3 +1,7 @@
+## 2.45.00 (26 Dec 2026) — Ranks and mains for OutlawBot
+
+- **Ranks and mains for OutlawBot:** the file the bot reads now has who holds which rank, whose alt is whose, and who left, so the bot can set Discord nicknames and rank roles. Written only by an officer's client, once at `/reload` or logout, and packed small. Names kept off the web are only marked as members, with no rank.
+
 ## 2.44.00 (26 Dec 2026) — Bug reports on Discord
 
 - **Problem reports for Discord:** the file OutlawBot reads now has the reports from Report a Bug, so the bot can post them in the feedback channel. Only the member's words, the page, the version and the status: never a name, an answer or the technical details. Written only by the Guild Master's or her helper's client.

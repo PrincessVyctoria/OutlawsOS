@@ -5,8 +5,9 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "2.44.00",
-    text = [[- Bug reports are now posted in the Discord feedback channel, without your name.
+    version = "2.45.00",
+    text = [[- Discord names and rank roles can now follow your main and your rank in game.
+- Bug reports are now posted in the Discord feedback channel, without your name.
 - The bug icon is bigger and says "Report a Bug".
 - Fixed bright green sides on the Snowballs and Gallery pages. Restart WoW fully after updating.
 - Fixed bright green backgrounds on the login pop-up and the Ledger. Restart WoW fully after updating.
