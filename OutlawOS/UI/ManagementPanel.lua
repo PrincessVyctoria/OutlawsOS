@@ -27,6 +27,7 @@ local SUBTABS = {
     { key = "leave",    label = L["Leave Reports"] },   -- officers read members' time-away requests
     { key = "reports",  label = "Member Reports" },            -- what members reported from the right-click menu (UI/ReportsPanel.lua)
     { key = "staffact", label = "Officer Activity" },   -- each officer's own numbers, and the meeting report (Modules/StaffReport.lua)
+    { key = "staffkit", label = "Staff Kit" },   -- how-tos, first week, event numbers, gold, member history (UI/StaffKitPanel.lua)
     { key = "install",  label = "Install OutlawOS" },   -- guildmates not on OutlawOS, with Whisper (UI/InstallPanel.lua)
 }
 
@@ -2605,6 +2606,7 @@ function GuildOS:CreateManagementPanel(parent, _mainFrame)
         leave    = BuildLeaveSub,
         reports  = function(p) return GuildOS.Reports and GuildOS.Reports:BuildSub(p) end,
         staffact = function(p) return GuildOS.StaffReport and GuildOS.StaffReport:BuildSub(p) end,
+        staffkit = function(p) return GuildOS.StaffKit and GuildOS.StaffKit:BuildSub(p) end,
         install  = function(p) return GuildOS.InstallCheck and GuildOS.InstallCheck:BuildSub(p) end,
         -- EKO patch (UI/EKO.lua)
         ready    = function(p) return GuildOS.EKO and GuildOS.EKO:BuildReadySub(p) end,
@@ -2742,7 +2744,7 @@ function GuildOS:CreateManagementPanel(parent, _mainFrame)
             op:ClearAllPoints(); op:SetPoint("TOPLEFT", A.host, "TOPLEFT", 0, 0); op:SetPoint("BOTTOMRIGHT", A.host, "BOTTOMRIGHT", 0, 0)
         end
         local GROUPS = {
-            people = { { "chatlookup", "Chat Lookup" }, { "ready", L["Ready for Review"] }, { "circle", L["Inner Circle"] }, { "suggest", L["Suggestions"] }, { "engage", L["Engagement"] }, { "leave", L["Leave Reports"] }, { "staffact", "Officer Activity" }, { "install", "Install OutlawOS" } },
+            people = { { "chatlookup", "Chat Lookup" }, { "ready", L["Ready for Review"] }, { "circle", L["Inner Circle"] }, { "suggest", L["Suggestions"] }, { "engage", L["Engagement"] }, { "leave", L["Leave Reports"] }, { "staffact", "Officer Activity" }, { "staffkit", "Staff Kit" }, { "install", "Install OutlawOS" } },
             admin = { { "deskfull", L["Outlaw Desk"] }, { "toolkit", L["Toolkit"] }, { "quick", L["Quick Tools"] }, { "motd", L["MOTD / Info"] },
                 { "presets", L["Presets"] }, { "ban", L["Ban List"] }, { "log", L["Audit Log"] }, { "reports", "Member Reports" }, { "problems", "Problem Reports" } },
             office = { { "office", L["The Office"] } },
@@ -2755,7 +2757,7 @@ function GuildOS:CreateManagementPanel(parent, _mainFrame)
         A.phT = T(A.peopleHead, 22, K.HEAD, "serifBold"); A.phT:SetPoint("TOPLEFT", 72, -12); A.phT:SetText(L["PEOPLE"])
         A.phS = T(A.peopleHead, 14, K.IVORY); A.phS:SetPoint("TOPLEFT", A.phT, "BOTTOMLEFT", 0, -4)
         A.phS:SetText(L["Manage your members, promotions and guild activity."])
-        for _, k in ipairs({ "chatlookup", "ready", "circle", "suggest", "engage", "leave", "staffact" }) do
+        for _, k in ipairs({ "chatlookup", "ready", "circle", "suggest", "engage", "leave", "staffact", "staffkit" }) do
             local info = parent.subPanels[k]
             if info then info.panel:ClearAllPoints(); info.panel:SetPoint("TOPLEFT", A.host, "TOPLEFT", 0, -110); info.panel:SetPoint("BOTTOMRIGHT", A.host, "BOTTOMRIGHT", 0, 0) end
         end
@@ -3188,7 +3190,7 @@ function GuildOS:CreateManagementPanel(parent, _mainFrame)
         if Art.OnFontsRedrawn then Art.OnFontsRedrawn(A.desk, function() H.Draw() end) end
 
         -- Deep links and EKO's own jumps land in the right view.
-        local GROUP_OF = { chatlookup = "people", ready = "people", circle = "people", suggest = "people", engage = "people", leave = "people", install = "people", staffact = "people",
+        local GROUP_OF = { chatlookup = "people", ready = "people", circle = "people", suggest = "people", engage = "people", leave = "people", install = "people", staffact = "people", staffkit = "people",
             desk = "admin", toolkit = "admin", quick = "admin", motd = "admin", presets = "admin", ban = "admin", log = "admin", reports = "admin", office = "office" }
         local deepSelect = function(key, filter)
             local tkSub = type(key) == "string" and key:match("^tk:(.+)$")

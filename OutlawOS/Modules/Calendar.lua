@@ -1440,15 +1440,44 @@ end
 
 -- The events of this guild that start within the conflict window of `when`, soonest first. `id` is
 -- the event being made or edited, and is left out.
-function Calendar:ConflictsFor(when, id)
+-- 2.46.00: `like` (kind, title, dur) says how long it lasts, so a raid still going when a movie starts is a clash too. A
+-- festival or anything else of half a day or more runs beside everything, so it never clashes.
+local LONG = 12 * 3600
+function Calendar.LastsFor(e)
+    local d = tonumber(e.dur)
+    if d and d > 0 then return d end
+    if (e.kind or "RAID") == "RAID" then return 3 * 3600 end
+    if tostring(e.title or ""):lower():find("movie night", 1, true) then return 2.5 * 3600 end
+    return Calendar.CONFLICT_WINDOW
+end
+function Calendar:ConflictsFor(when, id, like)
     local out = {}
+    local mine = like and Calendar.LastsFor(like) or Calendar.CONFLICT_WINDOW
+    if mine >= LONG then return out end
+    when = when or 0
     for _, o in pairs(self:GetEvents()) do
-        if o.id ~= id and not o.canceled and math.abs((o.when or 0) - (when or 0)) < Calendar.CONFLICT_WINDOW then
+        local at, long = o.when or 0, Calendar.LastsFor(o)
+        if o.id ~= id and not o.canceled and long < LONG
+            and (math.abs(at - when) < Calendar.CONFLICT_WINDOW or (like and at < when + mine and when < at + long)) then
             out[#out + 1] = o
         end
     end
     table.sort(out, function(a, b) return (a.when or 0) < (b.when or 0) end)
     return out
+end
+
+-- Asks before an event that clashes is made. `fn` runs at once with no clash.
+GuildOS.Dialogs["OUTLAWOS_EVENT_CLASH"] = {
+    text = "%s", button1 = "Make it anyway", button2 = "Go back",
+    OnAccept = function(_, d) if d and d.run then d.run() end end,
+    timeout = 0, whileDead = true, hideOnEscape = true,
+}
+function Calendar:AskClash(when, id, like, fn)
+    local clash = self:ConflictsFor(when, id, like)
+    if #clash == 0 then return fn() end
+    local parts = {}
+    for i = 1, math.min(3, #clash) do parts[i] = (clash[i].title or "?") .. ", " .. GuildOS:Stamp(clash[i].when, "%a %b %d,") end
+    GuildOS:ShowDialog("OUTLAWOS_EVENT_CLASH", string.format("%s overlaps with:\n\n%s\n\nMembers would have to pick one.", like.title or "This event", table.concat(parts, "\n")), nil, { run = fn })
 end
 
 -- Event reminders: a member signed up yes or tentative gets a line in chat before an event that asks

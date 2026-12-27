@@ -94,6 +94,7 @@ local function printHelp()
     helpLine("/outlawos mentions",      L["Name mention alerts"])
     helpLine("/outlawos market",  L["Marketplace extras: meet, zone, stale, digest, cap, dnt"])
     helpLine("/outlawos discord Name Name",  L["Tick Discord (D) on those trials; 'discord off Name' clears it"])
+    if GuildOS.StaffKit and GuildOS.StaffKit:Can() then helpLine("/outlawos staff", "Leadership: how-tos, first week, event numbers, gold and a member's history") end
     helpLine("/outlawos tour",          L["A short tour of your role (also: tour officer, raid, events, recruiter, member)"])
     helpLine("/outlawos myalts",        L["Detect and link your own alts"])
     if GuildOS.AttunementTracker then  -- TBC content (ADR-0014)
@@ -269,6 +270,8 @@ local function handleCommand(msg)
         elseif which and map[which] then
             if not GuildOS:ShowRoleTour(map[which]) then GuildOS:ShowMemberTour() end
         else GuildOS:ShowMyTour() end
+    elseif msg == "staff" or msg:find("^staff ") then
+        if GuildOS.StaffKit then GuildOS.StaffKit:Open(msg:match("^staff%s+(%a+)")) end
     elseif msg == "raidsignup" or msg == "raidsign" then
         if GuildOS.ShowRaidSignupFrame then GuildOS:ShowRaidSignupFrame() end
     elseif msg == "myalts" then

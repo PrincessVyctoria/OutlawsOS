@@ -195,6 +195,18 @@ local function buildPicker(P, redraw)
         end
         pick = nil; eb:SetText(""); paint(); redraw()
     end)
+    -- 2.46.00: the backup sign-up on Discord (OutlawBot's !raid), pasted in one line.
+    local disc = UI:CreateButton(f, "From Discord", 130, 26); disc:SetPoint("RIGHT", f, "TOPRIGHT", -40, -42)
+    UI:AddTooltip(disc, "From Discord", { "Paste the list from OutlawBot's sign-up post (Copy for OutlawOS).", "Whoever answered in OutlawOS keeps that answer." })
+    disc:SetScript("OnClick", function()
+        local e = P.event
+        if not e then return end
+        GuildOS.EKO:TextPopup("Sign-ups from Discord", "Press Copy for OutlawOS on the bot's post, copy the line, paste it here, then Save.", "", function(t)
+            local _, say = GuildOS.StaffKit:TakeSignups(t, e.id)
+            if say then GuildOS:Print(say) end
+            redraw()
+        end)
+    end)
     local done = wideButton(f, 190, "Done"); done:SetPoint("BOTTOMRIGHT", -40, 34); done:SetScript("OnClick", function() f:Hide() end)
     tip(add, function() return nil end); tip(done, function() return nil end)
     for _, b in pairs(roleB) do tip(b, function() return nil end) end

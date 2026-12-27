@@ -1,3 +1,16 @@
+## 2.46.00 (26 Dec 2026) — Staff Kit
+
+- **Staff Kit,** a new page for leadership: Inner Circle > People > Staff Kit, or `/outlawos staff` for leaders without Inner Circle.
+  - **How-to:** each staff job step by step, for your role, with a button to the page it is done on.
+  - **First week:** a checklist for a new leader. It starts by itself when somebody gets a staff role, and ticks what OutlawOS can see.
+  - **Events:** how many sign up and come, by kind of event, and which raid nights do best.
+  - **Gold (officers):** a prize budget for the month, what is owed and to whom, a warning when more is promised than the bank holds, gold in and out by month, and withdrawals worth a look.
+  - **Member history (officers):** joins, ranks, trials, notes, strikes, raids, time away and prizes on one page. Also the History button on a member's card.
+- **Clashing events:** the calendar and Movie Night ask before making an event that overlaps another. Lengths count now, so a raid still running when a movie starts is a clash.
+- **Raid Night > Add by Name > From Discord:** paste the sign-ups from OutlawBot's backup post. An answer given in OutlawOS is never changed.
+- The Guild Master gets one line at login when a leader has been quiet for a week with no time away.
+- **Do this:** close WoW fully and start it again: there are new files.
+
 ## 2.45.01 (26 Dec 2026) — Doubled sign-ups and votes
 
 - **Sign-ups counted twice:** the game gives different members a different realm name, and an answer copied from another member's client was saved under that client's spelling. One person could show twice on an event (Movie Night's "Going (4)" with two names, each twice) until the next roster pass took the extra away. Answers are now always saved under this client's own spelling, and doubled ones already saved are made one, the newest kept.

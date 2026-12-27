@@ -1607,6 +1607,7 @@ function EKO:BuildMoviesSub(panel)
                 if not cur.at then GuildOS:Print("Movie Night: set Starts first (Edit movie night).") return end
                 if not GuildOS.Calendar then return end
                 local n = MN.Nights(cur)
+                local function make()
                 if n > 1 then
                     -- One event a night, each named for its movie (or the genre until the vote is done).
                     local made, had = 0, 0
@@ -1636,6 +1637,16 @@ function EKO:BuildMoviesSub(panel)
                     "SOCIAL", false, { noRole = true, remind = 3600, location = "Discord voice channel" })
                 GuildOS:Print(ok and e and "Movie Night: calendar event made. Everyone sees it on the Now tab." or "Movie Night: the event was not made (your rank may not create this kind of event).")
                 if ok and e then refresh() end
+                end
+                -- The first night that overlaps something on the calendar is asked about (a raid, most often).
+                for i = 1, n do
+                    local at = n > 1 and MN.NightAt(cur, i) or cur.at
+                    local like = { kind = "SOCIAL", title = "Movie Night" }
+                    if at > now() - 3 * 3600 and not MN.FindEvent(n > 1 and { at = at, night = i, nights = n, _view = true } or cur) and #GuildOS.Calendar:ConflictsFor(at, nil, like) > 0 then
+                        return GuildOS.Calendar:AskClash(at, nil, like, make)
+                    end
+                end
+                make()
             end)
             add("Copy Discord post", function()
                 EKO:TextPopup("Discord post",

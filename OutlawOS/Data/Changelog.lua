@@ -5,8 +5,10 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "2.45.01",
-    text = [[- Fixed people showing twice on event sign-ups, and votes counting twice in polls.
+    version = "2.46.00",
+    text = [[- New for leadership: Staff Kit (/outlawos staff). How-tos, a first-week checklist, event numbers, gold and member history.
+- The calendar warns when a new event overlaps another one.
+- Fixed people showing twice on event sign-ups, and votes counting twice in polls.
 - Discord names and rank roles can now follow your main and your rank in game.
 - Bug reports are now posted in the Discord feedback channel, without your name.
 - The bug icon is bigger and says "Report a Bug".
@@ -23,8 +25,5 @@ GuildOS.RELEASE_NOTES = {
 - Raid standby shows who sat out last time.
 - Trials say what is still needed, like "Needs 1 more level".
 - Mentors: a reminder after three quiet days with a mentee.
-- Click your Marks balance to see the last five changes.
-- A leaver's open requests and orders close by themselves.
-- Right-click a crate pop-up to make it go away.
-Christmas gift: log in on Christmas Day for 250 Marks and five Winter Veil crates (Shop > Inventory).]],
+- Click your Marks balance to see the last five changes.]],
 }

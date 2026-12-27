@@ -1871,6 +1871,8 @@ local function buildArtDetail()
     }
     f.thanks = btn(f, 124, 36, "ld_btn_dark", "Thanks", 15, "Interface\\Icons\\INV_Misc_Note_01")   -- thank-you notes (Modules/ThankYou.lua)
     f.thanks:SetPoint("RIGHT", f.actions[1], "LEFT", -8, 0)
+    f.history = btn(f, 124, 36, "ld_btn_dark", "History", 15, "Interface\\Icons\\INV_Misc_Book_09")   -- everything on record (Modules/StaffKit.lua), officers
+    f.history:SetPoint("RIGHT", f.actions[3], "LEFT", -8, 0)
     f.actions[2]:SetPoint("TOPRIGHT", -20, -64); f.actions[1]:SetPoint("RIGHT", f.actions[2], "LEFT", -8, 0)
     f.actions[4]:SetPoint("TOPLEFT", f.actions[2], "BOTTOMLEFT", 0, -8); f.actions[3]:SetPoint("RIGHT", f.actions[4], "LEFT", -8, 0)
 
@@ -2406,6 +2408,8 @@ local function populateArt(data)
         end
     end)
     for i = 2, 4 do f.actions[i]:SetShown(officer) end
+    f.history:SetShown(officer and GuildOS.StaffKit ~= nil)
+    f.history:SetScript("OnClick", function() GuildOS.StaffKit:Open("person", (data.name:match("^([^-]+)") or data.name)) end)
     f.actions[1]:ClearAllPoints()
     if not officer then f.actions[1]:SetPoint("TOPRIGHT", -20, -64)
     else f.actions[1]:SetPoint("RIGHT", f.actions[2], "LEFT", -8, 0) end

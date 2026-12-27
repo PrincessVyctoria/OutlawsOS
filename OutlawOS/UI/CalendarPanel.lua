@@ -1000,7 +1000,7 @@ local function buildEditor()
         cardExtra:SetText(table.concat(bits, "  -  "))
         cardZone:SetText(zoneText())
 
-        local clash = ts and CAL():ConflictsFor(ts, f.editId) or {}
+        local clash = ts and CAL():ConflictsFor(ts, f.editId, { kind = f.kind, title = titleBox:GetText(), dur = extraForm().dur }) or {}
         if #clash > 0 then
             local parts = {}
             for i, o in ipairs(clash) do
@@ -1121,16 +1121,25 @@ local function buildEditor()
             share = shared and (onlyCb.checkbox:GetChecked() and "only" or true) or false
         end
         local x = extraForm()
-        if f.editId and f.inSeries and laterCb.checkbox:GetChecked() then
-            CAL():UpdateSeries(f.editId, title, when, sizeBtn.sizeVal, descBox:GetText() or "", f.kind, share, x)
-        elseif f.editId then
-            CAL():Update(f.editId, title, when, sizeBtn.sizeVal, descBox:GetText() or "", f.kind, share, x)
-        elseif f.rep ~= "none" then
-            CAL():CreateSeries(title, when, sizeBtn.sizeVal, descBox:GetText() or "", f.kind, share or false, f.rep, x)
+        local editId, kind, rep = f.editId, f.kind, f.rep
+        local later = editId and f.inSeries and laterCb.checkbox:GetChecked()
+        local size, desc = sizeBtn.sizeVal, descBox:GetText() or ""
+        local was = editId and CAL():GetEvents()[editId]
+        local function save()
+        if later then
+            CAL():UpdateSeries(editId, title, when, size, desc, kind, share, x)
+        elseif editId then
+            CAL():Update(editId, title, when, size, desc, kind, share, x)
+        elseif rep ~= "none" then
+            CAL():CreateSeries(title, when, size, desc, kind, share or false, rep, x)
         else
-            CAL():Create(title, when, sizeBtn.sizeVal, descBox:GetText() or "", f.kind, share or false, x)
+            CAL():Create(title, when, size, desc, kind, share or false, x)
         end
         f:Hide()
+        end
+        -- An edit that leaves the time and length alone does not ask again.
+        if was and math.abs((was.when or 0) - when) < 60 and (was.dur or 0) == (x.dur or 0) then return save() end
+        CAL():AskClash(when, editId, { kind = kind, title = title, dur = x.dur }, save)
     end
     saveBtn:SetScript("OnClick", commit)
     f.Commit = commit
