@@ -1,3 +1,9 @@
+## 2.45.01 (26 Dec 2026) — Doubled sign-ups and votes
+
+- **Sign-ups counted twice:** the game gives different members a different realm name, and an answer copied from another member's client was saved under that client's spelling. One person could show twice on an event (Movie Night's "Going (4)" with two names, each twice) until the next roster pass took the extra away. Answers are now always saved under this client's own spelling, and doubled ones already saved are made one, the newest kept.
+- **Poll votes, the same:** a vote could count twice in a poll. Open polls are put right at login.
+- Clients whose realm name differs now recognise that they hold the same event or poll, so it is not sent again for nothing.
+
 ## 2.45.00 (26 Dec 2026) — Ranks and mains for OutlawBot
 
 - **Ranks and mains for OutlawBot:** the file the bot reads now has who holds which rank, whose alt is whose, and who left, so the bot can set Discord nicknames and rank roles. Written only by an officer's client, once at `/reload` or logout, and packed small. Names kept off the web are only marked as members, with no rank.

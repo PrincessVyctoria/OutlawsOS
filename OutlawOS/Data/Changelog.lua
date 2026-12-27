@@ -5,8 +5,9 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "2.45.00",
-    text = [[- Discord names and rank roles can now follow your main and your rank in game.
+    version = "2.45.01",
+    text = [[- Fixed people showing twice on event sign-ups, and votes counting twice in polls.
+- Discord names and rank roles can now follow your main and your rank in game.
 - Bug reports are now posted in the Discord feedback channel, without your name.
 - The bug icon is bigger and says "Report a Bug".
 - Fixed bright green sides on the Snowballs and Gallery pages. Restart WoW fully after updating.
@@ -25,6 +26,5 @@ GuildOS.RELEASE_NOTES = {
 - Click your Marks balance to see the last five changes.
 - A leaver's open requests and orders close by themselves.
 - Right-click a crate pop-up to make it go away.
-Christmas gift: log in on Christmas Day for 250 Marks and five Winter Veil crates (Shop > Inventory).
-The Now tab puts what matters to your rank first. Leadership can click "Showing" to see it as any rank.]],
+Christmas gift: log in on Christmas Day for 250 Marks and five Winter Veil crates (Shop > Inventory).]],
 }

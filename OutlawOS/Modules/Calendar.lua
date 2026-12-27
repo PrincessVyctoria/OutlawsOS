@@ -265,6 +265,7 @@ function Calendar:Initialize()
     GuildOS.db.calendar.events = GuildOS.db.calendar.events or {}
     GuildOS.db.calendar.deleted = GuildOS.db.calendar.deleted or {}
     self:PruneTombstones()
+    for _, e in pairs(GuildOS.db.calendar.events) do self:FoldAnswers(e) end
     if GuildOS.SyncService then
         GuildOS.SyncService:On("event", function(env, sender) Calendar:OnSync(env, sender) end)
     end
@@ -1685,6 +1686,17 @@ function Calendar.RsvpsOut(e)
     return n > 0 and out or nil
 end
 
+-- 2.45.01: answers saved twice for one member, under two realm names, made one (the newer stands). An allied seat keeps its key.
+function Calendar:FoldAnswers(e)
+    if type(e) ~= "table" or type(e.rsvps) ~= "table" then return 0 end
+    local allies
+    for k, r in pairs(e.rsvps) do if type(r) ~= "table" or r.ally then allies = allies or {}; allies[k] = r end end
+    for k in pairs(allies or {}) do e.rsvps[k] = nil end
+    local n = GuildOS:FoldKeys(e.rsvps, function(_, r) return tonumber(r.ts) end)
+    for k, r in pairs(allies or {}) do e.rsvps[k] = r end
+    return n
+end
+
 -- Sign-ups from a snapshot: for each member, the newer answer wins. Whatever the event's revision, since an
 -- answer does not change it.
 function Calendar:MergeRsvps(id, rs)
@@ -1695,6 +1707,7 @@ function Calendar:MergeRsvps(id, rs)
     for k, r in pairs(rs) do
         if type(k) == "string" and type(r) == "table" and RSVP_STATUS[r.s] then
             local t = math.min(tonumber(r.t) or 0, now)
+            k = GuildOS:HereKey(k)
             local had = e.rsvps[k]
             if t > 0 and not (had and (tonumber(had.ts) or 0) >= t) then
                 e.rsvps[k] = rest({ status = r.s, role = type(r.r) == "string" and r.r or nil, class = type(r.c) == "string" and r.c or nil,
@@ -1715,7 +1728,10 @@ function Calendar:NoteSnapshot(d)
         if id then
             h.ev[id] = tonumber(item.rev) or 0
             local t = {}
-            for k, r in pairs(type(item.rs) == "table" and item.rs or {}) do t[k] = type(r) == "table" and tonumber(r.t) or 0 end
+            for k, r in pairs(type(item.rs) == "table" and item.rs or {}) do
+                k = GuildOS:HereKey(k)
+                t[k] = math.max(t[k] or 0, type(r) == "table" and tonumber(r.t) or 0)
+            end
             h.rs[id] = t
         end
     end
@@ -1776,13 +1792,14 @@ function Calendar:SnapshotCovered(out, gone, since)
     return true
 end
 
+-- The name without its realm goes in, since the realm differs from client to client (2.45.01).
 -- One number for all an event holds that a snapshot carries (2.33.00): its revision, every answer's time, the lock
 -- and the report. Two clients with the same number hold the same event.
 local function eventSum(e)
     local hash = GuildOS.LoginSync.Hash
     local sum = math.max(GuildOS.SyncService:GetRevision("event", e.id), 1)
     for k, r in pairs(type(e.rsvps) == "table" and e.rsvps or {}) do
-        if type(r) == "table" and not r.ally and RSVP_STATUS[r.status] then sum = (sum + hash(tostring(k), (tonumber(r.ts) or 0) % 2147483647)) % 2147483647 end
+        if type(r) == "table" and not r.ally and RSVP_STATUS[r.status] then sum = (sum + hash(tostring(k):match("^([^-]+)") or tostring(k), (tonumber(r.ts) or 0) % 2147483647)) % 2147483647 end
     end
     if type(e.lock) == "table" then sum = (sum * 31 + (tonumber(e.lock.at) or 0)) % 2147483647 end
     if type(e.recap) == "table" then sum = (sum * 31 + #tostring(e.recap.b) * 7 + #tostring(e.recap.p)) % 2147483647 end

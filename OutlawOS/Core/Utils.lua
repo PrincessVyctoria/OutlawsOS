@@ -447,6 +447,34 @@ function GuildOS:RosterKeyCached(full)
     return k
 end
 
+-- 2.45.01: a key as another client wrote it, in this one's own spelling. On WoW: Forever the game names a different
+-- realm to different members, so "Name-Realm" from somebody else is not the key this client gives the same person:
+-- kept as it came, one member stood in an event's answers and a poll's votes twice.
+function GuildOS:HereKey(key)
+    if type(key) ~= "string" or key == "" then return key end
+    return self:RosterKeyCached(key) or key
+end
+
+-- One member under two spellings in `t`, made one: the newer entry (by `at(key, value)`) stays. Returns how many moved.
+-- `also` is a second table with the same keys (a poll's times).
+function GuildOS:FoldKeys(t, at, also)
+    local odd
+    for k in pairs(t) do
+        if self:HereKey(k) ~= k then odd = odd or {}; odd[#odd + 1] = k end
+    end
+    if not odd then return 0 end
+    for _, k in ipairs(odd) do
+        local here, v, w = self:HereKey(k), t[k], also and also[k]
+        if t[here] == nil or (at(k, v) or 0) > (at(here, t[here]) or 0) then
+            t[here] = v
+            if also then also[here] = w end
+        end
+        t[k] = nil
+        if also then also[k] = nil end
+    end
+    return #odd
+end
+
 -- The key, the key lowercased and the short name lowercased, as DropDeparted wants them.
 function GuildOS:RosterKeyLower(full)
     local k = self:RosterKeyCached(full)

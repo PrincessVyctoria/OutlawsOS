@@ -24,6 +24,13 @@ function Polls:Initialize()
     GuildOS.db.polls.list = GuildOS.db.polls.list or {}
     GuildOS.db.polls.gone = GuildOS.db.polls.gone or {}
     GuildOS.db.polls.pending = GuildOS.db.polls.pending or {}
+    -- one member's vote saved twice, under two realm names, counts once: the newer (2.45.01)
+    for _, p in pairs(GuildOS.db.polls.list) do
+        if type(p) == "table" and type(p.votes) == "table" then
+            p.vat = p.vat or {}
+            GuildOS:FoldKeys(p.votes, function(k) return tonumber(p.vat[k]) end, p.vat)
+        end
+    end
     local S = GuildOS.SyncService
     if S then
         -- members may ask, and send their own votes; "state" stays an officer's
@@ -52,7 +59,7 @@ local function votesToken(p)
     local hash, sum = GuildOS.LoginSync.Hash, p.closed and 2 or 3
     for voter, opt in pairs(p.votes or {}) do
         local t = p.vat and tonumber(p.vat[voter]) or 0
-        sum = (sum + hash(tostring(voter), (t * 16 + (tonumber(opt) or 0)) % 2147483647)) % 2147483647
+        sum = (sum + hash(tostring(voter):match("^([^-]+)") or tostring(voter), (t * 16 + (tonumber(opt) or 0)) % 2147483647)) % 2147483647
     end
     return sum
 end
@@ -160,6 +167,7 @@ function Polls:ApplyVote(p, voter, opt, at, fromCopy)
     if fromCopy and p.closesAt and at > (tonumber(p.closesAt) or at) then return false end
     if opt < 1 or opt > #(p.options or {}) then return false end
     p.votes = p.votes or {}; p.vat = p.vat or {}
+    voter = GuildOS:HereKey(voter)   -- a copy carries the keys of the client that sent it
     local held = p.vat[voter]
     if p.votes[voter] ~= nil and held and at <= held then return false end
     if p.votes[voter] ~= nil and not held and at == 0 then return false end
