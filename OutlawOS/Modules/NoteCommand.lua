@@ -102,11 +102,25 @@ function NoteCommand:Current(name, realm)
     return GuildOS.Compat.GetGuildPublicNote(name, realm) or ""
 end
 
+-- Calls for staff: "!officer <text>" and "!recruiter <text>" in guild chat. OutlawBot reads them from the game's
+-- Discord link and pings that role; it cannot answer in the game, so the caller's own client says it went out.
+-- Pure: "officer" or "recruiter", or nil. The same lines OutlawBot takes (its game_alerts.py).
+local CALLS = { officer = "officer", officers = "officer", recruiter = "recruiter", recruiters = "recruiter" }
+function NoteCommand:_StaffCall(msg)
+    local word = msg and msg:match("^%s*!(%a+)")
+    return word and CALLS[word:lower()] or nil
+end
+
 function NoteCommand:_SetupHook()
     local f = CreateFrame("Frame")
     GuildOS.Compat.Share(f, "CHAT_MSG_GUILD")
     f:SetScript("OnEvent", function(_, _, msg, author)
         if GuildOS.Compat.IsSecret(msg, author) then return end  -- chat in lockdown: nothing readable
+        if author and NoteCommand:_StaffCall(msg) and GuildOS:InEKO()
+            and (author:match("^([^-]+)") or author) == GuildOS.Compat.PlayerName() then
+            GuildOS:Print(L["Your request has been submitted. A member of leadership will respond as soon as possible."])
+            return
+        end
         local cfg = GuildOS.db.noteCommand
         if not cfg or not cfg.enabled then return end
         local text = NoteCommand:_Parse(msg)
@@ -172,6 +186,13 @@ function NoteCommand:_RegisterTests()
     S:Register("notecmd.not_a_command", function()
         if NoteCommand:_Parse("hello world") ~= nil then return false, "plain" end
         if NoteCommand:_Parse("!notepad rocks") ~= nil then return false, "!notepad must not match" end
+        return true
+    end)
+    S:Register("notecmd.staff_call", function()
+        for msg, want in pairs({ ["!officer help"] = "officer", ["!Officers"] = "officer", ["!recruiter: invite"] = "recruiter",
+            ["ask an !officer"] = false, ["!officially"] = false, ["!note officer"] = false, ["officer?"] = false }) do
+            if (NoteCommand:_StaffCall(msg) or false) ~= want then return false, msg end
+        end
         return true
     end)
     S:Register("notecmd.cap31", function()

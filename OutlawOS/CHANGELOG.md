@@ -1,3 +1,7 @@
+## 2.46.02 (29 Dec 2026) — Call for staff
+
+- **Call for staff from guild chat:** type `!officer` or `!recruiter` and what you need. OutlawBot posts it on Discord and pings them, and OutlawOS tells you that your request was submitted.
+
 ## 2.46.01 (26 Dec 2026) — Lighter guild sync
 
 - **Logins cost the guild far less.** Somebody who logs in is now answered by whisper. One officer sends what they missed, and each member sends only their own details, instead of everybody sending everything to the whole guild.
