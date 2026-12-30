@@ -1130,18 +1130,26 @@ function M:_Build(sliced)
                         if (e.amt == M.ITEMS.wish.price or e.amt == 60) and a.wishSlots < 2 then a.wishSlots = a.wishSlots + 1; a.spent = a.spent + e.amt; a.history[#a.history + 1] = e end
                     elseif it == "xspin" then
                         if e.amt == M.ITEMS.xspin.price and not a.xBuyDay[day] then a.xBuyDay[day] = true; a.xTok = a.xTok + 1; a.spent = a.spent + e.amt; a.history[#a.history + 1] = e end
+                    elseif it == "petwear" then
+                        -- a piece for the pets (Modules/PetWear.lua); dyes only come out of crates and have no price
+                        local w1 = GuildOS.Pets and GuildOS.Pets.WEAR_BY and GuildOS.Pets.WEAR_BY[e.arg or ""]
+                        if w1 and w1.price and e.amt == w1.price and not (a.wear and a.wear[e.arg]) then
+                            a.wear = a.wear or {}; a.wear[e.arg] = e.at
+                            a.spent = a.spent + e.amt; a.history[#a.history + 1] = e
+                        end
                     elseif it == "petcrate" then
                         -- Modules/Pets.lua, CrateRoll: what is inside belongs to the entry
                         local Pt = GuildOS.Pets
                         local pc = a.petc or { got = {}, miss = 0, treats = {}, n = 0 }
-                        local pet, treats
-                        if Pt and e.amt == M.ITEMS.petcrate.price then pet, treats = Pt.CrateRoll(e.id, e.at, pc.got, pc.miss) end
+                        local pet, treats, dye
+                        if Pt and e.amt == M.ITEMS.petcrate.price then pet, treats, dye = Pt.CrateRoll(e.id, e.at, pc.got, pc.miss, a.wear) end
                         if treats then
                             a.petc = pc
                             pc.n = pc.n + 1
                             if pet then pc.got[pet] = e.at; pc.miss = 0 else pc.miss = pc.miss + 1 end
                             for _, t in ipairs(treats) do pc.treats[t] = (pc.treats[t] or 0) + 1 end
-                            pc.last = { id = e.id, at = e.at, pet = pet, treats = treats }
+                            if dye then a.wear = a.wear or {}; a.wear["c:" .. dye] = e.at end
+                            pc.last = { id = e.id, at = e.at, pet = pet, treats = treats, dye = dye }
                             a.spent = a.spent + e.amt; a.history[#a.history + 1] = e
                             if pet then A.feed[#A.feed + 1] = { at = e.at, fam = f, text = "opened a Pet Crate and found a " .. Pt.NameOf(pet, 1) .. "!", rare = Pt.SPECIES[pet][7] == "legendary" } end
                         end
@@ -2002,11 +2010,20 @@ function M:BuyItem(it, arg)
     return true, def.name
 end
 
+-- A hat, an aura or the like for the pets, once (Modules/PetWear.lua).
+function M:BuyPetWear(key)
+    local w = GuildOS.Pets and GuildOS.Pets.WEAR_BY[key or ""]
+    if not (w and w.price) then return false, "That one is not for sale." end
+    if GuildOS.Pets:HasWear(key) then return false, "You already have that." end
+    local ok, why = enough(w.price); if not ok then return false, why end
+    return self:Append({ k = "buy", it = "petwear", arg = key, amt = w.price })
+end
+
 -- Returns what was inside: { pet = id or nil, treats = { ... } }
 function M:BuyPetCrate()
     local Pt = GuildOS.Pets
     if not Pt then return nil, "Pets are not loaded." end
-    if Pt:CrateLeft() == 0 then return nil, "You have found every pet the crates hold." end
+    if Pt:CrateLeft() == 0 and Pt:DyesLeft() == 0 then return nil, "You have found everything the crates hold." end
     local done, res = self:BuyItem("petcrate")
     if not done then return nil, res end
     local r = Pt:Crates().last
@@ -2466,6 +2483,7 @@ local function describe(e)
         if e.it == "frame" then what = "frame " .. tostring(e.arg) end
         if e.it == "opt" then local o = M.OPT_BY[e.arg or ""]; what = o and (o.name .. " (" .. M.OPT_SLOT[o.slot].label .. ")") or tostring(e.arg) end
         if e.it == "reroll" then what = "shop re-roll " .. tostring(e.arg or "1") end
+        if e.it == "petwear" then local w1 = GuildOS.Pets and GuildOS.Pets.WEAR_BY[e.arg or ""]; what = (w1 and w1.name or "something") .. " for the pets" end
         if e.it == "crate" then what = (M.CRATES[tonumber(e.arg) or 0] or { name = "crate" }).name end
         if e.it == "pass" then what = "Season Pass " .. tostring(e.arg) end
         if e.it == "ptier" then what = "an early Season Pass tier" end
@@ -2532,6 +2550,7 @@ function M:HistoryRows(name)
         if e.it == "frame" then local fr = M.FRAME_BY[e.arg or ""]; return (fr and fr[2] or tostring(e.arg)) .. " frame" end
         if e.it == "opt" then local o = M.OPT_BY[e.arg or ""]; return o and (o.name .. " (" .. M.OPT_SLOT[o.slot].label .. ")") or tostring(e.arg) end
         if e.it == "reroll" then return "Shop re-roll " .. tostring(e.arg or "1") end
+        if e.it == "petwear" then local w1 = GuildOS.Pets and GuildOS.Pets.WEAR_BY[e.arg or ""]; return "Pet: " .. (w1 and w1.name or tostring(e.arg)) end
         if e.it == "crate" then return (M.CRATES[tonumber(e.arg) or 0] or { name = "Crate" }).name end
         if e.it == "pass" then local sn = M.SEASONS[e.arg or ""]; return (sn and sn.name or "Season") .. " Pass" end
         return M.ITEMS[e.it] and M.ITEMS[e.it].name or tostring(e.it)

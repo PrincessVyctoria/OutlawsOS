@@ -56,30 +56,34 @@ P.ORDER = { "cat", "crow", "turtle", "fox", "owl", "hog", "wolf", "gryphon", "dr
 ----------------------------------------------------------------------
 -- Pet crates. What is in one is worked out from the purchase itself (Modules/Marks.lua, Calc), so nobody can pick or roll
 -- again, and a new PC gets the pets back. Never a pet you already have from a crate.
---   Every crate has three treats. 35 in 100 also have a new pet, and the 4th without one always does.
+--   Every crate has three treats. 35 in 100 also have a new pet, and the 4th without one always does. 12 in 100 have a dye
+--   (Modules/PetWear.lua), 35 once every pet is found.
 ----------------------------------------------------------------------
-P.CRATE = { price = 150, chance = 35, sure = 4, legend = 20, treats = 3 }
+P.CRATE = { price = 150, chance = 35, sure = 4, legend = 20, treats = 3, dye = 12 }
 P.CRATE_PETS = { "fox", "owl", "hog", "wolf", "gryphon", "drake", "toad" }
 P.TREATS = { "fish", "meat", "cookie", "berries", "cheese", "cupcake" }
 P.TREAT_NAME = { fish = "Fish", meat = "Drumstick", cookie = "Cookie", berries = "Berries", cheese = "Cheese", cupcake = "Cupcake" }
--- got: { id = when } already from crates; miss: how many in a row had no pet. Returns the pet (or nil) and the treats; nil
--- and nil when there is no pet left to find, and then the crate is not sold.
-function P.CrateRoll(id, at, got, miss)
+-- got: { id = when } already from crates; miss: how many in a row had no pet; wear: { ["c:frost"] = when }. Returns the pet
+-- (or nil), the treats and the dye (or nil); no treats when there is nothing left to find, and then the crate is not sold.
+function P.CrateRoll(id, at, got, miss, wear)
     local rare, legend = {}, {}
     for _, k in ipairs(P.CRATE_PETS) do if not got[k] then local l = P.SPECIES[k][7] == "legendary" and legend or rare; l[#l + 1] = k end end
-    if #rare + #legend == 0 then return nil, nil end
+    local none, dyes = #rare + #legend == 0, {}
+    for _, k in ipairs(P.DYES or {}) do if not (wear and wear["c:" .. k]) then dyes[#dyes + 1] = k end end
+    if none and #dyes == 0 then return nil, nil end
     local h = (id * 69621 + (at % 2147483647) * 40692 + 777) % 2147483647
     local function nxt(n) h = (h * 48271 + 11) % 2147483647; h = (h * 16807 + 7) % 2147483647; return floor(h / 7) % n end
     nxt(2); nxt(2)
     local pet
     local yes, l, one = nxt(100) < P.CRATE.chance, nxt(100), nxt(5040)
-    if yes or (miss or 0) >= P.CRATE.sure - 1 then
+    if not none and (yes or (miss or 0) >= P.CRATE.sure - 1) then
         local from = (#rare == 0 or (#legend > 0 and l < P.CRATE.legend)) and legend or rare
         pet = from[one % #from + 1]
     end
     local tr = {}
     for i = 1, P.CRATE.treats do tr[i] = P.TREATS[nxt(#P.TREATS) + 1] end
-    return pet, tr
+    local hit, which = nxt(100) < (none and P.CRATE.chance or P.CRATE.dye), nxt(60)
+    return pet, tr, hit and #dyes > 0 and dyes[which % #dyes + 1] or nil
 end
 -- My own crates, from the ledger: { got = {}, miss = n, treats = { fish = n }, last = {...} }
 function P:Crates()
@@ -87,6 +91,7 @@ function P:Crates()
     local a = M and M.MyFam and M:MyFam() and M:Calc().fam[M:MyFam()]
     return a and a.petc or { got = {}, miss = 0, treats = {}, n = 0 }
 end
+function P:DyesLeft() local n = 0; for _, k in ipairs(P.DYES) do if not self:HasWear("c:" .. k) then n = n + 1 end end return n end
 function P:CrateLeft() local n, got = 0, self:Crates().got; for _, k in ipairs(P.CRATE_PETS) do if not got[k] then n = n + 1 end end return n end
 
 ----------------------------------------------------------------------
@@ -346,6 +351,7 @@ function P:Learn(id, won, practice, k)
     local before = P.LevelOf(o.x)
     local n = practice and (won and P.XP.pwin or P.XP.ploss) or (won and P.XP.win or P.XP.loss)
     self.firstWin = nil
+    if won and self.FestWin then self:FestWin() end
     if won and not practice and d.fw ~= floor(now() / 86400) then      -- the first win of the day against a guildmate
         d.fw = floor(now() / 86400)
         n = n + P.CARE.first
@@ -381,7 +387,7 @@ if S and S.Register then
         local got, miss, n = {}, 0, 0
         for i = 1, 40 do
             local pet, tr = P.CrateRoll(i, 1798700000 + i * 977, got, miss)
-            if not tr then break end
+            if not tr or n == #P.CRATE_PETS then break end
             if pet then if got[pet] then return false, "a pet came twice" end; got[pet] = i; n = n + 1; miss = 0 else miss = miss + 1 end
             if miss >= P.CRATE.sure or #tr ~= P.CRATE.treats then return false, "crate" end
         end

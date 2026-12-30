@@ -1,3 +1,13 @@
+## 2.48.00 (30 Dec 2026) — [Feature] Dress up your pets, and pets to earn
+
+- **Do this:** restart WoW fully after updating (new files).
+- **Dress Up** on My Pets: 12 hats, 6 face pieces, 12 auras, 6 portrait frames, 5 battle entrances and 4 victory poses. Click one and your pet tries it on before you pay. What you buy fits every pet you have, and guildmates see it in battles and on your member card. Looks only: nothing changes a fight.
+- **Dyes:** five rare colors that only come out of Pet Crates. Crates stay on sale for them when you have found every pet.
+- **Festival pets:** win five pet battles (practice counts) during the Lunar Festival, Love is in the Air, Midsummer or Hallow's End for that festival's pet.
+- **Relic Golem:** sign up for a guild raid a day ahead and be there, three times.
+- **Banner Badger:** bring somebody into the guild who is still here a week later. If you already have, it finds you by itself.
+- And there is a pet nobody will tell you about.
+
 ## 2.47.00 (30 Dec 2026) — [Feature] Pet Crates, treats and friendship
 
 - **Do this:** restart WoW fully after updating (new files).

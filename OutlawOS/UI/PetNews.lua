@@ -21,23 +21,23 @@ function N:Mine()
     if not d then return out end
     for _, id in ipairs(type(d.show) == "table" and d.show or {}) do
         local o = d.own[id]
-        if o and #out < MAX then out[#out + 1] = table.concat({ id, P.LevelOf(o.x), o.f and 1 or 0, o.n or "" }, ":") end
+        if o and #out < MAX then out[#out + 1] = table.concat({ id, P.LevelOf(o.x), o.f and 1 or 0, P.OutfitCode(P:Outfit(id)), o.n or "" }, ":") end
     end
     return out
 end
 local function read(list)
     local out, seen = {}, {}
     for i = 1, type(list) == "table" and min(#list, MAX) or 0 do
-        local id, lv, f, n = tostring(list[i]):match("^(%l+):(%d+):([01]):(.*)$")
+        local id, lv, f, w, n = tostring(list[i]):match("^(%l+):(%d+):([01]):([%l%.]*):(.*)$")
         lv = tonumber(lv)
-        if id and P.SPECIES[id] and not seen[id] and lv >= 1 and lv <= P.MAX_LEVEL then seen[id] = true; out[#out + 1] = { id = id, lv = lv, f = f == "1" or nil, name = P.CleanName(n) or P.NameOf(id, lv) } end
+        if id and P.SPECIES[id] and not seen[id] and lv >= 1 and lv <= P.MAX_LEVEL then seen[id] = true; out[#out + 1] = { id = id, lv = lv, f = f == "1" or nil, w = P.ReadOutfit(w), name = P.CleanName(n) or P.NameOf(id, lv) } end
     end
     return out
 end
 
 function N:Clean(list)
     local out = {}
-    for i, e in ipairs(read(list)) do out[i] = table.concat({ e.id, e.lv, e.f and 1 or 0, e.name ~= P.NameOf(e.id, e.lv) and e.name or "" }, ":") end
+    for i, e in ipairs(read(list)) do out[i] = table.concat({ e.id, e.lv, e.f and 1 or 0, P.OutfitCode(e.w), e.name ~= P.NameOf(e.id, e.lv) and e.name or "" }, ":") end
     return #out > 0 and out or nil
 end
 function N:Of(name)
@@ -81,6 +81,10 @@ function N:Card(f, name)
         b:SetScript("OnShow", function() b.tex:SetTexture(MEDIA .. "pet_" .. b.key) end)
     end
     b.list, b.key = list, B.Sheet(list[1].id, list[1].lv)
+    b.tex.outfit = list[1].w
+    if not b.frame then b.frame = b:CreateTexture(nil, "BORDER"); b.frame:SetPoint("CENTER") end
+    local fr = list[1].w and list[1].w.r
+    B.Item(b.frame, fr and "frames_" .. fr or nil, 128); b.frame:SetShown(fr ~= nil)
     b:Show(); b.tex:SetTexture(MEDIA .. "pet_" .. b.key); B.Put(b.tex, b, b.key, 1, 52, 97, 104, false)
 end
 
@@ -118,6 +122,8 @@ function N:Next()
     for i = #wait, 1, -1 do wait[i] = nil end
     self:Pop(e, more)
 end
+-- A pet I earned (Modules/PetWear.lua).
+function N:Joined(id) self:Pop({ mine = true, id = id, lv = 1, at = now() }, 0) end
 function N:Pop(e, more)
     local f = self.f
     if not f then
@@ -135,8 +141,10 @@ function N:Pop(e, more)
     f.art:SetTexture(MEDIA .. "pg_banner")
     local st = P.Stage(e.id, e.lv)
     local new = P.SPECIES[e.id][2][st]
+    local own = e.mine and { "A new pet has joined you!", P.NameOf(e.id, 1) }
     V.Face(f.face, e.id .. st, f.round and 86 or 58)
-    f.t:SetText(e.who .. "'s " .. P.SPECIES[e.id][2][st - 1]); f.s:SetText("is evolving into " .. new .. "!" .. (more > 0 and ("  (and " .. more .. " more)") or ""))
+    if own then f.t:SetText(own[1]); f.s:SetText(own[2]) else f.t:SetText(e.who .. "'s " .. P.SPECIES[e.id][2][st - 1]) end
+    if not own then f.s:SetText("is evolving into " .. new .. "!" .. (more > 0 and ("  (and " .. more .. " more)") or "")) end
     local t = 0
     f:SetAlpha(0); f:Show()
     f:SetScript("OnUpdate", function(_, el)

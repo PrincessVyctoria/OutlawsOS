@@ -415,7 +415,7 @@ function B:Paint()
             local inRow = min(per, #list - row * per)
             c:ClearAllPoints(); c:SetPoint("CENTER", f.hud, "CENTER", (col - (inRow - 1) / 2) * 150, -10 + ((rows - 1) / 2 - row) * 156)
             local lv = P:Level(id)
-            c.id = id; c.tex:SetTexture(MEDIA .. "pet_" .. sheet(id, lv)); B.Put(c.tex, c, sheet(id, lv), 1, 70, 88, 92)
+            c.id = id; c.tex.outfit = P:Outfit(id); c.tex:SetTexture(MEDIA .. "pet_" .. sheet(id, lv)); B.Put(c.tex, c, sheet(id, lv), 1, 70, 88, 92)
             c.name:SetText(P:Called(id)); c.lv:SetText("Level " .. lv .. ", " .. P.TYPE_NAME[P.SPECIES[id][1]])
             local ty = P.SPECIES[id][1]
             local good, bad = foeType and P.BEATS[ty] == foeType, foeType and P.BEATS[foeType] == ty
@@ -531,10 +531,10 @@ function B:Pick(id)
     local _, loan = P:Playable()
     local o = P:Own(id)
     s.loan = loan
-    s.mine = { id = id, lv = P:Level(id), name = P:Called(id), f = o and o.f or nil }
+    s.mine = { id = id, lv = P:Level(id), name = P:Called(id), f = o and o.f or nil, w = P:Outfit(id) }
     s.phase, s.at = "ready", tnow()
     self:Paint()
-    lock(0, table.concat({ id, s.mine.lv, random(1, 2147483000), random(1, 2147483000), s.mine.f and 1 or 0, settings().petArena or "", o and o.n or "" }, ":"))
+    lock(0, table.concat({ id, s.mine.lv, random(1, 2147483000), random(1, 2147483000), s.mine.f and 1 or 0, settings().petArena or "", o and o.n or "", P.OutfitCode(s.mine.w) }, ":"))
 end
 function B:Choose(move)
     local s = self.s
@@ -578,7 +578,7 @@ function B:Step(n)
         local lv = tonumber(theirs[2])
         if not (P.SPECIES[theirs[1]] and lv and lv >= 1 and lv <= P.MAX_LEVEL and lv == floor(lv)) then self:Void(); return end
         s.done = 0
-        s.his = { id = theirs[1], lv = lv, name = P.CleanName(theirs[7]) or P.NameOf(theirs[1], lv), f = theirs[5] == "1" or nil, gold = s.bot and s.bot.gold }
+        s.his = { id = theirs[1], lv = lv, name = P.CleanName(theirs[7]) or P.NameOf(theirs[1], lv), f = theirs[5] == "1" or nil, gold = s.bot and s.bot.gold, w = P.ReadOutfit(theirs[8]) }
         local seed = ((tonumber(mine[3]) or 0) + (tonumber(theirs[3]) or 0)) % 2147483647
 
         local a, d = mine[6], theirs[6]
@@ -640,7 +640,7 @@ function B:OnMessage(text, sender)
     elseif kind == "C" or kind == "R" then
         local n, body = rest:match("^(%d+)|(.*)$")
         n = tonumber(n)
-        if not n or n < s.base or n >= s.base + 200 or #body > 120 then return end
+        if not n or n < s.base or n >= s.base + 200 or #body > 200 then return end
         local t = kind == "C" and s.com or s.rev
         if kind == "R" and not s.com[n] then return end
         if t[n] == nil then t[n] = body end
@@ -658,7 +658,7 @@ bot = function(msg)
     if kind == "C" then
         local text
         if n % 100 == 99 then text = table.concat({ "go", random(1, 2147483000), random(1, 2147483000), s.bot.lv }, ":")
-        elseif n == 0 then text = table.concat({ s.bot.id, s.bot.lv, random(1, 2147483000), random(1, 2147483000), 0, "", "" }, ":")
+        elseif n == 0 then text = table.concat({ s.bot.id, s.bot.lv, random(1, 2147483000), random(1, 2147483000), 0, "", "", P.OutfitCode(s.bot.w) }, ":")
         else text = table.concat({ P.Think(s.b, "b", random(), s.skill), random(1, 2147483000), random(1, 2147483000) }, ":") end
         s.botText = text
         answer("C|" .. s.id .. "|" .. n .. "|" .. T.Hash(n .. "/" .. text))
@@ -704,6 +704,7 @@ function B:PracticeStart()
     s.skill = B.SKILL[st.petSkill] and st.petSkill or "normal"
     s.need, s.phase, s.at = st.petBest3 and 2 or 1, "pick", tnow()
     s.bot = { id = id, lv = max(1, min(P.MAX_LEVEL, best + random(-2, 1) + B.SKILL[s.skill][2])), gold = random(1, 30) == 1 or nil }
+    if not s.bot.gold then s.bot.w = P.RandomOutfit() end
     self:Paint()
 end
 
@@ -738,6 +739,7 @@ function B:Begin(seed)
         local o = f.side[w]
         o.key = sheet(d.id, d.lv); o.id = d.id
         o.tex:SetTexture(MEDIA .. "pet_" .. o.key)
+        o.tex.outfit = not s.preview and d.w or nil
         if d.gold then o.tex:SetVertexColor(1, 0.84, 0.42) else o.tex:SetVertexColor(1, 1, 1) end
         o.plate.name:SetText((d.gold and "Golden " or "") .. d.name .. "  Lv " .. d.lv)
         if d.f then o.plate.name:SetTextColor(GOLD[1], GOLD[2], GOLD[3]) else o.plate.name:SetTextColor(IVORY[1], IVORY[2], IVORY[3]) end
@@ -745,6 +747,7 @@ function B:Begin(seed)
     end
     f.sub:SetText(""); f.banner:SetText(s.need == 2 and ("Round " .. s.round) or "Fight!"); f.banner:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
     if s.match and A.lv ~= D.lv then f.sub:SetText("Even levels: both fight at level " .. even .. ".") end
+    s.intro = s.round == 1 and (self.clock or 0) or nil
     s.bt, s.bfor = 0, 1.2
     snd("start"); playSong(s.song)
     s.q[1] = { k = "pause", len = 1.4 }
@@ -844,7 +847,24 @@ function B:DrawPet(w, t)
     elseif e and e.k == "thorns" and e.on == w and e.t < 0.5 then fr = 5 end
     if not fr then fr = pose(s, w, t) end
     if fr <= 2 then size = SIZE + 3 * sin(t * 3 + (L and 0 or 1.5)) end
-    B.Put(o.tex, self.f.area, o.key, fr, x + dir * dx, FOOT, size, not L)
+    local up, turn = 0, false
+    local D, look = GuildOS.PetDress, L and s.mine.w or not L and s.his.w or nil
+    if D and look then
+        local sx, sy, flip, pic, solid, fx
+        if s.intro and look.e then
+            sx, sy, flip, pic, solid, fx = D.Entrance(look.e, t - s.intro)
+            if fx then fxFile(o.fx, fx); o.fx:Show(); putFx(o.fx, self.f.area, fx, D.Pic(fx, t - s.intro), x, FOOT - 120, 320, false)
+            elseif not sx and o.came then o.came = nil; o.fx:Hide() end
+            if sx and not o.came then o.came = true; if fx then snd(fx == "lightning" and "lightning" or "gale") end end
+        elseif s.ko and s.ko ~= w and s.ko ~= "none" and look.v and s.phase == "over" then
+            o.won = o.won or t
+            sx, sy, flip, pic, solid = D.Victory(look.v, t - o.won)
+        end
+        if sx then dx, up, turn, fr = dx + sx, sy, flip, pic or fr; o.tex:SetAlpha(solid); o.faded = true
+        elseif o.faded then o.faded = nil; o.tex:SetAlpha(1) end
+    end
+    if not (s.ko and s.phase == "over") then o.won = nil end
+    B.Put(o.tex, self.f.area, o.key, fr, x + dir * dx, FOOT - up, size, (not L) ~= turn)
     o.shadow:SetSize(SIZE * 0.72, SIZE * 0.17); o.shadow:ClearAllPoints(); o.shadow:SetPoint("CENTER", self.f.area, "TOPLEFT", x + dir * dx, -(FOOT + 1))
     o.tex:SetDrawLayer("ARTWORK", e and e.who == w and 2 or 1)
 
@@ -1010,6 +1030,8 @@ function B:Evolve(id, from, to)
     local s, f = self.s, self.f
     if not s.loan and GuildOS.PetNews then GuildOS.PetNews:Tell(id, to) end
     s.evo = { t = 0, id = id, name = s.mine.name, a = sheet(id, from), b = sheet(id, to), lv = to, old = P.NameOf(id, from), new = P.NameOf(id, to), fx = P.SPECIAL_FX[id] }
+    f.side.L.tex.outfit = nil      -- it changes shape: the hat waits outside
+    f.side.L.tex:SetAlpha(1)
     local c = TINT[id]
     for i = 1, #f.motes < 40 and 40 or 0 do
         local m = f.area:CreateTexture(nil, "OVERLAY", nil, 1); bit(m, 0); m:SetBlendMode("ADD"); m.a, m.r, m.z, m.p = random() * 6.283, 165 + 230 * random(), 0.6 + 0.4 * random(), random(); f.motes[i] = m
@@ -1143,7 +1165,7 @@ do
     local ev = CreateFrame("Frame")
     if C and C.RegisterEvent then C.RegisterEvent(ev, "CHAT_MSG_ADDON") end
     ev:SetScript("OnEvent", function(_, _, prefix, msg, channel, sender)
-        if C.IsSecret(prefix, msg, channel, sender) or prefix ~= PREFIX or channel ~= "WHISPER" or type(msg) ~= "string" or #msg > 200 then return end
+        if C.IsSecret(prefix, msg, channel, sender) or prefix ~= PREFIX or channel ~= "WHISPER" or type(msg) ~= "string" or #msg > 250 then return end
         GuildOS:SafeCall(B.OnMessage, B, msg, sender)
     end)
     local function addLine(_, root, ctx)

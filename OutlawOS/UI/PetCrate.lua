@@ -89,6 +89,7 @@ end
 
 function C:Paint()
     local f, own, left = self.f, P:Crates(), P:CrateLeft()
+    local any = left + P:DyesLeft() > 0
     local busy = self.op ~= nil and self.op < OUT
     local price, bal = P.CRATE.price, balance()
     for _, c in ipairs(f.faces) do
@@ -100,8 +101,8 @@ function C:Paint()
         c.edge:SetColorTexture(lg and 0.95 or 0.55, lg and 0.55 or 0.45, lg and 0.20 or 0.28, got and 1 or 0.55)
     end
     if not busy then
-        f.left:SetText(left == 0 and "You found them all!" or (#P.CRATE_PETS - left) .. " of " .. #P.CRATE_PETS .. " crate pets found")
-        f.odds:SetText("Every crate: " .. P.CRATE.treats .. " treats. New pet: " .. P.CRATE.chance .. "%, and " .. P.CRATE.legend .. "% of those are legendary. Never a pet you already have.")
+        f.left:SetText(left == 0 and "You found every pet! " .. P:DyesLeft() .. " dyes left." or (#P.CRATE_PETS - left) .. " of " .. #P.CRATE_PETS .. " crate pets found")
+        f.odds:SetText("Every crate: " .. P.CRATE.treats .. " treats. New pet: " .. P.CRATE.chance .. "%, and " .. P.CRATE.legend .. "% of those are legendary. Dye: " .. (left == 0 and P.CRATE.chance or P.CRATE.dye) .. "%. Never one you already have.")
         local n = P.CRATE.sure - own.miss
         f.sure:SetText(left == 0 and "" or n <= 1 and "The next crate has a new pet for certain!" or "A new pet for certain within " .. n .. " crates")
         local c = n <= 1 and GREEN or IVORY; f.sure:SetTextColor(c[1], c[2], c[3])
@@ -115,11 +116,11 @@ function C:Paint()
             local names = {}
             for i, t in ipairs(r.treats) do names[i] = P.TREAT_NAME[t]:lower() end
             f.title:SetText(r.pet and P.NameOf(r.pet, 1) .. "!" or "Snack time!")
-            f.sub:SetText((r.pet and (P.SPECIES[r.pet][7] == "legendary" and "A legendary friend joins you" or "A new friend joins you") or "No new friend this time") .. ", with treats: " .. table.concat(names, ", ") .. ".")
+            f.sub:SetText((r.pet and (P.SPECIES[r.pet][7] == "legendary" and "A legendary friend joins you" or "A new friend joins you") or "No new friend this time") .. ", with treats: " .. table.concat(names, ", ") .. "." .. (r.dye and "  And a rare " .. P.WEAR_BY["c:" .. r.dye].name .. "!" or ""))
         else f.title:SetText("Pet Crate"); f.sub:SetText("Treats for your pets, and maybe a new friend.") end
     end
-    f.yes.label:SetText(left == 0 and "All found" or bal < price and ("Needs " .. price .. " Marks") or (self.r and "Open another for " or "Open for ") .. price .. " Marks")
-    f.yes:SetEnabled(not busy and left > 0 and bal >= price)
+    f.yes.label:SetText(not any and "All found" or bal < price and ("Needs " .. price .. " Marks") or (self.r and "Open another for " or "Open for ") .. price .. " Marks")
+    f.yes:SetEnabled(not busy and any and bal >= price)
     f.my.label:SetText(self.r and self.r.pet and not busy and "Say hello" or "My Pets"); f.my:SetEnabled(not busy)
 end
 

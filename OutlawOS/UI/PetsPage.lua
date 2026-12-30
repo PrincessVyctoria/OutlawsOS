@@ -66,7 +66,6 @@ local function say(m) GuildOS:Print(m) end
 
 local HOW = {
     starter = "Comes with its mascot in the Shop, for 200 Marks.", rare = "Found in Pet Crates.", legendary = "A rare find in Pet Crates.",
-    festival = "Comes with its holiday.", raid = "Earned by raiding with the guild.", recruit = "Earned by bringing new members to the guild.",
 }
 local SPECIAL_ICON = { fang = "i_eye", feather = "i_wing", shell = "i_shell" }
 
@@ -118,7 +117,7 @@ function V:Build(panel)
             local own, ty = P:Own(b.id), P.SPECIES[b.id][1]
             GameTooltip:SetOwner(b, "ANCHOR_RIGHT"); GameTooltip:SetText(own and P:Called(b.id) or P.NameOf(b.id, 1), 1, 0.84, 0.47)
             GameTooltip:AddLine(P.TYPE_NAME[ty] .. ", strong against " .. P.TYPE_NAME[P.BEATS[ty]], 1, 1, 1)
-            if not own then GameTooltip:AddLine(HOW[P.SPECIES[b.id][7]] or "", 0.7, 0.9, 0.7, true) elseif own.f then GameTooltip:AddLine("Founder's pet", 1, 0.84, 0.47) end
+            if not own then GameTooltip:AddLine(P:HowText(b.id) or HOW[P.SPECIES[b.id][7]] or "", 0.7, 0.9, 0.7, true) elseif own.f then GameTooltip:AddLine("Founder's pet", 1, 0.84, 0.47) end
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
@@ -198,6 +197,9 @@ function V:Build(panel)
     r.feed = GuildOS.MarksPanel.mkBtn(m, "Feed", 120, 32, "gold", 14); r.feed:SetPoint("TOPRIGHT", -18, -274); r.feed:SetFrameLevel(m:GetFrameLevel() + 4)
     r.feed:SetScript("OnClick", function() r.tray:SetShown(not r.tray:IsShown()); V:PaintTray() end)
     self:Tray(m)
+    r.dress = GuildOS.MarksPanel.mkBtn(m, "Dress Up", 120, 32, "gold", 14); r.dress:SetPoint("BOTTOM", r.feed, "TOP", 0, 6); r.dress:SetFrameLevel(m:GetFrameLevel() + 4)
+    r.dress:SetScript("OnClick", function() if GuildOS.PetWardrobe then GuildOS.PetWardrobe:Open() end end)
+    r.puff = m:CreateTexture(nil, "OVERLAY"); r.puff:SetBlendMode("ADD"); r.puff:Hide()
     r.b0 = GuildOS.MarksPanel.mkBtn(r, "Pet Crates", 230, 40, "gold", 16); r.b0:SetPoint("TOPLEFT", 40, -568); r.b0:SetScript("OnClick", function() if GuildOS.PetCrate then GuildOS.PetCrate:Open() end end)
     r.b1 = button(r, "Practice Battle", 166, function() B:Practice() end); r.b1:SetPoint("TOPLEFT", 301, -572)
     r.b2 = button(r, "", 166, function() local d = P:DB(); d.pal = d.pal ~= V.sel and V.sel or nil; V:Paint(); GuildOS.PetPal:Refresh(); if d.pal then GuildOS.PetPal:Greet() end end); r.b2:SetPoint("LEFT", r.b1, "RIGHT", 10, 0)
@@ -344,6 +346,8 @@ function V:Paint()
             V.Face(b.face, B.Sheet(id, lv), 92)
             if own then b.face:SetVertexColor(1, 1, 1); b.face:SetAlpha(1) else b.face:SetVertexColor(0, 0, 0); b.face:SetAlpha(0.55) end
             Item(b.frame, own and (sel and "ui_sq_gold" or lg and "ui_sq_legend" or "ui_sq_plain") or "ui_sq_lock", 108); b.frame:SetSize(102, 110)
+            local fr = own and P:Outfit(id); fr = fr and fr.r
+            if fr then Item(b.frame, "frames_" .. fr, 112) end
             b.frame:SetAlpha(own and 1 or 0.6)
             b.back:SetColorTexture(lg and own and 0.16 or 0.05, 0.10, lg and own and 0.14 or 0.17, 1)
             b.glow:SetShown(own and (sel or lg) or false); b.glow:SetVertexColor(1, sel and 0.80 or 0.45, sel and 0.36 or 0.10); b.glow:SetAlpha(sel and 1 or 0.7)
@@ -352,8 +356,11 @@ function V:Paint()
     end
     local id = self.sel
     local own = id and d.own[id]
-    for _, o in ipairs({ r.pet, r.shadow, r.xp, r.pen, r.b2, r.b3, r.b4, r.bond, r.hit, r.feed }) do o:SetShown(own ~= nil) end
+    for _, o in ipairs({ r.pet, r.shadow, r.xp, r.pen, r.b2, r.b3, r.b4, r.bond, r.hit, r.feed, r.dress }) do o:SetShown(own ~= nil) end
     if not own then r.tray:Hide() end
+    local Wd = GuildOS.PetWardrobe
+    if Wd then Wd:Dress(); Wd:Paint() end
+    if GuildOS.PetTrail then GuildOS.PetTrail:Star(r) end
     if not own then r.name:SetText("No pet yet"); r.name:Show(); r.kind:SetText("Your first one is free."); for _, e in ipairs(r.evo) do e:Hide(); if e.arr then e.arr:Hide() end end return end
     local lv, into, need = P.LevelOf(own.x)
     local sp, key = P.SPECIES[id], B.Sheet(id, lv)
@@ -396,7 +403,27 @@ function V:Tick(el)
     local over = r.mid.IsMouseOver and r.mid:IsMouseOver() and r.pet.IsMouseOver and r.pet:IsMouseOver()
     local g = self.glad and t - self.glad
     local joy = g and g >= 0 and g < 1.4
-    B.Put(r.pet, r.mid, self.key, (over or joy) and 3 or t % 3.6 < 0.14 and 2 or 1, 252, 296 - (joy and 14 * math.abs(sin(g * 8)) or 0), 268 + 3 * sin(t * 2.6), false)
+    -- trying on an entrance or a victory pose: it plays over and over
+    local big = r.pet.outfit and r.pet.outfit.h and 232 or 268       -- room for the hat under the name
+    local A, D = self.anim, GuildOS.PetDress
+    if A and D then
+        A.t = A.t + 0.05
+        local dx, up, turn, pic, solid, fx
+        if A.k == "e" then
+            if A.t > 2.4 then A.t = 0 end
+            dx, up, turn, pic, solid, fx = D.Entrance(A.id, A.t)
+        else dx, up, turn, pic, solid = D.Victory(A.id, A.t) end
+        r.puff:SetShown(fx ~= nil)
+        if fx then
+            if r.puff.name ~= fx then r.puff.name = fx; r.puff:SetTexture(MEDIA .. "fx_" .. fx); r.puff:SetBlendMode(ART.solid[fx] and "BLEND" or "ADD") end
+            B.PutFx(r.puff, r.mid, fx, D.Pic(fx, A.t), 252, 176, 300, false)
+        end
+        r.pet:SetAlpha(solid or 1)
+        B.Put(r.pet, r.mid, self.key, pic or 1, 252 + max(-150, dx or 0) * 0.9, 296 - min(150, up or 0), big, turn or false)
+    else
+        r.pet:SetAlpha(1); r.puff:Hide()
+        B.Put(r.pet, r.mid, self.key, (over or joy) and 3 or t % 3.6 < 0.14 and 2 or 1, 252, 296 - (joy and 14 * math.abs(sin(g * 8)) or 0), big + 3 * sin(t * 2.6), false)
+    end
     if self.fl then
         self.fl = self.fl + 0.05
         r.float:SetAlpha(max(0, min(1, (2.6 - self.fl) * 2)))
@@ -410,6 +437,8 @@ function V:Release()
     for _, e in ipairs(r.evo) do e.face:SetTexture(nil) end
     if r.edit then r.edit:Hide() end
     r.tray:Hide(); r.float:Hide(); self.fl, self.glad = nil, nil
+    r.puff:SetTexture(nil); r.puff.name = nil; r.puff:Hide()
+    if GuildOS.PetWardrobe then GuildOS.PetWardrobe:Hide() end
 end
 
 
@@ -512,7 +541,7 @@ function V:PaintStrip()
     if not id then s.name:SetText(""); s.kind:SetText(""); s.rec:SetText(""); s.key = nil; s.tex:SetTexture(nil); return end
     local o = d.own[id]
     local lv, into, need = P.LevelOf(o.x)
-    s.key = B.Sheet(id, lv); s.tex:SetTexture(MEDIA .. "pet_" .. s.key)
+    s.tex.outfit = P:Outfit(id); s.key = B.Sheet(id, lv); s.tex:SetTexture(MEDIA .. "pet_" .. s.key)
     s.name:SetText(P:Called(id)); s.kind:SetText(P.NameOf(id, lv) .. ", Level " .. lv); s.bar:Set(need > 0 and into / need or 1); s.rec:SetText((o.w or 0) .. " wins, " .. (o.l or 0) .. " losses")
 end
 function V:StripTick(el)
