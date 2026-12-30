@@ -10,6 +10,7 @@ GuildOS.RELEASE_NOTES = {
 - New: our website, ekoutlaws.com, is on the Now page under the Discord link.
 - Officers: Set Rank and Promote now move OutlawOS out of the way of the guild panel.
 - Fixed an error on My Toon with a page scene or card texture on.
+- Used /register in our Discord? You now show as on Discord in OutlawOS too, alts included.
 - Much less sent and unpacked when somebody logs in, and less garbage from every message.
 - It works best when everybody is on this version: please update.
 - New for leadership: Staff Kit (/outlawos staff). How-tos, a first-week checklist, event numbers, gold and member history.
@@ -22,6 +23,5 @@ GuildOS.RELEASE_NOTES = {
 - Fixed bright green backgrounds on the login pop-up and the Ledger. Restart WoW fully after updating.
 - Fixed bright green spots on the Challenges tab.
 - Festive music stops before a dungeon loads, so the dungeon can play its own.
-- Fixed an error that could show up near boss fights.
-- Much lighter: Settings, waiting in the background and My Toon effects.]],
+- Fixed an error that could show up near boss fights.]],
 }

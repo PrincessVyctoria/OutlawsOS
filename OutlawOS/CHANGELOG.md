@@ -7,9 +7,10 @@
 - **Set Rank, Promote, Demote and Remove:** OutlawOS now steps aside when the game's guild panel opens, so it isn't hidden behind it. Close the panel and OutlawOS comes back on the same page.
 - **Set Rank:** the chat line now says which rank you picked.
 
-## 2.46.03 (29 Dec 2026) — My Toon scene fix
+## 2.46.03 (29 Dec 2026) — My Toon scene fix, Discord marks from /register
 
 - **My Toon:** fixed an error with a page scene or card texture on, when the page changed size. The picture now keeps its shape.
+- **Discord marks from /register:** when somebody links their character with OutlawBot in Discord, an officer's `/reload` on the PC that runs the bot marks them, and their alts, as on Discord for all officers. Restart WoW fully after updating.
 
 ## 2.46.02 (29 Dec 2026) — Call for staff
 

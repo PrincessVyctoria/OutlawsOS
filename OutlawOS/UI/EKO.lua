@@ -12295,6 +12295,37 @@ function EKO:SetMyDiscord(on)
     discDone()
 end
 
+-- Marks everybody OutlawBot has linked in Discord (/register there). DiscordInbox.lua is { [name] = when they were
+-- linked }, written by the bot on an officer's PC and read by the game on /reload. Only somebody not marked yet changes
+-- anything, and an officer's newer "not on Discord" stands. New marks go out once: a few one by one, more as one list.
+function EKO:TakeDiscordInbox()
+    local inbox = _G.OutlawOSDiscordInbox
+    if type(inbox) ~= "table" or not GuildOS:IsOfficer() then return 0 end
+    local new, store, roster = {}, discStore(), self:Roster()
+    for name, at in pairs(inbox) do
+        at = tonumber(at)
+        if type(name) == "string" and at and at > 0 and roster[name] and not (store[name] and store[name].on == true)
+            and discStore1(name, true, at, "OutlawBot") then
+            new[#new + 1] = name
+        end
+    end
+    if #new == 0 then return 0 end
+    table.sort(new)
+    local Sync = GuildOS.SyncService
+    if Sync and #new <= 5 then
+        for _, name in ipairs(new) do Sync:Publish("ekodisc", "set", { n = name, on = 1, at = store[name].at }, { priority = "NORMAL" }) end
+    elseif Sync then
+        for i = 1, #new, 40 do
+            local chunk = {}
+            for j = i, math.min(i + 39, #new) do chunk[#chunk + 1] = string.format("%s=1@%d", new[j], store[new[j]].at) end
+            Sync:Publish("ekodisc", "list", { u = table.concat(chunk, ",") }, { priority = "BULK" })
+        end
+    end
+    GuildOS:Print(string.format(#new == 1 and "Marked %d character as on Discord, from /register." or "Marked %d characters as on Discord, from /register.", #new))
+    discDone()
+    return #new
+end
+
 -- Hands on every mark held, in chunks of 40 as "name=1@time".
 function EKO:ShareDiscord(to)
     if not GuildOS.SyncService then return end
@@ -12558,6 +12589,9 @@ whoEv:SetScript("OnEvent", function()
         if GuildOS.TEST_BUILD then GuildOS:Print("EKO: test build. This client is not telling the guild its version, so nobody gets an update pop-up from it.") end
         if db and db.quietHello then GuildOS:Print("EKO: quiet mode is ON. This client is not telling the guild its version. Type /eko quiet to turn it off.") end
     end)
+    -- Discord links from OutlawBot. Once the roster is read; a slow login gets a second try.
+    C_Timer.After(25, function() GuildOS:SafeCall(function() EKO:TakeDiscordInbox() end) end)
+    C_Timer.After(100, function() GuildOS:SafeCall(function() EKO:TakeDiscordInbox() end) end)
     -- 2.46.01: the list a login brings is mostly older than what the guild holds. With somebody's list heard since, only
     -- the names it had older than mine go out; with none, the whole list, as before.
     EKO._newer = {}
