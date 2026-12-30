@@ -1,3 +1,7 @@
+## 2.46.03 — Discord marks from /register
+
+- **Discord marks from /register:** when somebody links their character with OutlawBot in Discord, an officer's `/reload` on the PC that runs the bot marks them, and their alts, as on Discord for all officers. Restart WoW fully after updating.
+
 ## 2.46.02 (29 Dec 2026) — Call for staff
 
 - **Call for staff from guild chat:** type `!officer` or `!recruiter` and what you need. OutlawBot posts it on Discord and pings them, and OutlawOS tells you that your request was submitted.

@@ -2,7 +2,7 @@
 ## Title: |cffFFD700OutlawOS|r |cff888888Guild Manager|r
 ## Notes: Guild manager for WoW: Forever and Retail: roster, raid attendance, cores, recruitment and professions
 ## Author: Chehul (danielcosta42)
-## Version: 2.46.02
+## Version: 2.46.03
 ## SavedVariables: GuildOSDB, OutlawOSExport
 ## DefaultState: enabled
 ## IconTexture: Interface\AddOns\OutlawOS\Media\minimap-logo
@@ -26,6 +26,8 @@ Libs\LibChehulMesh.lua
 # The companion's drop box. Loaded before anything reads it; the companion
 # overwrites this file in place and a /reload picks it up.
 Inbox.lua
+# The same from OutlawBot: who is linked in the guild's Discord (EKO:TakeDiscordInbox)
+DiscordInbox.lua
 
 # Core
 Core\Config.lua
