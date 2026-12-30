@@ -5,9 +5,9 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "2.46.15",
+    version = "2.46.16",
     text = [[- New: raids made with /createraid in Discord join the calendar, and the reactions fill the sign-up.
-- New: /petpreview opens a menu to look at the pet pop-ups (first pet, evolving, companion) without changing anything.
+- New: Outlaw Pets. Pick your free first pet: compare them, try their special move and name it. /pets
 - Fixed: Marks from an officer took minutes to show up. Guild sync loses far fewer messages.
 - Fixed: gifted crates that said "The crate did not open". Try them again, nothing was lost.
 - Lighter guild bank sync: less memory garbage.

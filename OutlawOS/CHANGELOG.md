@@ -1,3 +1,7 @@
+## 2.46.16 (30 Dec 2026) — [Feature] A better first pet
+
+- **Choose your first pet**, redone in three steps. **Look:** each pet's play style, stats and all three forms, a button that shows its special move, and which type beats which. Point at a pet and it waves and calls while the others step back. **Confirm:** "Take the Crow home?", with a box to name it. **Welcome:** confetti, and buttons to set it as your companion or try a practice battle.
+
 ## 2.46.15 (30 Dec 2026) — Outlaw Pets, raids from Discord
 
 - **Do this:** restart WoW fully after updating (new files and art).
