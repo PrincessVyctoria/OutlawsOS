@@ -1069,6 +1069,31 @@ function GuildOS:OpenBlizzardGuildUI()
     -- Deliberately nothing more: selecting a row or opening a member's page from here runs Blizzard's own
     -- guild code from addon code, and the game then blocks the rank and remove buttons ("blocked from an
     -- action only available to the Blizzard UI"). The chat line names who to look for.
+    return nativeShown()
+end
+
+-- Step aside for the game's guild panel: it opens behind our window otherwise. Closing it brings ours back, on the
+-- page it was on. In combat, or when the panel did not open, our window stays where it is.
+local stepped, returnHooked = false, {}
+local function comeBack()
+    if not stepped then return end
+    -- the next frame: one press of Escape closes the panel, then every open addon window, ours included
+    C_Timer.After(0, function()
+        if not stepped or (GuildFrame and GuildFrame:IsShown()) or (CommunitiesFrame and CommunitiesFrame:IsShown()) then return end
+        stepped = false
+        if InCombatLockdown() or not GuildOS.RosterFrame or not IsInGuild() then return end
+        GuildOS.RosterFrame:Show()
+    end)
+end
+function GuildOS:StepAsideForGuildUI()
+    if not self:OpenBlizzardGuildUI() then return false end
+    if InCombatLockdown() or not self:IsFrontDoorShown() then return true end
+    for _, f in pairs({ GuildFrame or false, CommunitiesFrame or false }) do
+        if f and not returnHooked[f] then returnHooked[f] = true; f:HookScript("OnHide", comeBack) end
+    end
+    stepped = true
+    self:HideFrontDoor()
+    return true
 end
 
 -- Attach a "Guild OS" button to a Blizzard guild frame ONCE (guarded — a shape change

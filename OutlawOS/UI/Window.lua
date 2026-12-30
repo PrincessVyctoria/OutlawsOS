@@ -215,7 +215,7 @@ local FOOTER = {
     { key = "help",     label = "/outlawos help", priority = 80,
       run = function() if SlashCmdList.GUILDOS then SlashCmdList.GUILDOS("help") end end },
     { key = "blizzard", label = L["Blizzard"], priority = 50,
-      run = function() if GuildOS.OpenBlizzardGuildUI then GuildOS:OpenBlizzardGuildUI() end end },
+      run = function() if GuildOS.StepAsideForGuildUI then GuildOS:StepAsideForGuildUI() end end },
 }
 
 ----------------------------------------------------------------------

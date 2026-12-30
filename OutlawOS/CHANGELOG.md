@@ -1,3 +1,8 @@
+## 2.46.04 (30 Dec 2026) — Guild panel hand-off
+
+- **Set Rank, Promote, Demote and Remove:** OutlawOS now steps aside when the game's guild panel opens, so it isn't hidden behind it. Close the panel and OutlawOS comes back on the same page.
+- **Set Rank:** the chat line now says which rank you picked.
+
 ## 2.46.03 (29 Dec 2026) — My Toon scene fix
 
 - **My Toon:** fixed an error with a page scene or card texture on, when the page changed size. The picture now keeps its shape.

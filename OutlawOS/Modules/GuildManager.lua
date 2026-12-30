@@ -112,11 +112,11 @@ end
 ----------------------------------------------------------------------
 
 -- Best-effort: open the default Blizzard guild window. Routes through
--- GuildOS:OpenBlizzardGuildUI, which calls the native (unreplaced) toggle with
--- the hijack redirect suppressed. Never calls a protected function.
-function GuildManager:OpenNativeGuild(name)
-    if GuildOS.OpenBlizzardGuildUI then
-        GuildOS:OpenBlizzardGuildUI(name)
+-- GuildOS:StepAsideForGuildUI, which calls the native (unreplaced) toggle with
+-- the hijack redirect suppressed and hides our window until the panel closes. Never calls a protected function.
+function GuildManager:OpenNativeGuild()
+    if GuildOS.StepAsideForGuildUI then
+        GuildOS:StepAsideForGuildUI()
         return true
     end
     return false
@@ -129,7 +129,7 @@ function GuildManager:_protectedNotice(actionLabel, name)
     GuildOS:Print(format(
         L["\"%s\" is Blizzard-protected \226\128\148 use the official guild panel. Target: |cffFFD700%s|r."],
         actionLabel, short))
-    self:OpenNativeGuild(name)
+    self:OpenNativeGuild()
     return false
 end
 
@@ -405,8 +405,11 @@ end
 -- These are rank/membership changes, which are Blizzard-protected, so they
 -- route to the native-panel handoff rather than executing directly.
 ----------------------------------------------------------------------
-function GuildManager:ConfirmSetRank(name)
-    self:_protectedNotice(L["Set Rank"], name)
+function GuildManager:ConfirmSetRank(name, rankIndex)
+    if not rankIndex then return self:_protectedNotice(L["Set Rank"], name) end
+    GuildOS:Print(format(L["Find |cffFFD700%s|r in the guild panel and set their rank to |cffFFD700%s|r. Close the panel to come back to OutlawOS."],
+        name and (name:match("^([^-]+)") or name) or "?", self:GetRankName(rankIndex)))
+    self:OpenNativeGuild()
 end
 
 function GuildManager:ConfirmKick(name)
