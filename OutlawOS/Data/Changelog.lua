@@ -5,7 +5,7 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "2.48.00",
+    version = "2.48.01",
     text = [[- New: raids made with /createraid in Discord join the calendar, and the reactions fill the sign-up.
 - New: Outlaw Pets. Pick your free first pet: compare them, try their special move and name it. /pets
 - New: Pet Crates in the Shop, treats, and friendship. Feed your pets on My Pets, and dress them up: hats, shades, auras, entrances and more.

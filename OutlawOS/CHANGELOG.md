@@ -1,3 +1,11 @@
+## 2.48.01 (30 Dec 2026) — [Fix] Pet hats and glasses fit properly
+
+- **Do this:** restart WoW fully after updating (new pictures).
+- Hats and face pieces now look worn instead of pasted on. They are fitted to every pet and every pose: they tilt and turn with the head, ears and horns come through the hat, and glasses line up with both eyes.
+- The knight's helm goes round the head, with the face in the opening.
+- Hats and glasses stay on during leaps and dives, where they used to vanish for a moment.
+- Auras float beside your pet instead of across its face.
+
 ## 2.48.00 (30 Dec 2026) — [Feature] Dress up your pets, and pets to earn
 
 - **Do this:** restart WoW fully after updating (new files).
