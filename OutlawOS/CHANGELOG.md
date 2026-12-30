@@ -1,3 +1,8 @@
+## 2.46.17 (30 Dec 2026) — [Fix] First pet battle of a session
+
+- **Pet battles:** the first practice battle, invite or evolution preview after logging in closed itself as it opened, and could show an empty window or an error. It opens properly now.
+- **Pet previews:** the first pet pop-up opened from `/petpreview` stays a preview the first time too.
+
 ## 2.46.16 (30 Dec 2026) — [Feature] A better first pet
 
 - **Choose your first pet**, redone in three steps. **Look:** each pet's play style, stats and all three forms, a button that shows its special move, and which type beats which. Point at a pet and it waves and calls while the others step back. **Confirm:** "Take the Crow home?", with a box to name it. **Welcome:** confetti, and buttons to set it as your companion or try a practice battle.

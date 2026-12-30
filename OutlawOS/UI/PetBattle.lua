@@ -317,8 +317,8 @@ function B:Build()
     end)
     B:Extras(f)
     f.cards = {}
+    f:Hide()      -- before the script: hiding it would close what is just being opened
     f:SetScript("OnHide", function() B:Close(true) end)
-    f:Hide()
 end
 
 

@@ -140,8 +140,8 @@ function S:Build()
     f.yes = btn(a, "", 260, 46, "gold", 17); f.yes:SetPoint("BOTTOM", 0, 24); f.yes:SetScript("OnClick", function() if f.yes.go then f.yes.go() end end)
     f.no = btn(a, "", 130, 34, "dark", 13); f.no:SetPoint("BOTTOMRIGHT", -22, 30); f.no:SetScript("OnClick", function() if f.no.go then f.no.go() end end)
     f.pal = btn(a, "", 200, 38, "dark", 14); f.pal:SetPoint("RIGHT", f.yes, "LEFT", -20, 0); f.pal:SetScript("OnClick", function() S:Befriend() end)
+    f:Hide()      -- before the script: hiding it would close what is just being opened
     f:SetScript("OnHide", function() S:Close() end)
-    f:Hide()
 end
 
 local function place(c, x)
