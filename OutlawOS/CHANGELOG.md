@@ -1,3 +1,7 @@
+## 2.46.05 (30 Dec 2026) — Website link
+
+- **Now page:** the guild's website, ekoutlaws.com, is right under the Discord link. Click the arrow to copy it.
+
 ## 2.46.04 (30 Dec 2026) — Guild panel hand-off
 
 - **Set Rank, Promote, Demote and Remove:** OutlawOS now steps aside when the game's guild panel opens, so it isn't hidden behind it. Close the panel and OutlawOS comes back on the same page.

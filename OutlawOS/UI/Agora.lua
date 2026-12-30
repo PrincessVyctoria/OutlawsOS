@@ -810,6 +810,41 @@ function GuildOS:CreateNowPanel(panel, win)
     discordCopy:SetScript("OnClick", function() GuildOS:ShowExportPopup(L["Discord invite"], "https://" .. DISCORD_INVITE) end)
     panel.discordTitle, panel.discordLink, panel.discordCopy = discordTitle, discordLink, discordCopy
 
+    -- The guild's website, right under the Discord row and dressed the same: icon, title, address, and the copy button.
+    local site = { url = "ekoutlaws.com" }
+    panel.siteRow = site
+    site.title = newText(column, nil, "caption", C.label)
+    site.link = newText(column, nil, "memberName", C.text)
+    site.link.__outlawInset = 40
+    site.copy = UI:SetButtonVariant(UI:CreateButton(column, L["Copy"], 40, 26), "ghost")
+    site.copy.__outlawInset = 40
+    site.copy:SetWidth(math.ceil(site.copy.label:GetStringWidth() or 0) + 8)
+    site.copy:SetScript("OnClick", function() GuildOS:ShowExportPopup(L["Guild website"], "https://" .. site.url) end)
+    site.title:SetText(L["Website"]); site.link:SetText(site.url)
+    site.title:Hide(); site.link:Hide(); site.copy:Hide()
+    -- Outlaw look: the row's top is `y`. Without one (nil), its icons go and the plain button comes back.
+    function site.art(y)
+        if not y then
+            if site.icon then site.icon:Hide(); site.copyIcon:Hide() end
+            site.title:Hide(); site.copy.label:Show()
+            return
+        end
+        if not site.icon then
+            site.icon = column:CreateTexture(nil, "OVERLAY")
+            site.icon:SetTexture(GuildOS.Art.Tex("navicon_web")); site.icon:SetSize(28, 28)
+            site.copyIcon = site.copy:CreateTexture(nil, "OVERLAY")
+            site.copyIcon:SetTexture(GuildOS.Art.Tex("link_gold")); site.copyIcon:SetSize(14, 14); site.copyIcon:SetPoint("CENTER")
+        end
+        site.icon:ClearAllPoints(); site.icon:SetPoint("TOPLEFT", 23, -(y + 12)); site.icon:Show()
+        GuildOS.Art.RefFont(site.title, 11); site.title:SetTextColor(0.66, 0.69, 0.74)
+        site.title:ClearAllPoints(); site.title:SetPoint("TOPLEFT", 62, -(y + 11)); site.title:Show()
+        GuildOS.Art.RefFont(site.link, 13); site.link:SetTextColor(0.93, 0.91, 0.86)
+        site.copy:ClearAllPoints(); site.copy:SetSize(52, 20); site.copy:SetPoint("TOPRIGHT", column, "TOPRIGHT", -18, -(y + 16)); site.copy:Show()
+        if site.copy.underline then site.copy.underline:Hide() end
+        site.copy.label:Hide(); site.copyIcon:Show()
+        site.link:ClearAllPoints(); site.link:SetPoint("TOPLEFT", 62, -(y + 27)); site.link:SetPoint("RIGHT", site.copy, "LEFT", -8, 0); site.link:Show()
+    end
+
     local needsTitle = UI:CreateSectionTitle(column, L["Needs me"])
     local needsList = newList(column)
     local needsChip = column:CreateTexture(nil, "ARTWORK")
@@ -902,7 +937,7 @@ function GuildOS:CreateNowPanel(panel, win)
         end
         if showId then
             idName:SetText((GetGuildInfo and GetGuildInfo("player")) or "Eastern Kingdoms Outlaws")
-            local bandH = art and 180 or 40
+            local bandH = art and 238 or 40
             if art then
                 -- Positions match the reference "Your Guild" card: heading, crest and name line, creed, the
                 -- tagline, a gold divider, then Discord with its link and Copy on the right.
@@ -945,6 +980,7 @@ function GuildOS:CreateNowPanel(panel, win)
                 end
                 LC.box("id", y + 36, y + 116, true)
                 LC.box("dc", y + 122, y + 174, true)
+                LC.box("web", y + 180, y + 232, true); panel.siteRow.art(y + 180)
                 -- The approved composition keeps Discord inside the Your Guild panel.
                 -- Preserve the existing copy action; only move its controls into this identity block.
                 discordTitle:SetShown(true); discordLink:SetShown(true); discordCopy:SetShown(true)
@@ -1001,7 +1037,7 @@ function GuildOS:CreateNowPanel(panel, win)
                 panel.discordCopyIcon:Show()
                 discordLink:SetPoint("RIGHT", discordCopy, "LEFT", -8, 0)
             else
-                LC.box("id", 0, 0, false); LC.box("dc", 0, 0, false)
+                LC.box("id", 0, 0, false); LC.box("dc", 0, 0, false); LC.box("web", 0, 0, false); panel.siteRow.art(nil)
                 discordTitle:Hide(); discordLink:Hide(); discordCopy:Hide()
                 if panel.discordLogo then panel.discordLogo:Hide() end
                 if panel.discordBadge then panel.discordBadge:Hide() end
@@ -1398,7 +1434,13 @@ function GuildOS:CreateNowPanel(panel, win)
             place(discordLink, y)
             y = y + lineH(discordLink, 12) + LINE_GAP
             place(discordCopy, y)
-            y = y + discordCopy:GetHeight()
+            y = y + discordCopy:GetHeight() + LINE_GAP
+            local site = panel.siteRow
+            site.link:Show(); site.copy:Show()
+            place(site.link, y)
+            y = y + lineH(site.link, 12) + LINE_GAP
+            place(site.copy, y)
+            y = y + site.copy:GetHeight()
         end
 
         -- In the order of the player's rank. The last one, when it is Activity, runs to the bottom of the tab.

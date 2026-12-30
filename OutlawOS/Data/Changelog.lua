@@ -5,8 +5,9 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "2.46.04",
+    version = "2.46.05",
     text = [[- Need staff? Type !officer or !recruiter and what you need in guild chat. It pings them on Discord.
+- New: our website, ekoutlaws.com, is on the Now page under the Discord link.
 - Officers: Set Rank and Promote now move OutlawOS out of the way of the guild panel.
 - Fixed an error on My Toon with a page scene or card texture on.
 - Much less sent and unpacked when somebody logs in, and less garbage from every message.
@@ -22,7 +23,5 @@ GuildOS.RELEASE_NOTES = {
 - Fixed bright green spots on the Challenges tab.
 - Festive music stops before a dungeon loads, so the dungeon can play its own.
 - Fixed an error that could show up near boss fights.
-- Much lighter: Settings, waiting in the background and My Toon effects.
-- Quiet in battlegrounds. Old events, polls and festivals are tidied away; results and attendance stay.
-- Right-click closes pop-ups.]],
+- Much lighter: Settings, waiting in the background and My Toon effects.]],
 }
