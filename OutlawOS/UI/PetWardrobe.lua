@@ -57,6 +57,7 @@ function W:Open()
     if not self.f then self:Build(r.side) end
     if self.f:IsShown() then self:Hide(); return end
     self.slot, self.pick, self.err = self.slot or "h", nil, nil
+    if GuildOS.PetSkills then GuildOS.PetSkills:Hide() end
     self.f:Show(); self:Paint()
 end
 function W:Hide()

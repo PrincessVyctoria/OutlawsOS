@@ -1,3 +1,17 @@
+## 2.49.00 (30 Dec 2026) — [Feature] Deeper pet battles
+
+- **Do this:** restart WoW fully after updating (new files). Both players need this version to battle each other; it tells you when somebody is behind. Practice works for everybody.
+- **Two specials per pet:** from level 5 a pet can use a second one. Fang's burns, Feather's leaves them dizzy, Shell's chills. Pick on My Pets > **Moves & Perk**.
+- **One perk per pet** from level 3: eight to choose from, free to change between battles.
+- **Ultimate:** charges when you hit, get hit or guard. Full, it hits twice as hard as Strike, goes first and never misses. Key 5.
+- **Combos:** Strike, Strike, Heavy. Strike, Guard, Strike. Heavy, Strike, special. The move that finishes one is marked.
+- **Every arena has one small rule,** the same for both pets, shown when the battle starts.
+- Point at a move to see how hard it can hit and how likely it is to miss.
+- A warning when the other pet's special or Ultimate is ready (you can turn it off in Options).
+- **Give up** after three turns: they win, and your pet still learns a little.
+- **Another pet** after a battle: the same opponent again, with a different pet.
+- A do-not-disturb button on the battle window stops invites.
+
 ## 2.48.01 (30 Dec 2026) — [Fix] Pet hats and glasses fit properly
 
 - **Do this:** restart WoW fully after updating (new pictures).

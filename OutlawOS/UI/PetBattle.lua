@@ -295,21 +295,24 @@ function B:Build()
     f.status = label(f, 15, IVORY, "CENTER"); f.status:SetPoint("BOTTOM", 0, BAR - 26); f.status:SetWidth(AW - 40)
     f.moves = {}
     for i, m in ipairs(P.MOVES) do
-        local b = button(f, m, 172, 42, "gold"); b:SetPoint("BOTTOMLEFT", 18 + (i - 1) * 182, 22)
+        local b = button(f, m, 143, 42, "gold"); b:SetPoint("BOTTOMLEFT", 16 + (i - 1) * 147, 22)
         b:SetScript("OnClick", function() B:Choose(m) end); f.moves[m] = b
     end
     local TIP = { strike = "A quick, steady hit.", heavy = "Hits half again as hard, but goes last and can miss.", guard = "Blocks half the damage, and your next hit is a quarter stronger." }
     local NAME = { strike = "Strike", heavy = "Heavy", guard = "Guard" }
     for m, b in pairs(f.moves) do
         if m == "special" then
-            tipOf(b, function() return B.s and B.s.mine and P.SPECIAL[B.s.mine.id] or "Special" end,
-                function() local mine = B.s and B.s.mine; return (mine and P.SPECIAL_TIP[P.SPECIES[mine.id][1]] or "") .. " Ready from turn 2, then every third turn." end)
-        else b.label:SetText(NAME[m]); tipOf(b, NAME[m], TIP[m]) end
+            tipOf(b, function() return B.s and B.s.mine and P.SpecialOf(B.s.mine.id, B.s.mine.alt) or "Special" end,
+                function() local mine = B.s and B.s.mine; return (mine and P.SpecialTip(mine.id, mine.alt) or "") .. " Ready from turn 2, then every third turn." .. B:RangeText(m) end)
+        elseif m == "ultimate" then
+            tipOf(b, function() return B.s and B.s.mine and P.ULT[P.SPECIES[B.s.mine.id][1]] or "Ultimate" end, function() return "Twice as hard as a Strike, goes first and never misses. Charges when you hit, get hit or guard." .. B:RangeText(m) end)
+        else b.label:SetText(NAME[m]); tipOf(b, NAME[m], function() return TIP[m] .. B:RangeText(m) end) end
     end
     f.close = button(f, "X", 34, 34, "dark"); f.close:SetPoint("BOTTOMRIGHT", -14, 26); f.close:SetScript("OnClick", function() B:Close(true) end)
     tipOf(f.close, "Leave", "Leaving in the middle of a battle gives your opponent the win.")
     f.yes = button(f, "", 200, 42, "gold"); f.yes:SetPoint("BOTTOM", -110, 22); f.no = button(f, "", 200, 42, "dark"); f.no:SetPoint("BOTTOM", 110, 22)
     f.yes:SetScript("OnClick", function() if f.yes.go then f.yes.go() end end); f.no:SetScript("OnClick", function() if f.no.go then f.no.go() end end)
+    f.third = button(f, "", 200, 42, "dark"); f.third:SetPoint("BOTTOM", 0, 22); f.third:SetScript("OnClick", function() if f.third.go then f.third.go() end end)
     f.mute = button(f.hud, "", 92, 24, "dark"); f.mute:SetPoint("BOTTOMRIGHT", -10, 8)
     f.mute:SetScript("OnClick", function()
         local st = settings(); st.petMute = not st.petMute or nil
@@ -354,11 +357,14 @@ function B:Show()
     self:Paint()
 end
 
-local function two(f, a, ago, b, bgo)
+local function two(f, a, ago, b, bgo, c, cgo)
+    f.third:SetShown(c ~= nil)
+    if c then f.third.label:SetText(c); f.third.go = cgo end
     f.yes:SetShown(a ~= nil); f.no:SetShown(b ~= nil)
     if a then f.yes.label:SetText(a); f.yes.go = ago end
     if b then f.no.label:SetText(b); f.no.go = bgo end
-    f.yes:ClearAllPoints(); f.yes:SetPoint("BOTTOM", b and -110 or 0, 22)
+    f.yes:ClearAllPoints(); f.yes:SetPoint("BOTTOM", c and -210 or b and -110 or 0, 22)
+    f.no:ClearAllPoints(); f.no:SetPoint("BOTTOM", c and 210 or 110, 22)
 end
 
 function B:Paint()
@@ -378,8 +384,12 @@ function B:Paint()
         if fight then
             local on = not s.busy and (s.wait == nil or (not s.practice and s.chosen ~= m))
             if m == "special" then
-                b.label:SetText(P.SPECIAL[s.mine.id] .. (P.CanUse(s.b, s.me, "special") and "" or (" (" .. (s.b[s.me].ready - s.b.turn) .. ")")))
+                b.label:SetText(P.SpecialOf(s.mine.id, s.mine.alt) .. (P.CanUse(s.b, s.me, "special") and "" or (" (" .. (s.b[s.me].ready - s.b.turn) .. ")")))
                 on = on and P.CanUse(s.b, s.me, "special")
+            elseif m == "ultimate" then
+                local full = P.CanUse(s.b, s.me, m)
+                b.label:SetText(full and "Ultimate!" or "Ultimate " .. floor(s.b[s.me].charge) .. "%")
+                on = on and full
             end
             b.on = on; b.Look()
             b.key:SetShown(not s.wait)
@@ -446,6 +456,7 @@ local function raw(msg)
     if GuildOS.NoteWhisper then pcall(GuildOS.NoteWhisper, GuildOS, target) end
     pcall(C.SendAddonMessage, PREFIX, msg, "WHISPER", target, "ALERT")
 end
+function B:Tell(msg) raw(msg) end
 function B:SendEmote(i) if self.s then raw("E|" .. self.s.id .. "|" .. i) end end
 local function reply(to, msg)
     local target = T.Names.whisperTo(to)
@@ -472,7 +483,7 @@ function B:SendInvite()
     if not (s and s.phase == "setup") then return end
     s.need, s.match = st.petBest3 and 2 or 1, st.petMatch or nil
     s.phase, s.at = "wait", tnow()
-    raw("I|" .. s.id .. "|1|" .. (s.need == 2 and "3" or "1") .. (s.match and "m" or "-"))
+    raw("I|" .. s.id .. "|" .. P.RULES .. "|" .. (s.need == 2 and "3" or "1") .. (s.match and "m" or "-"))
     self:Paint()
 end
 function B.RulesText(s)
@@ -482,7 +493,7 @@ function B:Backdrop(key) if self.arena ~= key then self:SetArena(key) end; playA
 function B:Accept()
     local s = self.s
     if not (s and s.phase == "asked") then return end
-    raw("A|" .. s.id); s.phase, s.at = "pick", tnow()
+    raw("A|" .. s.id .. "|" .. P.RULES); s.phase, s.at = "pick", tnow()
     self:Paint()
 end
 
@@ -531,10 +542,11 @@ function B:Pick(id)
     local _, loan = P:Playable()
     local o = P:Own(id)
     s.loan = loan
-    s.mine = { id = id, lv = P:Level(id), name = P:Called(id), f = o and o.f or nil, w = P:Outfit(id) }
+    local fit = P:Fit(id)
+    s.mine = { id = id, lv = P:Level(id), name = P:Called(id), f = o and o.f or nil, w = P:Outfit(id), alt = fit.alt, perk = fit.perk }
     s.phase, s.at = "ready", tnow()
     self:Paint()
-    lock(0, table.concat({ id, s.mine.lv, random(1, 2147483000), random(1, 2147483000), s.mine.f and 1 or 0, settings().petArena or "", o and o.n or "", P.OutfitCode(s.mine.w) }, ":"))
+    lock(0, table.concat({ id, s.mine.lv, random(1, 2147483000), random(1, 2147483000), s.mine.f and 1 or 0, settings().petArena or "", o and o.n or "", P.OutfitCode(s.mine.w), fit.alt and 2 or 1, fit.perk or "" }, ":"))
 end
 function B:Choose(move)
     local s = self.s
@@ -579,6 +591,8 @@ function B:Step(n)
         if not (P.SPECIES[theirs[1]] and lv and lv >= 1 and lv <= P.MAX_LEVEL and lv == floor(lv)) then self:Void(); return end
         s.done = 0
         s.his = { id = theirs[1], lv = lv, name = P.CleanName(theirs[7]) or P.NameOf(theirs[1], lv), f = theirs[5] == "1" or nil, gold = s.bot and s.bot.gold, w = P.ReadOutfit(theirs[8]) }
+        local fit = P.CleanOpt(lv, theirs[9] == "2", theirs[10])
+        s.his.alt, s.his.perk = fit.alt, fit.perk
         local seed = ((tonumber(mine[3]) or 0) + (tonumber(theirs[3]) or 0)) % 2147483647
 
         local a, d = mine[6], theirs[6]
@@ -588,7 +602,7 @@ function B:Step(n)
         self:Begin(seed)
     elseif s.phase == "fight" and n == s.base + s.b.turn then
         local mv = theirs[1]
-        if not (mv == "strike" or mv == "heavy" or mv == "guard" or mv == "special") then self:Void(); return end
+        if not (mv == "strike" or mv == "heavy" or mv == "guard" or mv == "special" or mv == "ultimate") then self:Void(); return end
         s.done = n
         P.Stir(s.b, ((tonumber(mine[2]) or 0) + (tonumber(theirs[2]) or 0)) % 2147483647)
         local log
@@ -606,6 +620,13 @@ function B:OnMessage(text, sender)
         local M = GuildOS.Marks
         local f = M and M:Fam(who)
         local inside = not settings().petInDungeon and IsInInstance and IsInInstance()
+        if (rest:match("^%d+")) ~= tostring(P.RULES) then
+            reply(who, "N|" .. id .. "|old")
+            if not settings().petNoInvites and not s then say(who .. " wanted a pet battle, but one of you needs the newest OutlawOS.") end
+            return
+        end
+        -- another pet against the same guildmate: the old battle makes room
+        if s and s.phase == "over" and not s.evo and not s.practice and who == s.foe and not settings().petNoInvites then self:Close(false); s = nil end
         if s or fighting() or inside or settings().petNoInvites or not f or f == M:MyFam() then reply(who, "N|" .. id .. "|busy"); return end
         self.s = newBattle(id, false, who, "asked")
         local best, even = rest:match("|([13])([m%-])$")
@@ -631,12 +652,16 @@ function B:OnMessage(text, sender)
         return
     end
     if kind == "A" then
-        if s.phase == "wait" then s.phase = "pick"; snd("turn"); self:Paint() end
+        if s.phase ~= "wait" then return end
+        if rest ~= tostring(P.RULES) then say(s.foe .. " needs the newest OutlawOS for pet battles."); self:Void(); return end
+        s.phase = "pick"; snd("turn"); self:Paint()
+    elseif kind == "S" then
+        if s.phase == "fight" then say(s.foe .. " gave up. You win!"); s.b.over, s.b.winner, s.left = true, s.me, true; s.q, s.e = {}, nil; self:Finish() end
     elseif kind == "N" then
         if s.phase == "over" then s.gone = true; if s.asked_ then self:Asked() end; return end
         if rest == "void" then say("The battle was called off."); self:Close(false)
         elseif s.phase == "fight" then say(s.foe .. " left the battle. You win!"); s.b.over, s.b.winner = true, s.me; s.q = {}; s.e = nil; s.left = true; self:Finish()
-        else say(s.phase == "wait" and (s.foe .. (rest == "busy" and " is busy right now." or " can't battle right now.")) or (s.foe .. " left.")); self:Close(false) end
+        else say(s.phase == "wait" and (s.foe .. (rest == "busy" and " is busy right now." or rest == "old" and " needs the newest OutlawOS for pet battles." or " can't battle right now.")) or (s.foe .. " left.")); self:Close(false) end
     elseif kind == "C" or kind == "R" then
         local n, body = rest:match("^(%d+)|(.*)$")
         n = tonumber(n)
@@ -658,7 +683,7 @@ bot = function(msg)
     if kind == "C" then
         local text
         if n % 100 == 99 then text = table.concat({ "go", random(1, 2147483000), random(1, 2147483000), s.bot.lv }, ":")
-        elseif n == 0 then text = table.concat({ s.bot.id, s.bot.lv, random(1, 2147483000), random(1, 2147483000), 0, "", "", P.OutfitCode(s.bot.w) }, ":")
+        elseif n == 0 then text = table.concat({ s.bot.id, s.bot.lv, random(1, 2147483000), random(1, 2147483000), 0, "", "", P.OutfitCode(s.bot.w), s.bot.fit.alt and 2 or 1, s.bot.fit.perk or "" }, ":")
         else text = table.concat({ P.Think(s.b, "b", random(), s.skill), random(1, 2147483000), random(1, 2147483000) }, ":") end
         s.botText = text
         answer("C|" .. s.id .. "|" .. n .. "|" .. T.Hash(n .. "/" .. text))
@@ -704,6 +729,7 @@ function B:PracticeStart()
     s.skill = B.SKILL[st.petSkill] and st.petSkill or "normal"
     s.need, s.phase, s.at = st.petBest3 and 2 or 1, "pick", tnow()
     s.bot = { id = id, lv = max(1, min(P.MAX_LEVEL, best + random(-2, 1) + B.SKILL[s.skill][2])), gold = random(1, 30) == 1 or nil }
+    s.bot.fit = P.RandomFit(s.bot.lv)
     if not s.bot.gold then s.bot.w = P.RandomOutfit() end
     self:Paint()
 end
@@ -722,7 +748,9 @@ function B:Begin(seed)
     local s, f = self.s, self.f
     local A, D = s.host and s.mine or s.his, s.host and s.his or s.mine
     local even = s.match and max(A.lv, D.lv)
-    s.b = P.NewBattle(seed, A.id, even or A.lv, D.id, even or D.lv)
+    local legend = P.SPECIES[A.id][7] == "legendary" or P.SPECIES[D.id][7] == "legendary"
+    s.place = s.place or s.vote or B.PickArena(seed, legend)      -- first: every arena has a rule of its own
+    s.b = P.NewBattle(seed, A.id, even or A.lv, D.id, even or D.lv, A, D, s.place)
     s.phase, s.at = "fight", tnow()
     s.hp = { a = s.b.a.hp, b = s.b.b.hp }; s.shown = { a = s.hp.a, b = s.hp.b }
     s.guard, s.q, s.busy, s.wait, s.pend, s.late, s.asked_ = {}, {}, true, nil, nil, nil, nil
@@ -731,9 +759,7 @@ function B:Begin(seed)
     for _, t in ipairs(f.white) do t:Hide() end
     for _, m in ipairs(f.motes) do m:Hide() end
     for _, w in ipairs({ "L", "R" }) do local o = f.side[w]; o.stars:Hide(); o.fx:Hide(); o.fx:SetAlpha(1); o.num:Hide(); o.nt = nil end
-    local legend = P.SPECIES[A.id][7] == "legendary" or P.SPECIES[D.id][7] == "legendary"
     s.song = legend and "legend" or "battle"
-    s.place = s.place or s.vote or B.PickArena(seed, legend)
     self:Backdrop(s.place); f.dim:SetAlpha(self.dimBase or 0)
     for w, d in pairs({ L = s.mine, R = s.his }) do
         local o = f.side[w]
@@ -746,11 +772,13 @@ function B:Begin(seed)
         o.plate.n = nil
     end
     f.sub:SetText(""); f.banner:SetText(s.need == 2 and ("Round " .. s.round) or "Fight!"); f.banner:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
-    if s.match and A.lv ~= D.lv then f.sub:SetText("Even levels: both fight at level " .. even .. ".") end
+    f.sub:SetText((s.match and A.lv ~= D.lv and "Even levels: both fight at level " .. even .. ".\n" or "") .. (P.ARENA[s.place] and P.ARENA[s.place].text or ""))
+    s.giving, s.gave, s.left, s.flash = nil, nil, nil, nil
+    self:States(true)
     s.intro = s.round == 1 and (self.clock or 0) or nil
-    s.bt, s.bfor = 0, 1.2
+    s.bt, s.bfor = 0, 2.2
     snd("start"); playSong(s.song)
-    s.q[1] = { k = "pause", len = 1.4 }
+    s.q[1] = { k = "pause", len = 2.2 }
     self:Paint()
     f.place:SetText(B.ARENAS[self.arena].name)
 end
@@ -780,13 +808,16 @@ function B:Play(log)
         local e = { who = l.who, on = l.who == "a" and "b" or "a", dmg = l.dmg, log = l }
         if l.move == "guard" then e.k, e.len = "guard", 0.45; sound(e, 0, "turn")
         elseif l.move == "thorns" then e.k, e.len = "thorns", 0.8; e.fx = "strike"; sound(e, 0, "strike")
+        elseif l.move == "gets" then e.k, e.len, e.on = "gets", 0.75, l.who; sound(e, 0, l.what == "burn" and "fire" or l.what == "chill" and "crystal" or "gale")
+        elseif l.move == "burn" then e.k, e.len, e.on = "burn", 0.8, l.who; sound(e, 0, "fire")
         else
             local id = s.b[l.who].id
+            local ult = l.move == "ultimate"
             e.k = "hit"
-            e.slow = l.move == "heavy" and HEAVY or 1
+            e.slow = (l.move == "heavy" or ult) and HEAVY or 1
             e.hit = (DUR[1] + DUR[2]) * e.slow + DUR[3] + DUR[4]
-            e.fx = l.move == "special" and P.SPECIAL_FX[id] or l.move == "heavy" and "heavy" or "strike"
-            if l.guarded and l.move ~= "special" then e.fx = "block" elseif l.crit and l.move ~= "special" then e.fx = "crit" end
+            e.fx = ult and "lightning" or l.move == "special" and (l.alt and P.ALT_FX[P.SPECIES[id][1]] or P.SPECIAL_FX[id]) or l.move == "heavy" and "heavy" or "strike"
+            if l.guarded and l.move ~= "special" and not ult then e.fx = "block" elseif l.crit and l.move ~= "special" and not ult then e.fx = "crit" end
             if e.fx == "bulwark" then e.own = true end
             local lead = max(0, (ART.hit[e.fx] or 0) - e.hit)
             e.lead = lead; e.len = lead + e.hit + 1.05
@@ -820,6 +851,9 @@ function B:Hurt(w, n, l)
     local x = sideOf(s, w) == "L" and LX or RX
     if l.miss then number(o, "Missed!", SOFT, x)
     elseif l.guarded then number(o, "Blocked! " .. n, BLUE, x)
+    elseif l.move == "burn" then number(o, "Burn " .. n, RED, x)
+    elseif l.combo then number(o, l.combo .. "! " .. n, { 0.75, 0.95, 1 }, x)
+    elseif l.move == "ultimate" then number(o, "Ultimate! " .. n, GOLD, x)
     elseif l.crit then number(o, "Critical! " .. n, GOLD, x)
     else number(o, (l.strong and "Strong! " or "") .. n, l.move == "thorns" and { 0.6, 0.95, 0.6 } or GOLD, x) end
 end
@@ -907,15 +941,24 @@ function B:Effects()
             e.done = true
             self:Hurt(e.on, e.dmg, e.log)
             if e.own then s.guard[e.who] = true end
-            if not e.log.miss and (e.log.move == "heavy" or e.log.crit) then s.shake = 0.5 end
+            if not e.log.miss and (e.log.move == "heavy" or e.log.move == "ultimate" or e.log.crit) then s.shake = e.log.move == "ultimate" and 0.8 or 0.5 end
+            if e.log.move == "ultimate" then self.f.flash:SetAlpha(settings().petCalm and 0 or 0.35); s.flash = 0.35 end
         end
         local w = e.own and e.who or e.on
         local o = self.f.side[sideOf(s, w)]
         if u >= 0 and u < 0.54 and not e.log.miss then
             fxFile(o.fx, e.fx); o.fx:Show()
-            putFx(o.fx, self.f.area, e.fx, min(6, floor(u / 0.09) + 1), w == s.me and LX or RX, FOOT - 125, 288, sideOf(s, w) == "L")
+            putFx(o.fx, self.f.area, e.fx, min(6, floor(u / 0.09) + 1), w == s.me and LX or RX, FOOT - 125, e.log.move == "ultimate" and 400 or 288, sideOf(s, w) == "L")
         else o.fx:Hide() end
     elseif e.k == "guard" then s.guard[e.who] = true
+    elseif e.k == "gets" or e.k == "burn" then
+        if not e.done then
+            e.done = true
+            if e.k == "burn" then self:Hurt(e.on, e.dmg, e.log) else self:Gets(e.on, e.log.what) end
+        end
+        local o = self.f.side[sideOf(s, e.on)]
+        local fx = (e.k == "burn" or e.log.what == "burn") and "fire" or e.log.what == "chill" and "crystal" or "gale"
+        if e.t < 0.54 then fxFile(o.fx, fx); o.fx:Show(); putFx(o.fx, self.f.area, fx, min(6, floor(e.t / 0.09) + 1), e.on == s.me and LX or RX, FOOT - 100, 170, false) else o.fx:Hide() end
     elseif e.k == "thorns" then
         if not e.done then e.done = true; self:Hurt(e.on, e.dmg, e.log) end
         local o = self.f.side[sideOf(s, e.on)]
@@ -935,7 +978,7 @@ function B:Next()
     s.guard.a, s.guard.b = nil, nil
     if s.phase == "fight" then
         if s.b.over then self:Finish() elseif s.busy then
-            s.busy = nil; s.at = tnow(); snd("turn"); self:Paint()
+            s.busy = nil; s.at = tnow(); snd("turn"); self:States(); self:Paint()
             if s.b.turn == P.SUDDEN + 1 then banner(f, s, "Sudden death!", "Every hit grows stronger now.", RED, 2) end
             self:Step(s.base + s.b.turn)
         end
@@ -960,7 +1003,7 @@ function B:Finish()
     end
     if s.need == 2 and not s.left then win, draw = s.won > s.lost, s.won == s.lost end
     stopSong()
-    if not s.loan then gain, before, after = P:Learn(s.mine.id, win, s.practice, s.practice and B.SKILL[s.skill][3] * (s.his.gold and 2 or 1)) end
+    if not s.loan then gain, before, after = P:Learn(s.mine.id, win, s.practice, s.practice and B.SKILL[s.skill][3] * (s.his.gold and 2 or 1), s.gave) end
     local paid = win and not s.practice and not s.loan and GuildOS.Marks:PetWin(s.foe)
     local line = {}
     if s.need == 2 and not s.left then line[1] = s.won .. " to " .. s.lost end
@@ -1015,11 +1058,28 @@ end
 function B:Asked()
     local s, f = self.s, self.f
     if s.preview then two(f, "Play another", function() B:Close(false); B:PreviewEvolve(P.ORDER[random(1, #P.ORDER)]) end, "Close", function() B:Close(false) end); return end
-    if s.practice then two(f, "Rematch", function() B:Rematch() end, "New opponent", function() B:Close(false); B:Practice() end); return end
+    local more = #P:Playable() > 1
+    if s.practice then two(f, "Rematch", function() B:Rematch() end, "New opponent", function() B:Close(false); B:Practice() end, more and "Another pet" or nil, function() B:Another() end); return end
     if s.gone then f.status:SetText(s.foe .. " left."); two(f, "Close", function() B:Close(false) end); return end
     if s.again then f.status:SetText("Waiting for " .. s.foe .. " to say yes..."); two(f, "Close", function() B:Close(true) end); return end
     if s.wants then f.status:SetText(s.foe .. " wants a rematch!") end
-    two(f, "Rematch", function() B:Rematch() end, "Close", function() B:Close(true) end)
+    two(f, "Rematch", function() B:Rematch() end, "Close", function() B:Close(true) end, more and "Another pet" or nil, function() B:Another() end)
+end
+-- The same opponent again, with another pet. Against a guildmate that is a new invite, sent at once.
+function B:Another()
+    local o = self.s
+    if not (o and o.phase == "over" and o.asked_) then return end
+    if o.practice then
+        self:Close(false)
+        self.s = newBattle(newId(), true, o.foe, "pick")
+        local s = self.s
+        s.practice, s.solo, s.skill, s.bot, s.need = true, true, o.skill, o.bot, o.need
+        self:Show(); self:Backdrop(settings().petArena or "hideout")
+    else
+        self:Close(true)
+        self.s = newBattle(newId(), true, o.foe, "setup")
+        self:Show(); self:Backdrop(settings().petArena or "hideout"); self:SendInvite()
+    end
 end
 
 
@@ -1122,7 +1182,7 @@ function B:Tick(el)
     if s.bt then
         s.bt = s.bt + el
         f.banner:SetAlpha(min(1, s.bt * 6, max(0, (s.bfor - s.bt) * 5)))
-        if s.bt > s.bfor then s.bt = nil; f.banner:SetText(""); f.banner:SetAlpha(1) end
+        if s.bt > s.bfor then s.bt = nil; f.banner:SetText(""); f.banner:SetAlpha(1); if s.phase == "fight" then f.sub:SetText("") end end
     end
     local wait = tnow() - s.at
     if s.phase == "asked" and wait > ASK_SEC then self:Close(true); return end
@@ -1148,6 +1208,7 @@ function B:Tick(el)
     end
     if self.s ~= s or not s.b then return end
     self:TickEmotes(el)
+    if s.flash then s.flash = s.flash - el * 1.2; if s.flash <= 0 then s.flash = nil end; f.flash:SetAlpha(s.flash or 0) end
     if s.shake then
         s.shake = s.shake - el
         if s.shake <= 0 then s.shake = nil; f.area:SetPoint("TOPLEFT", 4, -4) else f.area:SetPoint("TOPLEFT", 4 + 7 * s.shake * 2 * sin(t * 70), -4 + 4 * s.shake * 2 * cos(t * 83)) end

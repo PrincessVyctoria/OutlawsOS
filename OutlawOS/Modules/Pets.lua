@@ -8,7 +8,7 @@
 --   Levels      1 to 30. A level is worth half a percent of each stat, so a level 10 can still beat a level 20.
 --   Evolution   at 10 and 25; the legendaries only at 25, and the Toad King not at all. It changes the look and the name, never the stats.
 --   Moves       Strike; Heavy (hits harder, can miss, goes last); Guard (halves what comes in, the next hit is harder);
---               and the type's own Special, ready from turn 2 and then every third turn.
+--               the type's own Special, ready from turn 2 and then every third turn; and the Ultimate, once it is charged.
 ----------------------------------------------------------------------
 local GuildOS = _G.GuildOS
 if not GuildOS then return end
@@ -36,10 +36,10 @@ P.SPECIES = {
     crow    = { "feather", { "Crow", "Midnight Raven", "Stormwing" },              95, 20.5, 10, 17, "starter" },
     turtle  = { "shell",   { "Turtle", "Ironback", "Mountain Tortoise" },          112, 19.5, 12.5, 8,  "starter" },
     fox     = { "fang",    { "Ember Fox", "Blaze Fox", "Wildfire Fox" },                                        98, 23.5, 9, 16, "rare" },
-    owl     = { "feather", { "Lantern Owl", "Watchman Owl", "Beacon Owl" },                                      100, 20, 10.5, 14, "rare" },
+    owl     = { "feather", { "Lantern Owl", "Watchman Owl", "Beacon Owl" },                                      101, 20.5, 10.5, 14, "rare" },
     hog     = { "shell",   { "Bramble Hedgehog", "Thornback", "Elder Briar" },                                 108, 20, 12, 10, "rare" },
     wolf    = { "fang",    { "Ghost Wolf", "Moonlit Direwolf" },                                       104, 22.5, 10, 13, "legendary" },
-    gryphon = { "feather", { "Stormfeather Gryphon", "Tempest Gryphon" },                             97, 20.5, 10.5, 14, "legendary" },
+    gryphon = { "feather", { "Stormfeather Gryphon", "Tempest Gryphon" },                             98, 21, 10.5, 14, "legendary" },
     drake   = { "shell",   { "Crystal Drake", "Prism Dragon" },                                    110, 20, 12, 9,  "legendary" },
     hare    = { "fang",    { "Festival Hare", "Firework Hare" },                                   99, 23, 9.5, 16, "festival" },
     dove    = { "feather", { "Rosewing Dove", "Everrose Dove" },                                   98, 20.3, 10.5, 15, "festival" },
@@ -48,7 +48,7 @@ P.SPECIES = {
     golem   = { "shell",   { "Relic Golem", "Vault Colossus" },                                    113, 19.8, 12.2, 7, "raid" },
     badger  = { "fang",    { "Banner Badger", "Warbanner Badger" },                                103, 22.4, 10.2, 13, "recruit" },
     stoat   = { "fang",    { "Starlit Stoat", "Constellation Stoat" },                             97, 23.2, 9.4, 17, "secret" },
-    toad    = { "shell",   { "Toad King" },                                                         116, 20.2, 12, 6,  "legendary" },
+    toad    = { "shell",   { "Toad King" },                                                         112, 19.8, 12, 6,  "legendary" },
 }
 P.ORDER = { "cat", "crow", "turtle", "fox", "owl", "hog", "wolf", "gryphon", "drake", "hare", "dove", "beetle", "bat", "golem", "badger", "toad", "stoat" }      -- the secret one last: PetBattle never picks it as an opponent
 
@@ -181,43 +181,137 @@ local function roll(b)
 end
 
 
-local function side(id, level)
+----------------------------------------------------------------------
+-- Rules 3 (2.49.00). Both clients must have the same ones: UI/PetBattle.lua sends P.RULES with every invite and pick.
+--   Specials   every pet knows two, one of them picked before the battle. The second (from level 5) hits and leaves something
+--              behind: Fang burns, Feather dizzies, Shell chills.
+--   Burn       4% of its health at the end of a turn. Dizzy: 35% of attacks miss. Chill: a fifth weaker, and slower.
+--   Ultimate   charges with every hit given or taken and every Guard. Full: twice a Strike, never misses, goes first.
+--   Combos     three moves in a row that make the last one better.
+--   Perks      one for each pet, from level 3.
+--   Arenas     each has one small rule, the same for both.
+----------------------------------------------------------------------
+P.RULES = 3
+P.ALT_AT, P.PERK_AT = 5, 3
+P.ALT = { fang = "Searing Claws", feather = "Dizzying Dive", shell = "Frozen Slam" }
+P.ALT_FX = { fang = "fire", feather = "gale", shell = "crystal" }
+P.ALT_TIP = { fang = "Hits, and the burn hurts for two more turns.", feather = "Hits, and leaves the other pet dizzy: a third of its next two attacks miss.", shell = "Hits, and chills the other pet: a fifth weaker and slower for two turns." }
+P.PERKS = {
+    { "claw", "Sharp Claws", "Strikes hit 8% harder.", "Strikes hit 8% harder" }, { "fist", "Steady Paws", "Heavy misses less often: 15% instead of 25%.", "Heavy misses 15%, not 25%" },
+    { "shield", "Thick Hide", "Guard blocks 60% instead of half.", "Guard blocks 60%" }, { "heart", "Big Heart", "4% more health.", "4% more health" },
+    { "clover", "Lucky Charm", "Critical hits come more often: 17% instead of 12%.", "17% critical hits, not 12%" }, { "bolt", "Fast Learner", "The Ultimate charges 20% faster.", "Ultimate charges 20% faster" },
+    { "boot", "Light Feet", "8% more speed.", "8% more speed" }, { "moon", "Cool Head", "Burn, dizzy and chill wear off a turn sooner.", "Burn, dizzy, chill: one turn less" },
+}
+P.PERK_BY = {}
+for _, k in ipairs(P.PERKS) do P.PERK_BY[k[1]] = k end
+P.COMBOS = {
+    { "Breaker", "strike", "strike", "heavy", "The Heavy can't miss and hits 15% harder." },
+    { "Riposte", "strike", "guard", "strike", "The last Strike hits 20% harder." },
+    { "Flurry", "heavy", "strike", "special", "The special hits 20% harder." },
+}
+P.ARENA = {
+    clearing = { text = "Moonlight: critical hits come a little more often.", crit = 0.05 },
+    deck     = { text = "Rolling waves: Heavy misses more often.", heavy = 0.10 },
+    canyon   = { text = "Blowing sand: any attack can miss now and then.", sand = 0.05 },
+    snow     = { text = "Deep snow: Guard blocks more.", guard = 0.10 },
+    forge    = { text = "Forge heat: burns last a turn longer.", burn = 1 },
+    grave    = { text = "Restless spirits: Ultimates charge faster.", charge = 1.15 },
+    vault    = { text = "Gold fever: every hit is 10% harder.", all = 1.10 },
+}
+P.CHARGE = { give = 15, take = 11, guard = 10 }
+P.BURN, P.DIZZY, P.CHILL = 0.04, 0.35, 0.80
+
+-- opt: { alt = true, perk = "claw" }, only what the level allows
+function P.CleanOpt(level, alt, perk)
+    return { alt = (alt and level >= P.ALT_AT) or nil, perk = level >= P.PERK_AT and P.PERK_BY[perk or ""] and perk or nil }
+end
+local function side(id, level, opt)
     local s = P.Stats(id, level)
-    s.id, s.level, s.max, s.ready = id, level, s.hp, 2
+    opt = P.CleanOpt(level, opt and opt.alt, opt and opt.perk)
+    s.id, s.level, s.alt, s.perk = id, level, opt.alt, opt.perk
+    if s.perk == "heart" then s.hp = floor(s.hp * 1.04 + 0.5) elseif s.perk == "boot" then s.spd = s.spd * 1.08 end
+    s.max, s.ready, s.charge, s.burn, s.dizzy, s.chill = s.hp, 2, 0, 0, 0, 0
     return s
 end
-function P.NewBattle(seed, idA, lvA, idB, lvB)
+function P.NewBattle(seed, idA, lvA, idB, lvB, optA, optB, arena)
     if not (P.SPECIES[idA] and P.SPECIES[idB]) then return nil end
-    local b = { turn = 1, a = side(idA, lvA), b = side(idB, lvB) }
+    local b = { turn = 1, a = side(idA, lvA, optA), b = side(idB, lvB, optB), at = P.ARENA[arena or ""] or {} }
     b.rng = floor(tonumber(seed) or 1) % 2147483646 + 1
     for _ = 1, 3 do roll(b) end
     return b
 end
-P.MOVES = { "strike", "heavy", "guard", "special" }
+P.MOVES = { "strike", "heavy", "guard", "special", "ultimate" }
 function P.CanUse(b, who, move)
     if move == "special" then return b.turn >= b[who].ready end
+    if move == "ultimate" then return b[who].charge >= 100 end
     return move == "strike" or move == "heavy" or move == "guard"
 end
-
-local function hit(b, from, to, mult, log, who, name)
+-- The combo this move would finish, or nil.
+function P.Combo(s, move)
+    for _, c in ipairs(P.COMBOS) do if c[4] == move and c[3] == s.m1 and c[2] == s.m2 then return c end end
+end
+local function charge(b, s, n) s.charge = min(100, s.charge + n * (b.at.charge or 1) * (s.perk == "bolt" and 1.2 or 1)) end
+local function base(b, from, to, mult)
     local k = 1
     if P.BEATS[from.type] == to.type then k = P.STRONG elseif P.BEATS[to.type] == from.type then k = P.WEAK end
-    if from.wound then mult = mult * 1.25; from.wound = nil end
     if b.turn > P.SUDDEN then mult = mult * (1 + 0.25 * (b.turn - P.SUDDEN)) end
-    local d = from.pow * mult * k * (0.8 + 0.4 * roll(b)) * (30 / (30 + to.grd))
+    if from.chill > 0 then mult = mult * P.CHILL end
+    return from.pow * mult * k * (b.at.all or 1) * (30 / (30 + to.grd)), k
+end
+local function blocks(b, s) return 0.5 - (s.perk == "shield" and 0.1 or 0) - (b.at.guard or 0) end
+-- What each move is worth against a full Strike.
+local MULT = { strike = 1, heavy = 1.5, ultimate = 2 }
+local function worth(s, move)
+    local m = MULT[move]
+    if move == "special" then
+        if s.alt then m = s.type == "fang" and 1.12 or s.type == "feather" and 0.92 or 0.8
+        else m = s.type == "fang" and 1.4 or s.type == "feather" and 0.8 or 0.75 end
+    elseif move == "strike" and s.perk == "claw" then m = 1.08 end
+    local c = P.Combo(s, move)
+    if c then m = m * (move == "heavy" and 1.15 or 1.2) end
+    return m, c
+end
+local function missChance(b, s, move, combo)
+    if move == "ultimate" then return 0 end
+    local n = b.at.sand or 0
+    if move == "heavy" and not combo then n = n + (s.perk == "fist" and 0.15 or 0.25) + (b.at.heavy or 0) end
+    if s.dizzy > 0 then n = n + P.DIZZY end
+    return min(0.75, n)
+end
+-- For the tip on a move: the least and most it can do now, before a critical, and its chance to miss.
+function P.Range(b, who, move)
+    local s, t = b[who], b[who == "a" and "b" or "a"]
+    if move == "guard" then return nil end
+    local m, c = worth(s, move)
+    if s.wound then m = m * 1.25 end
+    local d = base(b, s, t, m)
+    return floor(d * 0.8 + 0.5), floor(d * 1.2 + 0.5), missChance(b, s, move, c), c
+end
+
+local function hit(b, from, to, move, log, who)
+    local mult, combo = worth(from, move)
+    local lost = roll(b) < missChance(b, from, move, combo)
+    if from.wound then mult = mult * 1.25; from.wound = nil end
+    local d, k = base(b, from, to, mult)
+    d = d * (0.8 + 0.4 * roll(b))
     local guarded = to.guarding or nil
-    if guarded then d = d * 0.5 end
-    if to.dodge then to.dodge = nil; d = 0 end
-    local crit = roll(b) < P.CRIT
+    if guarded then d = d * blocks(b, to) end
+    if to.dodge and move ~= "ultimate" then to.dodge = nil; lost = true end
+    local crit = roll(b) < P.CRIT + (from.perk == "clover" and 0.05 or 0) + (b.at.crit or 0)
     if crit then d = d * P.CRIT_MULT end
-    d = floor(d + 0.5)
+    d = lost and 0 or floor(d + 0.5)
     to.hp = max(0, to.hp - d)
-    log[#log + 1] = { who = who, move = name, dmg = d, strong = k > 1 or nil, weak = k < 1 or nil, miss = d == 0 or nil, guarded = guarded, crit = crit and d > 0 or nil }
+    log[#log + 1] = { who = who, move = move, dmg = d, strong = k > 1 or nil, weak = k < 1 or nil, miss = d == 0 or nil, guarded = guarded, crit = crit and d > 0 or nil, combo = combo and d > 0 and combo[1] or nil, alt = move == "special" and from.alt or nil }
+    if d > 0 then
+        if move ~= "ultimate" then charge(b, from, P.CHARGE.give) end
+        charge(b, to, P.CHARGE.take)
+    end
     if to.thorns and d > 0 then
         local r = max(1, floor(d * 0.25 + 0.5))
         from.hp = max(0, from.hp - r)
         log[#log + 1] = { who = who == "a" and "b" or "a", move = "thorns", dmg = r }
     end
+    return d > 0
 end
 
 
@@ -234,37 +328,50 @@ function P.Turn(b, moveA, moveB)
     for _, w in ipairs({ "a", "b" }) do
         local s = b[w]
         s.guarding, s.thorns = mv[w] == "guard", nil
-        if mv[w] == "guard" then log[#log + 1] = { who = w, move = "guard" } end
+        if mv[w] == "guard" then log[#log + 1] = { who = w, move = "guard" }; charge(b, s, P.CHARGE.guard) end
         if mv[w] == "special" then
             s.ready = b.turn + 3
-            if s.type == "shell" then s.thorns, s.guarding = true, true end
+            if s.type == "shell" and not s.alt then s.thorns, s.guarding = true, true end
         end
     end
     local function pace(w)
-        local p = b[w].spd * (0.8 + 0.4 * roll(b))
-        if mv[w] == "heavy" then p = p - 100 elseif mv[w] == "special" then p = p + 100 end
+        local p = b[w].spd * (b[w].chill > 0 and 0.6 or 1) * (0.8 + 0.4 * roll(b))
+        if mv[w] == "heavy" then p = p - 100 elseif mv[w] == "special" then p = p + 100 elseif mv[w] == "ultimate" then p = p + 200 end
         return p
     end
     local pa, pb = pace("a"), pace("b")
     local order = pa >= pb and { "a", "b" } or { "b", "a" }
+    local fresh = {}
     for _, w in ipairs(order) do
         local s, t = b[w], b[w == "a" and "b" or "a"]
-        if s.hp > 0 and t.hp > 0 then
-            local m = mv[w]
-            if m == "strike" then hit(b, s, t, 1, log, w, m)
-            elseif m == "heavy" then
-                if roll(b) < 0.25 then log[#log + 1] = { who = w, move = m, dmg = 0, miss = true } else hit(b, s, t, 1.5, log, w, m) end
-            elseif m == "special" then
-                if s.type == "fang" then hit(b, s, t, 1.4, log, w, m)
-                elseif s.type == "feather" then hit(b, s, t, 0.8, log, w, m); s.dodge = true
-                else hit(b, s, t, 0.75, log, w, m) end
+        if s.hp > 0 and t.hp > 0 and mv[w] ~= "guard" then
+            if mv[w] == "ultimate" then s.charge = 0 end
+            local landed = hit(b, s, t, mv[w], log, w)
+            if mv[w] == "special" then
+                if s.alt and landed and t.hp > 0 then
+                    local k = s.type == "fang" and "burn" or s.type == "feather" and "dizzy" or "chill"
+                    local n = 2 + (k == "burn" and b.at.burn or 0) - (t.perk == "moon" and 1 or 0)
+                    t[k] = max(t[k], n)
+                    if k ~= "burn" then fresh[t] = k end      -- counted from the next turn on
+                    log[#log + 1] = { who = w == "a" and "b" or "a", move = "gets", what = k }
+                elseif not s.alt and s.type == "feather" then s.dodge = true end
             end
         end
     end
     for _, w in ipairs(order) do
-        local s = b[w]
+        local s, t = b[w], b[w == "a" and "b" or "a"]
+        if s.burn > 0 then
+            s.burn = s.burn - 1
+            if s.hp > 0 and t.hp > 0 then
+                local d = max(1, floor(s.max * P.BURN + 0.5))
+                s.hp = max(0, s.hp - d)
+                log[#log + 1] = { who = w, move = "burn", dmg = d }
+            end
+        end
+        for _, k in ipairs({ "dizzy", "chill" }) do if s[k] > 0 and fresh[s] ~= k then s[k] = s[k] - 1 end end
         if mv[w] == "guard" then s.wound = true end
         s.guarding, s.thorns, s.dodge = nil, nil, nil
+        s.m2, s.m1 = s.m1, mv[w]
     end
     b.turn = b.turn + 1
     local A, B = b.a, b.b
@@ -279,14 +386,19 @@ end
 
 
 function P.Think(b, who, r, skill)
-    if skill == "easy" then return P.CanUse(b, who, "special") and r < 0.15 and "special" or r > 0.75 and "guard" or r < 0.5 and "strike" or "heavy" end
+    local me, foe = b[who], b[who == "a" and "b" or "a"]
+    local ult = P.CanUse(b, who, "ultimate")
+    if skill == "easy" then return ult and r < 0.25 and "ultimate" or P.CanUse(b, who, "special") and r < 0.15 and "special" or r > 0.75 and "guard" or r < 0.5 and "strike" or "heavy" end
     if skill == "hard" then
-        local me, foe = b[who], b[who == "a" and "b" or "a"]
+        if ult and r < 0.92 then return "ultimate" end
         if foe.hp < me.pow * 0.55 then return "strike" end
         if P.CanUse(b, who, "special") and r < 0.88 then return "special" end
+        if foe.charge >= 100 and r > 0.35 then return "guard" end
+        if P.Combo(me, "heavy") or P.Combo(me, "strike") then return P.Combo(me, "heavy") and "heavy" or "strike" end
         if b.turn >= foe.ready and r > 0.55 then return "guard" end
         return (me.wound or r < 0.4) and "heavy" or "strike"
     end
+    if ult and r < 0.7 then return "ultimate" end
     if P.CanUse(b, who, "special") and r < 0.6 then return "special" end
     if r > 0.88 then return "guard" end
     return r < 0.62 and "strike" or "heavy"
@@ -345,7 +457,19 @@ function P:Playable()
     return out, true
 end
 
-function P:Learn(id, won, practice, k)
+-- What a pet takes into battle: its special and its perk, as far as its level allows.
+function P:Fit(id)
+    local o = self:Own(id)
+    if not o then return {} end
+    return P.CleanOpt(P.LevelOf(o.x), o.sp == 2, o.pk)
+end
+function P.SpecialOf(id, alt) return alt and P.ALT[P.SPECIES[id][1]] or P.SPECIAL[id] end
+function P.SpecialTip(id, alt) return (alt and P.ALT_TIP or P.SPECIAL_TIP)[P.SPECIES[id][1]] end
+P.ULT = { fang = "Outlaw's Fury", feather = "Skyfall", shell = "Earthshaker" }
+function P.RandomFit(level) return P.CleanOpt(level, math.random() < 0.5, P.PERKS[math.random(1, #P.PERKS)][1]) end
+
+-- half: gave up. Some experience, never more than a loss.
+function P:Learn(id, won, practice, k, half)
     local d, o = self:DB(), self:Own(id)
     if not o then return 0, 1, 1 end
     local before = P.LevelOf(o.x)
@@ -358,6 +482,7 @@ function P:Learn(id, won, practice, k)
         self.firstWin = self:AddTreat(P.TREATS[math.random(1, #P.TREATS)])
     end
     if self:Happy(id) then n = floor(n * P.CARE.xp + 0.5) end
+    if half then n = floor(n / 2) end
     if practice then
         n = floor(n * (k or 1) + 0.5)
         local day = floor(now() / 86400)
@@ -379,11 +504,14 @@ if S and S.Register then
         if P.LevelOf(0) ~= 1 or P.LevelOf(26) ~= 2 or P.LevelOf(25) ~= 1 or P.LevelOf(1e9) ~= P.MAX_LEVEL then return false, "levels" end
         if P.NameOf("cat", 9) ~= "Rogue Cat" or P.NameOf("cat", 10) ~= "Shadow Lynx" or P.NameOf("cat", 25) ~= "Masked Lion" or P.NameOf("wolf", 24) ~= "Ghost Wolf" or P.NameOf("wolf", 25) ~= "Moonlit Direwolf" then return false, "evolution" end
         local function play()
-            local b, out = P.NewBattle(4711, "cat", 5, "turtle", 7), {}
-            while not b.over do for _, e in ipairs(P.Turn(b, P.MOVES[b.turn % 4 + 1], P.MOVES[(b.turn + 1) % 4 + 1])) do out[#out + 1] = e.who .. e.move .. (e.dmg or "") end end
+            local b, out = P.NewBattle(4711, "cat", 12, "turtle", 14, { alt = true, perk = "claw" }, { alt = true, perk = "moon" }, "forge"), {}
+            while not b.over do for _, e in ipairs(P.Turn(b, P.CanUse(b, "a", "ultimate") and "ultimate" or P.MOVES[b.turn % 4 + 1], P.MOVES[(b.turn + 1) % 4 + 1])) do out[#out + 1] = e.who .. e.move .. (e.dmg or "") end end
             return table.concat(out, ",") .. b.winner
         end
         if play() ~= play() then return false, "two clients disagree" end
+        local t = P.NewBattle(9, "cat", 10, "turtle", 10)
+        local lo, hi, no = P.Range(t, "a", "strike")
+        if not (lo and lo < hi and no == 0) or P.CanUse(t, "a", "ultimate") or P.CleanOpt(4, true, "claw").alt or P.CleanOpt(2, true, "claw").perk then return false, "choices" end
         local got, miss, n = {}, 0, 0
         for i = 1, 40 do
             local pet, tr = P.CrateRoll(i, 1798700000 + i * 977, got, miss)

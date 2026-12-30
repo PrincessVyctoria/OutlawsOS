@@ -205,6 +205,7 @@ function V:Build(panel)
     r.b2 = button(r, "", 166, function() local d = P:DB(); d.pal = d.pal ~= V.sel and V.sel or nil; V:Paint(); GuildOS.PetPal:Refresh(); if d.pal then GuildOS.PetPal:Greet() end end); r.b2:SetPoint("LEFT", r.b1, "RIGHT", 10, 0)
     r.b3 = button(r, "", 166, function() V:Show_(V.sel) end); r.b3:SetPoint("LEFT", r.b2, "RIGHT", 10, 0)
     r.b4 = button(r, "Rename", 166, function() V:Rename() end); r.b4:SetPoint("LEFT", r.b3, "RIGHT", 10, 0)
+    r.b5 = GuildOS.MarksPanel.mkBtn(r, "Moves & Perk", 230, 40, "gold", 16); r.b5:SetPoint("TOPLEFT", 1036, -568); r.b5:SetScript("OnClick", function() if GuildOS.PetSkills then GuildOS.PetSkills:Open() end end)
     r:SetScript("OnUpdate", function(_, el) V:Tick(el) end)
     r:SetScript("OnHide", function() V:Release() end)
     r:SetScript("OnShow", function() V:Load() end)
@@ -356,8 +357,10 @@ function V:Paint()
     end
     local id = self.sel
     local own = id and d.own[id]
-    for _, o in ipairs({ r.pet, r.shadow, r.xp, r.pen, r.b2, r.b3, r.b4, r.bond, r.hit, r.feed, r.dress }) do o:SetShown(own ~= nil) end
+    for _, o in ipairs({ r.pet, r.shadow, r.xp, r.pen, r.b2, r.b3, r.b4, r.bond, r.hit, r.feed, r.dress, r.b5 }) do o:SetShown(own ~= nil) end
     if not own then r.tray:Hide() end
+    local Sk = GuildOS.PetSkills
+    if Sk and Sk.f and Sk.f:IsShown() then if own then Sk:Paint() else Sk:Hide() end end
     local Wd = GuildOS.PetWardrobe
     if Wd then Wd:Dress(); Wd:Paint() end
     if GuildOS.PetTrail then GuildOS.PetTrail:Star(r) end
@@ -392,7 +395,7 @@ function V:Paint()
     local q = P.Stats(id, lv)
     for i, v in ipairs({ q.hp, q.pow, q.grd, q.spd }) do r.stat[i]:Set(v / TOP[i]); r.stat[i].v:SetText(floor(v + 0.5)) end
     r.rec:SetText((own.w or 0) .. " wins, " .. (own.l or 0) .. " losses")
-    r.mv[4].n:SetText(P.SPECIAL[id]); Item(r.mv[4].ic, "ui_" .. SPECIAL_ICON[sp[1]], 26)
+    r.mv[4].n:SetText(P.SpecialOf(id, P:Fit(id).alt)); Item(r.mv[4].ic, "ui_" .. SPECIAL_ICON[sp[1]], 26)
     r.b2.label:SetText(d.pal == id and "Send Home" or "Set as Companion"); r.b3.label:SetText(inShow(id) and "Remove from Showcase" or "Add to Showcase")
 end
 function V:Tick(el)
@@ -439,6 +442,7 @@ function V:Release()
     r.tray:Hide(); r.float:Hide(); self.fl, self.glad = nil, nil
     r.puff:SetTexture(nil); r.puff.name = nil; r.puff:Hide()
     if GuildOS.PetWardrobe then GuildOS.PetWardrobe:Hide() end
+    if GuildOS.PetSkills then GuildOS.PetSkills:Hide() end
 end
 
 

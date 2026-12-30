@@ -1,5 +1,5 @@
 -- UI/PetBattleExtras.lua: Outlaw Pets, everything around the fight: the choices before it, options, how it works, the battle
--- log, emotes and the 1 to 4 keys. Each panel is made the first time it is opened, and nothing here runs on its own.
+-- log, emotes and the 1 to 5 keys. Each panel is made the first time it is opened, and nothing here runs on its own.
 local GuildOS = _G.GuildOS
 local B = GuildOS and GuildOS.PetBattle
 if not B then return end
@@ -40,25 +40,27 @@ local OPTIONS = {
     { "petNoHits", "Hit sounds", true }, { "petNoVoice", "Pet voices", true },
     { "petNoAmb", "Arena sounds", true }, { "petNoMusic", "Battle music", true },
     { "petCalm", "Moving backgrounds", true }, { "petColor", "Colorblind health bars" },
-    { "petNoEmotes", "Emotes", true }, { "petNoKeys", "Keys 1 to 4 for moves", true },
-    { "petNoEvoNews", "Evolution news", true },
+    { "petNoEmotes", "Emotes", true }, { "petNoKeys", "Keys 1 to 5 for moves", true },
+    { "petNoEvoNews", "Evolution news", true }, { "petNoHint", "Warn when their special is ready", true },
 }
 local HELP = {
-    "|cffffd678Taking turns|r\nYou both pick a move at the same time. You can change it until the other player locks in. If you take longer than 30 seconds, your pet uses Strike.",
-    "|cffffd678Moves|r\nStrike is steady. Heavy hits harder, but goes last and can miss. Guard blocks half and makes your next hit stronger. Your special is ready on turn 2, then every third turn.",
-    "|cffffd678Types|r\nFang is strong against Feather. Feather is strong against Shell. Shell is strong against Fang. It's a small edge, so any pet can win.",
-    "|cffffd678Levels|r\nPets learn from every battle, up to level 30. Most evolve at level 10 and 25. Legendary pets evolve once, at 25. Levels help a little, but good choices matter more.",
-    "|cffffd678Rewards|r\nBeating a guildmate pays Marks, once a day for each person. Practice gives a little experience. Losing costs nothing.",
-    "|cffffd678Long fights|r\nAfter turn 15 it's sudden death, and every hit grows stronger.",
+    "|cffffd678Taking turns|r\nYou both pick a move at the same time. You can change it until the other player locks in. After 30 seconds your pet uses Strike.",
+    "|cffffd678Moves|r\nStrike is steady. Heavy hits harder, but goes last and can miss. Guard blocks half and makes your next hit stronger. Your special is ready on turn 2, then every third turn. Point at a move to see what it can do.",
+    "|cffffd678Ultimate|r\nIt charges when you hit, get hit or guard. When it's full it hits twice as hard as Strike, goes first and never misses. Guard still blocks it.",
+    "|cffffd678Combos|r\nBreaker: Strike, Strike, Heavy (can't miss, 15% harder). Riposte: Strike, Guard, Strike (20% harder). Flurry: Heavy, Strike, special (20% harder).",
+    "|cffffd678Burn, dizzy and chill|r\nBurn hurts at the end of each turn. A dizzy pet misses a third of its attacks. A chilled pet is weaker and slower. From level 5 every pet can learn a second special that does one of these.",
+    "|cffffd678Types and arenas|r\nFang is strong against Feather, Feather against Shell, Shell against Fang. Every arena has one small rule, the same for both.",
+    "|cffffd678Rewards|r\nBeating a guildmate pays Marks, once a day for each person. After three turns you can give up and still learn a little. After turn 15 it's sudden death.",
 }
 local MOVE = { strike = "Strike", heavy = "Heavy" }
 local function logLine(s, l)
     local who = (l.who == s.me and s.mine or s.his)
     local n = "|cffb8ad99" .. l.turn .. "|r  " .. (l.who == s.me and "|cff9fd4ff" or "|cffffb0a0") .. who.name .. "|r "
+    if l.move == "gets" then return n .. (l.what == "burn" and "is burning." or l.what == "chill" and "is chilled." or "is dizzy.") elseif l.move == "burn" then return n .. "burns for " .. l.dmg .. "." end
     if l.move == "guard" then return n .. "guards." elseif l.move == "thorns" then return n .. "throws back " .. l.dmg .. "." end
-    n = n .. "uses " .. (MOVE[l.move] or P.SPECIAL[who.id]) .. ": "
+    n = n .. "uses " .. (MOVE[l.move] or l.move == "ultimate" and P.ULT[P.SPECIES[who.id][1]] or P.SpecialOf(who.id, l.alt)) .. ": "
     if l.miss then return n .. "missed." end
-    return n .. l.dmg .. (l.crit and ", critical" or "") .. (l.guarded and ", blocked" or "") .. "."
+    return n .. l.dmg .. (l.crit and ", critical" or "") .. (l.combo and ", " .. l.combo .. " combo" or "") .. (l.guarded and ", blocked" or "") .. "."
 end
 local function panel(f)
     local p = f.page
@@ -92,7 +94,7 @@ function B:Panel(kind)
     p.kind, p.off = kind, 0
     if f.emo then for _, b in ipairs(f.emo) do b:Hide() end end
     p.title:SetText(kind == "help" and "How it works" or kind == "log" and "Battle log" or "Options")
-    p.body:SetText(kind == "help" and table.concat(HELP, "\n\n") or "")
+    p.body:SetText(kind == "help" and table.concat(HELP, "\n") or "")
     if kind == "opt" then
         for i, o in ipairs(OPTIONS) do
             local b = p.opt[i]
@@ -189,8 +191,8 @@ function B:Extras(f)
             b:SetShown(show)
         end
     end); f.bEmo:SetPoint("LEFT", f.bLog, "RIGHT", 6, 0)
-    for i, m in ipairs(P.MOVES) do local b = f.moves[m]; b.key = label(b, 14, { 0.36, 0.22, 0.06 }, "LEFT"); b.key:SetPoint("LEFT", 18, 0); b.key:SetText(i); b.key:SetShadowOffset(0, 0) end
-    local NUM = { ["1"] = 1, ["2"] = 2, ["3"] = 3, ["4"] = 4, NUMPAD1 = 1, NUMPAD2 = 2, NUMPAD3 = 3, NUMPAD4 = 4 }
+    for i, m in ipairs(P.MOVES) do local b = f.moves[m]; b.key = label(b, 12, { 0.36, 0.22, 0.06 }, "LEFT"); b.key:SetPoint("TOPLEFT", 14, -6); b.key:SetText(i); b.key:SetShadowOffset(0, 0) end
+    local NUM = { ["1"] = 1, ["2"] = 2, ["3"] = 3, ["4"] = 4, ["5"] = 5, NUMPAD5 = 5, NUMPAD1 = 1, NUMPAD2 = 2, NUMPAD3 = 3, NUMPAD4 = 4 }
     f:SetScript("OnKeyDown", function(_, key)
         local i, s = NUM[key], B.s
         if not i or not s or s.phase ~= "fight" or (InCombatLockdown and InCombatLockdown()) or (IsModifierKeyDown and IsModifierKeyDown()) then return end
@@ -218,6 +220,7 @@ function B:PaintExtras()
         f.place:SetText((s.need == 2 and ("Round " .. s.round .. ":  " .. s.won .. " to " .. s.lost) or "") .. (s.b.turn > P.SUDDEN and "  Sudden death" or ""))
     end
     if open == "log" and f.page.count ~= #(s.hist or {}) then self:PaintLog() end
+    self:PaintHud()
     self:Keys()
 end
 function B:HideExtras()
