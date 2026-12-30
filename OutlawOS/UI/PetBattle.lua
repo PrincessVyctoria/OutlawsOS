@@ -52,7 +52,7 @@ local function playSong(name)
     if quiet() or settings().petNoMusic or not PlayMusic then return end
     B.song = name; pcall(PlayMusic, MEDIA .. "mus_" .. name .. ".mp3")
 end
-local VOICE = { cat = "cat", crow = "crow", turtle = "turtle", fox = "fox", owl = "owl", hog = "hog", wolf = "wolf", gryphon = "gryphon", drake = "dragon", hare = "fox", dove = "owl", beetle = "hog", bat = "owl", golem = "turtle", badger = "wolf", stoat = "fox" }
+local VOICE = { cat = "cat", crow = "crow", turtle = "turtle", fox = "fox", owl = "owl", hog = "hog", wolf = "wolf", gryphon = "gryphon", drake = "dragon", hare = "fox", dove = "owl", beetle = "hog", bat = "owl", golem = "turtle", badger = "wolf", stoat = "fox", toad = "turtle" }
 B.VOICE = VOICE
 
 
@@ -675,6 +675,7 @@ end
 -- preview: plays the evolution scene for any pet on a borrowed copy. Nothing is saved, learned or told to the guild.
 function B:PreviewEvolve(id)
     if self.s then say("Close your pet battle first."); return end
+    if P.SPECIES[id] and #P.SPECIES[id][2] == 1 then id = "cat" end      -- the Toad King never changes
     local sp = P.SPECIES[id]
     if not sp then return end
     local to = #sp[2] == 2 and P.EVOLVE[2] or P.EVOLVE[random(1, 2)]     -- the two-form pets only evolve at the second step
@@ -945,6 +946,7 @@ function B:Finish()
     if s.need == 2 and not s.left then line[1] = s.won .. " to " .. s.lost end
     if paid then line[#line + 1] = "+" .. GuildOS.Marks.PET_MARKS .. " Marks" end
     if gain > 0 then line[#line + 1] = "+" .. gain .. " experience" end
+    if not s.loan and P.firstWin then line[#line + 1] = "First win today: a " .. P.TREAT_NAME[P.firstWin]:lower() .. " for your pets"; P.firstWin = nil end
     if win and s.practice and gain == 0 and not s.loan and before < P.MAX_LEVEL then line[#line + 1] = "That's all the practice experience for today" end
     s.end_ = { t = 0, win = win, draw = draw, line = table.concat(line, "   "), before = before, after = after, step = 0 }
     self:Paint()
@@ -1003,7 +1005,7 @@ end
 
 
 
-local TINT = { cat = { 1, 0.78, 0.47 }, fox = { 1, 0.55, 0.20 }, hog = { 0.51, 0.90, 0.43 }, drake = { 0.75, 0.59, 1 }, crow = { 0.67, 0.55, 1 }, turtle = { 0.35, 0.90, 0.82 }, owl = { 1, 0.84, 0.47 }, wolf = { 0.59, 0.86, 1 }, gryphon = { 0.51, 0.75, 1 }, hare = { 1, 0.80, 0.35 }, dove = { 1, 0.55, 0.65 }, beetle = { 1, 0.70, 0.30 }, bat = { 1, 0.60, 0.25 }, golem = { 1, 0.80, 0.35 }, badger = { 1, 0.45, 0.40 }, stoat = { 0.60, 0.68, 1 } }
+local TINT = { cat = { 1, 0.78, 0.47 }, fox = { 1, 0.55, 0.20 }, hog = { 0.51, 0.90, 0.43 }, drake = { 0.75, 0.59, 1 }, crow = { 0.67, 0.55, 1 }, turtle = { 0.35, 0.90, 0.82 }, owl = { 1, 0.84, 0.47 }, wolf = { 0.59, 0.86, 1 }, gryphon = { 0.51, 0.75, 1 }, hare = { 1, 0.80, 0.35 }, dove = { 1, 0.55, 0.65 }, beetle = { 1, 0.70, 0.30 }, bat = { 1, 0.60, 0.25 }, golem = { 1, 0.80, 0.35 }, badger = { 1, 0.45, 0.40 }, stoat = { 0.60, 0.68, 1 }, toad = { 1, 0.84, 0.40 } }
 function B:Evolve(id, from, to)
     local s, f = self.s, self.f
     if not s.loan and GuildOS.PetNews then GuildOS.PetNews:Tell(id, to) end

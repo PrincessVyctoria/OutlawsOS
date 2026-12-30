@@ -2,7 +2,7 @@
 ## Title: |cffFFD700OutlawOS|r |cff888888Guild Manager|r
 ## Notes: Guild manager for WoW: Forever and Retail: roster, raid attendance, cores, recruitment and professions
 ## Author: Chehul (danielcosta42)
-## Version: 2.46.17
+## Version: 2.47.00
 ## SavedVariables: GuildOSDB, OutlawOSExport
 ## DefaultState: enabled
 ## IconTexture: Interface\AddOns\OutlawOS\Media\minimap-logo
@@ -275,6 +275,7 @@ UI\PetStarter.lua
 UI\PetsPage.lua
 UI\PetNews.lua
 UI\PetPal.lua
+UI\PetCrate.lua
 UI\PetPreview.lua
 UI\KeepsakeUnlock.lua
 Modules\Newsroom.lua

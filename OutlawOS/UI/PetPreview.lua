@@ -7,7 +7,11 @@ local PV = {}
 GuildOS.PetPreview = PV
 
 local function say(m) if GuildOS.Print then GuildOS:Print(m) end end
-local function pick() local P = GuildOS.Pets; return P and P.ORDER[math.random(1, #P.ORDER)] end
+local function pick()      -- any pet that evolves
+    local P, id = GuildOS.Pets
+    repeat id = P.ORDER[math.random(1, #P.ORDER)] until #P.SPECIES[id][2] > 1
+    return id
+end
 
 PV.LIST = {
     { "starter", "First pet pop-up", "The free 'choose your first pet' window. Picking does not give you anything.", function()

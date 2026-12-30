@@ -6,7 +6,7 @@
 --
 --   Types       Fang beats Feather, Feather beats Shell, Shell beats Fang (+8%, and -3% the other way).
 --   Levels      1 to 30. A level is worth half a percent of each stat, so a level 10 can still beat a level 20.
---   Evolution   at 10 and 25; the legendaries only at 25. It changes the look and the name, never the stats.
+--   Evolution   at 10 and 25; the legendaries only at 25, and the Toad King not at all. It changes the look and the name, never the stats.
 --   Moves       Strike; Heavy (hits harder, can miss, goes last); Guard (halves what comes in, the next hit is harder);
 --               and the type's own Special, ready from turn 2 and then every third turn.
 ----------------------------------------------------------------------
@@ -16,6 +16,7 @@ local P = {}
 GuildOS.Pets = P
 
 local floor, min, max = math.floor, math.min, math.max
+local function now() return (GetServerTime and GetServerTime()) or time() end
 
 P.MAX_LEVEL, P.EVOLVE = 30, { 10, 25 }
 P.PER_LEVEL, P.STRONG, P.WEAK = 0.005, 1.08, 0.97
@@ -25,8 +26,8 @@ P.SUDDEN = 15
 P.BEATS = { fang = "feather", feather = "shell", shell = "fang" }
 P.TYPE_NAME = { fang = "Fang", feather = "Feather", shell = "Shell" }
 
-P.SPECIAL = { cat = "Ambush", crow = "Gale", turtle = "Bulwark", fox = "Fire Burst", owl = "Lantern Light", hog = "Thorn Burst", wolf = "Ghost Bite", gryphon = "Lightning", drake = "Crystal Burst", hare = "Firework Kick", dove = "Petal Storm", beetle = "Sunburst", bat = "Harvest Glow", golem = "Stone Slam", badger = "Banner Charge", stoat = "Falling Star" }
-P.SPECIAL_FX = { cat = "ambush", crow = "gale", turtle = "bulwark", fox = "fire", owl = "lantern", hog = "thorn", wolf = "bite", gryphon = "lightning", drake = "crystal", hare = "fire", dove = "gale", beetle = "lantern", bat = "fire", golem = "bulwark", badger = "ambush", stoat = "crystal" }
+P.SPECIAL = { cat = "Ambush", crow = "Gale", turtle = "Bulwark", fox = "Fire Burst", owl = "Lantern Light", hog = "Thorn Burst", wolf = "Ghost Bite", gryphon = "Lightning", drake = "Crystal Burst", hare = "Firework Kick", dove = "Petal Storm", beetle = "Sunburst", bat = "Harvest Glow", golem = "Stone Slam", badger = "Banner Charge", stoat = "Falling Star", toad = "Royal Belly Flop" }
+P.SPECIAL_FX = { cat = "ambush", crow = "gale", turtle = "bulwark", fox = "fire", owl = "lantern", hog = "thorn", wolf = "bite", gryphon = "lightning", drake = "crystal", hare = "fire", dove = "gale", beetle = "lantern", bat = "fire", golem = "bulwark", badger = "ambush", stoat = "crystal", toad = "bulwark" }
 P.SPECIAL_TIP = { fang = "Hits much harder than a Strike.", feather = "Hits, then dodges the next attack this turn.", shell = "Hits, blocks half, and throws some of it back." }
 
 
@@ -47,9 +48,96 @@ P.SPECIES = {
     golem   = { "shell",   { "Relic Golem", "Vault Colossus" },                                    113, 19.8, 12.2, 7, "raid" },
     badger  = { "fang",    { "Banner Badger", "Warbanner Badger" },                                103, 22.4, 10.2, 13, "recruit" },
     stoat   = { "fang",    { "Starlit Stoat", "Constellation Stoat" },                             97, 23.2, 9.4, 17, "secret" },
+    toad    = { "shell",   { "Toad King" },                                                         116, 20.2, 12, 6,  "legendary" },
 }
-P.ORDER = { "cat", "crow", "turtle", "fox", "owl", "hog", "wolf", "gryphon", "drake", "hare", "dove", "beetle", "bat", "golem", "badger", "stoat" }
+P.ORDER = { "cat", "crow", "turtle", "fox", "owl", "hog", "wolf", "gryphon", "drake", "hare", "dove", "beetle", "bat", "golem", "badger", "toad", "stoat" }      -- the secret one last: PetBattle never picks it as an opponent
 
+
+----------------------------------------------------------------------
+-- Pet crates. What is in one is worked out from the purchase itself (Modules/Marks.lua, Calc), so nobody can pick or roll
+-- again, and a new PC gets the pets back. Never a pet you already have from a crate.
+--   Every crate has three treats. 35 in 100 also have a new pet, and the 4th without one always does.
+----------------------------------------------------------------------
+P.CRATE = { price = 150, chance = 35, sure = 4, legend = 20, treats = 3 }
+P.CRATE_PETS = { "fox", "owl", "hog", "wolf", "gryphon", "drake", "toad" }
+P.TREATS = { "fish", "meat", "cookie", "berries", "cheese", "cupcake" }
+P.TREAT_NAME = { fish = "Fish", meat = "Drumstick", cookie = "Cookie", berries = "Berries", cheese = "Cheese", cupcake = "Cupcake" }
+-- got: { id = when } already from crates; miss: how many in a row had no pet. Returns the pet (or nil) and the treats; nil
+-- and nil when there is no pet left to find, and then the crate is not sold.
+function P.CrateRoll(id, at, got, miss)
+    local rare, legend = {}, {}
+    for _, k in ipairs(P.CRATE_PETS) do if not got[k] then local l = P.SPECIES[k][7] == "legendary" and legend or rare; l[#l + 1] = k end end
+    if #rare + #legend == 0 then return nil, nil end
+    local h = (id * 69621 + (at % 2147483647) * 40692 + 777) % 2147483647
+    local function nxt(n) h = (h * 48271 + 11) % 2147483647; h = (h * 16807 + 7) % 2147483647; return floor(h / 7) % n end
+    nxt(2); nxt(2)
+    local pet
+    local yes, l, one = nxt(100) < P.CRATE.chance, nxt(100), nxt(5040)
+    if yes or (miss or 0) >= P.CRATE.sure - 1 then
+        local from = (#rare == 0 or (#legend > 0 and l < P.CRATE.legend)) and legend or rare
+        pet = from[one % #from + 1]
+    end
+    local tr = {}
+    for i = 1, P.CRATE.treats do tr[i] = P.TREATS[nxt(#P.TREATS) + 1] end
+    return pet, tr
+end
+-- My own crates, from the ledger: { got = {}, miss = n, treats = { fish = n }, last = {...} }
+function P:Crates()
+    local M = GuildOS.Marks
+    local a = M and M.MyFam and M:MyFam() and M:Calc().fam[M:MyFam()]
+    return a and a.petc or { got = {}, miss = 0, treats = {}, n = 0 }
+end
+function P:CrateLeft() local n, got = 0, self:Crates().got; for _, k in ipairs(P.CRATE_PETS) do if not got[k] then n = n + 1 end end return n end
+
+----------------------------------------------------------------------
+-- Care: treats, friendship, and a happy pet learns a little faster. Nothing ever goes down: a pet that is left alone is
+-- never sad, hungry or less of a friend.
+----------------------------------------------------------------------
+P.FAV = { cat = "fish", crow = "berries", turtle = "berries", fox = "meat", owl = "cookie", hog = "cheese", wolf = "meat", gryphon = "fish", drake = "cupcake",
+    hare = "berries", dove = "cookie", beetle = "cupcake", bat = "berries", golem = "cheese", badger = "meat", stoat = "cheese", toad = "cupcake" }
+P.BOND = { 0, 20, 60, 130, 230, 360 }                -- friendship points for 0 to 5 hearts
+P.BOND_NAME = { "New friend", "Friend", "Good friend", "Close friend", "Best friend", "Inseparable" }
+P.CARE = { treat = 5, fav = 10, pet = 3, full = 5, happy = 86400, xp = 1.10, first = 30 }
+local function today() return floor(now() / 86400) end
+function P.BondOf(b)
+    b = tonumber(b) or 0
+    local n = 1
+    for i, v in ipairs(P.BOND) do if b >= v then n = i end end
+    return n - 1, P.BOND[n + 1] and (b - P.BOND[n]) / (P.BOND[n + 1] - P.BOND[n]) or 1, P.BOND_NAME[n]
+end
+function P:Treats()
+    local d, c, out, n = self:DB(), self:Crates().treats, {}, 0
+    for _, t in ipairs(P.TREATS) do
+        out[t] = max(0, (c[t] or 0) + (d and d.tin and d.tin[t] or 0) - (d and d.tout and d.tout[t] or 0)); n = n + out[t]
+    end
+    return out, n
+end
+function P:AddTreat(t) local d = self:DB(); if not d then return end; d.tin = d.tin or {}; d.tin[t] = (d.tin[t] or 0) + 1; return t end
+function P:Happy(id) local o = self:Own(id); return o and (o.hap or 0) > now() or false end
+function P:Full(id) local o = self:Own(id); return o and type(o.fd) == "table" and o.fd.d == today() and o.fd.n >= P.CARE.full or false end
+-- Returns the friendship it gained and whether it was the favourite; or nil and why not.
+function P:Feed(id, t)
+    local d, o = self:DB(), self:Own(id)
+    if not (o and P.TREAT_NAME[t]) then return nil, "Pick a pet first." end
+    if self:Full(id) then return nil, self:Called(id) .. " is full for today. Come back tomorrow!" end
+    if self:Treats()[t] < 1 then return nil, "You have none of those. Pet crates have treats inside." end
+    d.tout = d.tout or {}; d.tout[t] = (d.tout[t] or 0) + 1
+    if type(o.fd) ~= "table" or o.fd.d ~= today() then o.fd = { d = today(), n = 0 } end
+    o.fd.n = o.fd.n + 1
+    local fav = P.FAV[id] == t
+    local n = fav and P.CARE.fav or P.CARE.treat
+    o.b, o.hap = (o.b or 0) + n, now() + P.CARE.happy
+    return n, fav
+end
+-- Petting: a little friendship once a day for each pet, and the first of the day finds a treat. Returns the friendship, the treat.
+function P:Stroke(id)
+    local d, o = self:DB(), self:Own(id)
+    if not o or o.st == today() then return 0 end
+    o.st, o.b = today(), (o.b or 0) + P.CARE.pet
+    if d.st == today() then return P.CARE.pet end
+    d.st = today()
+    return P.CARE.pet, self:AddTreat(P.TREATS[math.random(1, #P.TREATS)])
+end
 
 function P:Listed()
     local d, out = self:DB(), {}
@@ -205,7 +293,6 @@ end
 P.XP = { win = 30, loss = 15, pwin = 10, ploss = 5, practiceDay = 100 }
 P.FOUNDER_UNTIL = 2000000000
 P.STARTERS = { "cat", "crow", "turtle" }
-local function now() return (GetServerTime and GetServerTime()) or time() end
 function P:DB()
     local db = GuildOS.db
     if not db then return nil end
@@ -219,6 +306,9 @@ function P:Sync()
     if not (d and M and M.MyFam and M:MyFam()) then return end
     local a = M:Calc().fam[M:MyFam()]
     if not (a and a.opts) then return end
+    for id, at in pairs(a.petc and a.petc.got or {}) do
+        if P.SPECIES[id] and not d.own[id] then d.own[id] = { x = 0, w = 0, l = 0, at = at } end
+    end
     for _, id in ipairs(P.STARTERS) do
         local at = a.opts["mc:" .. id]
         if at and not d.own[id] then d.own[id] = { x = 0, w = 0, l = 0, at = now(), f = (tonumber(at) or 0) < P.FOUNDER_UNTIL or nil } end
@@ -255,6 +345,13 @@ function P:Learn(id, won, practice, k)
     if not o then return 0, 1, 1 end
     local before = P.LevelOf(o.x)
     local n = practice and (won and P.XP.pwin or P.XP.ploss) or (won and P.XP.win or P.XP.loss)
+    self.firstWin = nil
+    if won and not practice and d.fw ~= floor(now() / 86400) then      -- the first win of the day against a guildmate
+        d.fw = floor(now() / 86400)
+        n = n + P.CARE.first
+        self.firstWin = self:AddTreat(P.TREATS[math.random(1, #P.TREATS)])
+    end
+    if self:Happy(id) then n = floor(n * P.CARE.xp + 0.5) end
     if practice then
         n = floor(n * (k or 1) + 0.5)
         local day = floor(now() / 86400)
@@ -281,6 +378,14 @@ if S and S.Register then
             return table.concat(out, ",") .. b.winner
         end
         if play() ~= play() then return false, "two clients disagree" end
+        local got, miss, n = {}, 0, 0
+        for i = 1, 40 do
+            local pet, tr = P.CrateRoll(i, 1798700000 + i * 977, got, miss)
+            if not tr then break end
+            if pet then if got[pet] then return false, "a pet came twice" end; got[pet] = i; n = n + 1; miss = 0 else miss = miss + 1 end
+            if miss >= P.CRATE.sure or #tr ~= P.CRATE.treats then return false, "crate" end
+        end
+        if n ~= #P.CRATE_PETS then return false, "crates" end
         return true
     end)
 end

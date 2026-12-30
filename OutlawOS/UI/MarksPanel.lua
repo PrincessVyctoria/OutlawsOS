@@ -2037,6 +2037,15 @@ local function buildCrates(f)
         c:SetScript("OnLeave", function() if not (GuildOS.IconAnim and GuildOS.IconAnim.Reg(c.pic, "crate" .. i)) then c.pic:SetTexture(MEDIA .. M:CrateIcon(i)) end end)
         v.cards[i] = c
     end
+    -- the Pet Crate, beside the title (UI/PetCrate.lua)
+    if GuildOS.PetCrate then
+        local pc = box(v, 0.78); v.petc = pc
+        pc.pic = pc:CreateTexture(nil, "ARTWORK")
+        pc.name = txt(pc, 21, HEAD, "LEFT", true); pc.name:SetText("Pet Crate")
+        pc.what = txt(pc, 14, IVORY, "LEFT", true); pc.what:SetWordWrap(true); pc.what:SetJustifyV("TOP")
+        pc.btn = mkBtn(pc, "Open", 170, 36, "gold", 15)
+        pc.btn:SetScript("OnClick", function() GuildOS.PetCrate:Open() end)
+    end
     v.strip = box(v, 0.78)
     v.last = txt(v.strip, 15, HEAD, "LEFT"); v.last:SetWordWrap(false)
     v.vbtn = mkBtn(v.strip, "Vouchers", 150, 32, "dark", 14)
@@ -2258,6 +2267,23 @@ local function paintCrates(f)
         v.ftxt:ClearAllPoints(); v.ftxt:SetPoint("TOPLEFT", 14, -10); v.ftxt:SetWidth(tw); v.ftxt:SetText(lines[1] or "")
         v.ftxt2:ClearAllPoints(); v.ftxt2:SetPoint("TOPLEFT", 14, -52); v.ftxt2:SetWidth(tw); v.ftxt2:SetText(lines[2] or "")
         v.fbox:SetShown(#lines > 0)
+    end
+    if v.petc then
+        local pc, Pt = v.petc, GuildOS.Pets
+        local x = 30 + hw + 14 + (v.fbox:IsShown() and v.fbox:GetWidth() + 14 or 0)
+        local room = bw - x - pad
+        pc:ClearAllPoints()
+        local under = room < 380
+        if under then pc:SetPoint("TOPLEFT", 30, -124); room = hw else pc:SetPoint("TOPLEFT", x, -16) end
+        local ph = math.max(120, math.min(176, top - (under and 124 or 16) - 14))
+        pc:SetSize(math.min(room, 580), ph)
+        pc.pic:SetTexture(MEDIA .. "Pets\\fx_petcrate"); pc.pic:SetTexCoord(0, 159 / 512, 365 / 512, 507 / 512)
+        local k = math.min(ph - 24, 134); pc.pic:SetSize(k * 1.12, k); pc.pic:ClearAllPoints(); pc.pic:SetPoint("LEFT", 14, 0)
+        pc.name:ClearAllPoints(); pc.name:SetPoint("TOPLEFT", k * 1.12 + 30, -12)
+        pc.what:ClearAllPoints(); pc.what:SetPoint("TOPLEFT", pc.name, "BOTTOMLEFT", 0, -5); pc.what:SetWidth(pc:GetWidth() - k * 1.12 - 48)
+        local left = Pt:CrateLeft()
+        pc.what:SetText(left == 0 and "You found every pet the crates hold." or "Three treats, and maybe a new pet: " .. left .. " left for you to find. Never a repeat.")
+        pc.btn:ClearAllPoints(); pc.btn:SetPoint("BOTTOMLEFT", k * 1.12 + 28, 12); setLabel(pc.btn, "Look  (" .. Pt.CRATE.price .. " Marks)")
     end
     v.strip:ClearAllPoints(); v.strip:SetPoint("BOTTOMLEFT", pad, 14); v.strip:SetSize(bw - pad * 2, 62)
     v.last:ClearAllPoints(); v.last:SetPoint("LEFT", 18, 0); v.last:SetWidth(math.floor((bw - pad * 2) * 0.26)); v.last:SetText(P.lastPrize or "")

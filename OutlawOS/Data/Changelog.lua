@@ -5,12 +5,12 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "2.46.17",
+    version = "2.47.00",
     text = [[- New: raids made with /createraid in Discord join the calendar, and the reactions fill the sign-up.
 - New: Outlaw Pets. Pick your free first pet: compare them, try their special move and name it. /pets
+- New: Pet Crates in the Shop, treats, and friendship. Feed your pets on My Pets.
 - Fixed: Marks from an officer took minutes to show up. Guild sync loses far fewer messages.
 - Fixed: gifted crates that said "The crate did not open". Try them again, nothing was lost.
-- Lighter guild bank sync: less memory garbage.
 - New: drag your mascot anywhere on My Toon. Right-click it to put it back.
 - Fixed: "No player named..." flooding your chat when somebody logs off.
 - Need staff? Type !officer or !recruiter and what you need in guild chat. It pings them on Discord.

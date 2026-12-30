@@ -1,3 +1,12 @@
+## 2.47.00 (30 Dec 2026) — [Feature] Pet Crates, treats and friendship
+
+- **Do this:** restart WoW fully after updating (new files).
+- **Pet Crates** (Shop > Crates, My Pets, or `/petcrate`): 150 Marks for three treats and a 35% chance of a new pet, never one you already found. The fourth crate without a pet always has one. The odds are on the window. Seven pets are in there: Ember Fox, Lantern Owl, Bramble Hedgehog, and the legendary Ghost Wolf, Stormfeather Gryphon, Crystal Drake and the new **Toad King**.
+- **Feeding:** six treats on My Pets. Every pet has a favorite, worth twice the friendship. A treat keeps a pet happy for a day, and a happy pet learns 10% faster. Five treats a day for each pet.
+- **Friendship:** five hearts, from feeding and from petting your pet once a day. It never goes down, and pets are never sad or hungry.
+- **Daily extras:** the first petting of the day finds a treat, and the first win of the day against a guildmate gives 30 more experience and a treat.
+- **Officers:** members on an older version do not count what was spent on Pet Crates, so balances can look different to them until they update.
+
 ## 2.46.17 (30 Dec 2026) — [Fix] First pet battle of a session
 
 - **Pet battles:** the first practice battle, invite or evolution preview after logging in closed itself as it opened, and could show an empty window or an error. It opens properly now.

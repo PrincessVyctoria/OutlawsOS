@@ -163,6 +163,7 @@ M.ITEMS.nplate = { name = "Keepsake nameplates", price = 120,  kind = "once", in
 M.ITEMS.cap    = { name = "Showcase caption",    price = 80,   kind = "once", info = "A line of up to 40 characters under your Showcase." }
 M.ITEMS.login  = { name = "Login line",          price = 1000, kind = "once", info = "A line of up to 60 characters every guildmate with OutlawOS sees in chat when you log in." }
 M.ITEMS.shelf2 = { name = "Second shelf", price = 500, kind = "once", info = "A second Showcase shelf with five more pedestals (6 to 10). Needs the 5th slot first. Your profile card and My Toon show the first five." }
+M.ITEMS.petcrate = { name = "Pet Crate", price = 150, kind = "multi", info = "Three treats for your pets, and a chance of a new pet you do not have. The fourth crate without one always has one." }
 M.ONCE = { shelf2 = true, pin4 = true, pin5 = true, line = true, tag = true, ctitle = true, nplate = true, cap = true, login = true }
 M.REROLL_PRICE, M.CHEER_PRICE, M.WRAP_FEE = 40, 20, 10   -- REROLL_PRICE is only the old one-a-week price, kept so old entries still count
 -- Shop re-rolls: 4 a week (the 1st is free), each dearer than the last. "Extra re-roll" items add more, up to ROLL_UP_MAX.
@@ -1129,6 +1130,21 @@ function M:_Build(sliced)
                         if (e.amt == M.ITEMS.wish.price or e.amt == 60) and a.wishSlots < 2 then a.wishSlots = a.wishSlots + 1; a.spent = a.spent + e.amt; a.history[#a.history + 1] = e end
                     elseif it == "xspin" then
                         if e.amt == M.ITEMS.xspin.price and not a.xBuyDay[day] then a.xBuyDay[day] = true; a.xTok = a.xTok + 1; a.spent = a.spent + e.amt; a.history[#a.history + 1] = e end
+                    elseif it == "petcrate" then
+                        -- Modules/Pets.lua, CrateRoll: what is inside belongs to the entry
+                        local Pt = GuildOS.Pets
+                        local pc = a.petc or { got = {}, miss = 0, treats = {}, n = 0 }
+                        local pet, treats
+                        if Pt and e.amt == M.ITEMS.petcrate.price then pet, treats = Pt.CrateRoll(e.id, e.at, pc.got, pc.miss) end
+                        if treats then
+                            a.petc = pc
+                            pc.n = pc.n + 1
+                            if pet then pc.got[pet] = e.at; pc.miss = 0 else pc.miss = pc.miss + 1 end
+                            for _, t in ipairs(treats) do pc.treats[t] = (pc.treats[t] or 0) + 1 end
+                            pc.last = { id = e.id, at = e.at, pet = pet, treats = treats }
+                            a.spent = a.spent + e.amt; a.history[#a.history + 1] = e
+                            if pet then A.feed[#A.feed + 1] = { at = e.at, fam = f, text = "opened a Pet Crate and found a " .. Pt.NameOf(pet, 1) .. "!", rare = Pt.SPECIES[pet][7] == "legendary" } end
+                        end
                     elseif it == "boost" then
                         if e.amt == M.ITEMS.boost.price then a.boost = a.boost + M.BOOST_GIFTS; a.spent = a.spent + e.amt; a.history[#a.history + 1] = e end
                     elseif it == "swap" then
@@ -1984,6 +2000,19 @@ function M:BuyItem(it, arg)
         if K and K.PublishPinsSoon then K:PublishPinsSoon() end
     end
     return true, def.name
+end
+
+-- Returns what was inside: { pet = id or nil, treats = { ... } }
+function M:BuyPetCrate()
+    local Pt = GuildOS.Pets
+    if not Pt then return nil, "Pets are not loaded." end
+    if Pt:CrateLeft() == 0 then return nil, "You have found every pet the crates hold." end
+    local done, res = self:BuyItem("petcrate")
+    if not done then return nil, res end
+    local r = Pt:Crates().last
+    if not r then return nil, "The crate did not open. Nothing was paid." end
+    Pt:Sync()
+    return r
 end
 
 function M:SwapKeepsake(fromId, toId)

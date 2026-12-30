@@ -1,0 +1,200 @@
+-- UI/PetCrate.lua: the Pet Crate window. Marks buy a crate with three treats and a chance of a new pet. It opens from the
+-- Crates page in the Shop and from My Pets. What is inside is worked out from the purchase (Modules/Pets.lua, CrateRoll);
+-- this file only shows it. The pictures are loaded when the window opens and let go when it closes.
+local GuildOS = _G.GuildOS
+local P, B, V, ART = GuildOS and GuildOS.Pets, GuildOS and GuildOS.PetBattle, GuildOS and GuildOS.PetsPage, GuildOS and GuildOS.PetArt
+if not (P and B and V and ART) then return end
+local C = {}
+GuildOS.PetCrate = C
+
+local MEDIA = "Interface\\AddOns\\OutlawOS\\Media\\Pets\\"
+local IVORY, GOLD, SOFT, RED, GREEN = { 0.94, 0.90, 0.80 }, { 1.00, 0.84, 0.47 }, { 0.80, 0.76, 0.68 }, { 0.95, 0.55, 0.45 }, { 0.62, 0.92, 0.62 }
+local W, H, SCENE = 760, 640, 400
+local CX, FOOT = W / 2, 352
+local POP, OUT = 1.25, 1.55              -- the lid goes, and what was inside comes out
+local sin, max, min, floor = math.sin, math.max, math.min, math.floor
+
+local function txt(p, size, col, just) return GuildOS.MarksPanel.txt(p, size, col, just or "CENTER", true) end
+local function sound(name)
+    local st = GuildOS.db and GuildOS.db.settings or {}
+    if st.petMute or st.marksSoundOff or not PlaySoundFile then return end
+    pcall(PlaySoundFile, MEDIA .. name .. ".mp3", GuildOS:SoundChannel("Master"))
+end
+local function smooth(x) x = max(0, min(1, x)); return x * x * (3 - 2 * x) end
+local function bit(tex, i) local x, y = (i % 4) / 4, floor(i / 4) / 2; tex:SetTexture(MEDIA .. "bits"); tex:SetTexCoord(x + 0.002, x + 0.248, y + 0.004, y + 0.496) end
+local function balance() local M = GuildOS.Marks; return M:Balance(M.me()) end
+
+function C:Build()
+    local f = CreateFrame("Frame", "OutlawOSPetCrate", UIParent)
+    self.f = f
+    f:SetSize(W + 8, H + 8); f:SetPoint("CENTER", 0, 20); f:SetFrameStrata("DIALOG"); f:SetMovable(true); f:EnableMouse(true); f:SetClampedToScreen(true)
+    f:RegisterForDrag("LeftButton"); f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    local e = f:CreateTexture(nil, "BACKGROUND"); e:SetAllPoints(); e:SetColorTexture(0.80, 0.62, 0.28, 1)
+    local a = CreateFrame("Frame", nil, f); a:SetSize(W, H); a:SetPoint("TOPLEFT", 4, -4); f.area = a
+    local base = f:CreateTexture(nil, "BACKGROUND", nil, 1); base:SetAllPoints(a); base:SetColorTexture(0.05, 0.08, 0.15, 1)
+    f.bg = f:CreateTexture(nil, "BACKGROUND", nil, 2); f.bg:SetPoint("TOPLEFT", a); f.bg:SetSize(W, SCENE)
+    local line = f:CreateTexture(nil, "BACKGROUND", nil, 3); line:SetPoint("TOPLEFT", a, 0, -SCENE); line:SetSize(W, 2); line:SetColorTexture(0.80, 0.62, 0.28, 1)
+    local veil = f:CreateTexture(nil, "BACKGROUND", nil, 3); veil:SetPoint("TOPLEFT", a); veil:SetSize(W, 86); veil:SetColorTexture(0.03, 0.05, 0.10, 0.72)
+    f.title = txt(a, 30, GOLD); f.title:SetPoint("TOP", 0, -14); f.title:SetWidth(W - 160)
+    f.sub = txt(a, 15, IVORY); f.sub:SetPoint("TOP", 0, -54); f.sub:SetWidth(W - 60)
+    f.shadow = a:CreateTexture(nil, "ARTWORK", nil, -3); f.shadow:SetSize(250, 48); f.shadow:SetPoint("CENTER", a, "TOPLEFT", CX, -(FOOT + 2))
+    f.rays = a:CreateTexture(nil, "ARTWORK", nil, -2); f.rays:SetBlendMode("ADD"); f.rays:Hide()
+    f.crate = a:CreateTexture(nil, "ARTWORK", nil, -1)
+    f.pet = a:CreateTexture(nil, "ARTWORK", nil, 2); f.pet:Hide()
+    f.treat = {}
+    for i = 1, P.CRATE.treats do f.treat[i] = a:CreateTexture(nil, "ARTWORK", nil, 4); f.treat[i]:Hide() end
+
+    -- who is in there
+    f.left = txt(a, 16, GOLD); f.left:SetPoint("TOP", a, "TOP", 0, -(SCENE + 12))
+    f.faces = {}
+    for i, id in ipairs(P.CRATE_PETS) do
+        local c = CreateFrame("Button", nil, a); f.faces[i] = c; c.id = id
+        c:SetSize(84, 84); c:SetPoint("TOPLEFT", W / 2 + (i - 1 - #P.CRATE_PETS / 2) * 94 + 5, -(SCENE + 38))
+        c.edge = c:CreateTexture(nil, "BACKGROUND"); c.edge:SetAllPoints()
+        local bk = c:CreateTexture(nil, "BACKGROUND", nil, 1); bk:SetPoint("TOPLEFT", 2, -2); bk:SetPoint("BOTTOMRIGHT", -2, 2); bk:SetColorTexture(0.07, 0.11, 0.19, 1)
+        c.face = c:CreateTexture(nil, "ARTWORK"); c.face:SetPoint("BOTTOM", 0, 4)
+        c:SetScript("OnEnter", function()
+            if not GameTooltip then return end
+            local ty, got = P.SPECIES[id][1], P:Crates().got[id]
+            GameTooltip:SetOwner(c, "ANCHOR_TOP"); GameTooltip:SetText(P.NameOf(id, 1), 1, 0.84, 0.47)
+            GameTooltip:AddLine((P.SPECIES[id][7] == "legendary" and "Legendary. " or "") .. P.TYPE_NAME[ty] .. ", strong against " .. P.TYPE_NAME[P.BEATS[ty]], 1, 1, 1)
+            GameTooltip:AddLine(got and "You found it!" or "Still in a crate somewhere.", 0.7, 0.9, 0.7); GameTooltip:Show()
+        end)
+        c:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    end
+    f.odds = txt(a, 13, SOFT); f.odds:SetPoint("TOP", a, "TOP", 0, -(SCENE + 130)); f.odds:SetWidth(W - 40)
+    f.sure = txt(a, 14, IVORY); f.sure:SetPoint("TOP", a, "TOP", 0, -(SCENE + 150)); f.sure:SetWidth(W - 40)
+
+    local btn = GuildOS.MarksPanel.mkBtn
+    f.yes = btn(a, "", 260, 46, "gold", 17); f.yes:SetPoint("BOTTOM", 0, 14); f.yes:SetScript("OnClick", function() C:Buy() end)
+    f.no = btn(a, "Close", 120, 34, "dark", 13); f.no:SetPoint("BOTTOMRIGHT", -18, 20); f.no:SetScript("OnClick", function() C:Close() end)
+    f.my = btn(a, "My Pets", 150, 34, "dark", 13); f.my:SetPoint("BOTTOMLEFT", 18, 20)
+    f.my:SetScript("OnClick", function() local id = C.r and C.r.pet; C:Close(); if id then V.sel = id end; if V:IsOpen() then V:Paint() else V:Go() end end)
+    f:Hide()
+    f:SetScript("OnHide", function() C:Close() end)      -- after the Hide above, or it would close what is just being opened
+end
+
+function C:Open()
+    local M = GuildOS.Marks
+    if not (M and M.MyFam and M:MyFam()) then if GuildOS.Print then GuildOS:Print("Your Marks are still loading. Try again in a moment.") end return end
+    if not self.f then self:Build() end
+    local f = self.f
+    self.t, self.acc, self.r, self.op = 0, 1, nil, nil
+    f.bg:SetTexture(MEDIA .. "pg_stage"); f.crate:SetTexture(MEDIA .. "fx_petcrate"); bit(f.shadow, 6); bit(f.rays, 5)
+    f:Show(); f:Raise()
+    self:Paint()
+    f:SetScript("OnUpdate", function(_, el) C:Tick(el) end)
+    sound("turn")
+end
+
+function C:Paint()
+    local f, own, left = self.f, P:Crates(), P:CrateLeft()
+    local busy = self.op ~= nil and self.op < OUT
+    local price, bal = P.CRATE.price, balance()
+    for _, c in ipairs(f.faces) do
+        -- the new one stays a secret until it is out
+        local got = own.got[c.id] and not (busy and self.r and self.r.pet == c.id)
+        V.Face(c.face, c.id .. "1", 74)
+        c.face:SetVertexColor(got and 1 or 0, got and 1 or 0, got and 1 or 0); c.face:SetAlpha(got and 1 or 0.6)
+        local lg = P.SPECIES[c.id][7] == "legendary"
+        c.edge:SetColorTexture(lg and 0.95 or 0.55, lg and 0.55 or 0.45, lg and 0.20 or 0.28, got and 1 or 0.55)
+    end
+    if not busy then
+        f.left:SetText(left == 0 and "You found them all!" or (#P.CRATE_PETS - left) .. " of " .. #P.CRATE_PETS .. " crate pets found")
+        f.odds:SetText("Every crate: " .. P.CRATE.treats .. " treats. New pet: " .. P.CRATE.chance .. "%, and " .. P.CRATE.legend .. "% of those are legendary. Never a pet you already have.")
+        local n = P.CRATE.sure - own.miss
+        f.sure:SetText(left == 0 and "" or n <= 1 and "The next crate has a new pet for certain!" or "A new pet for certain within " .. n .. " crates")
+        local c = n <= 1 and GREEN or IVORY; f.sure:SetTextColor(c[1], c[2], c[3])
+    end
+    if self.err then f.title:SetText("Pet Crate"); f.sub:SetText(self.err); f.sub:SetTextColor(RED[1], RED[2], RED[3])
+    else
+        f.sub:SetTextColor(IVORY[1], IVORY[2], IVORY[3])
+        local r = self.r
+        if busy then f.title:SetText("Something is moving in there..."); f.sub:SetText("")
+        elseif r then
+            local names = {}
+            for i, t in ipairs(r.treats) do names[i] = P.TREAT_NAME[t]:lower() end
+            f.title:SetText(r.pet and P.NameOf(r.pet, 1) .. "!" or "Snack time!")
+            f.sub:SetText((r.pet and (P.SPECIES[r.pet][7] == "legendary" and "A legendary friend joins you" or "A new friend joins you") or "No new friend this time") .. ", with treats: " .. table.concat(names, ", ") .. ".")
+        else f.title:SetText("Pet Crate"); f.sub:SetText("Treats for your pets, and maybe a new friend.") end
+    end
+    f.yes.label:SetText(left == 0 and "All found" or bal < price and ("Needs " .. price .. " Marks") or (self.r and "Open another for " or "Open for ") .. price .. " Marks")
+    f.yes:SetEnabled(not busy and left > 0 and bal >= price)
+    f.my.label:SetText(self.r and self.r.pet and not busy and "Say hello" or "My Pets"); f.my:SetEnabled(not busy)
+end
+
+function C:Buy()
+    if self.op and self.op < OUT then return end
+    local r, why = GuildOS.Marks:BuyPetCrate()
+    self.err = not r and why or nil
+    if r then
+        self.r, self.op, self.shook, self.popped, self.told = r, 0, nil, nil, nil
+        local f = self.f
+        f.pet:Hide(); f.rays:Hide()
+        if r.pet then f.pet:SetTexture(MEDIA .. "pet_" .. r.pet .. "1") end
+        for i, t in ipairs(f.treat) do B.Item(t, "treats_" .. r.treats[i], 62); t:Hide() end
+        sound("start")
+    end
+    self:Paint()
+end
+
+function C:Close()
+    local f = self.f
+    if not f or self.closing then return end
+    self.closing = true
+    f:SetScript("OnUpdate", nil); f:Hide()
+    f.bg:SetTexture(nil); f.crate:SetTexture(nil); f.pet:SetTexture(nil); f.pet:Hide(); f.rays:SetTexture(nil); f.rays:Hide(); f.shadow:SetTexture(nil)
+    for _, t in ipairs(f.treat) do B.Item(t, nil); t:Hide() end
+    for _, c in ipairs(f.faces) do c.face:SetTexture(nil) end
+    self.closing, self.r, self.op, self.err = nil, nil, nil, nil
+end
+
+function C:Tick(el)
+    self.t, self.acc = self.t + el, self.acc + el
+    if self.op then self.op = self.op + el end
+    if self.acc < 0.033 then return end
+    self.acc = 0
+    local f, t, op, r = self.f, self.t, self.op, self.r
+    if not op then B.PutFx(f.crate, f.area, "petcrate", t % 3.2 > 2.8 and (floor(t * 14) % 2 == 0 and 2 or 1) or 1, CX, 222, 250, false); return end
+    -- shaking, harder and harder; then the lid
+    local fr, dx = 1, 0
+    if op < POP then
+        local k = op / POP
+        fr = k > 0.55 and 3 or floor(op * 9) % 2 == 0 and 2 or 1
+        dx = (2 + 7 * k) * sin(op * 46)
+        local n = floor(op / 0.3); if self.shook ~= n then self.shook = n; sound("strike") end
+    elseif op < OUT then fr = 4
+    elseif op < OUT + 0.9 or not r.pet then fr = 5 else fr = 6 end
+    if op >= POP and not self.popped then self.popped = true; sound("crit") end
+    -- with a pet out in front the crate moves back a little
+    local back = r.pet and smooth((op - OUT) / 0.4) or 0
+    B.PutFx(f.crate, f.area, "petcrate", fr, CX + dx - 120 * back, 222 - 10 * back, 250 - 40 * back, false)
+    local u = op - OUT
+    if u < 0 then return end
+    if not self.told then
+        self.told = r
+        sound(r.pet and "evolve" or "level")
+        if r.pet and GuildOS.PetNews then GuildOS.PetNews:Changed() end
+        self:Paint()
+        if V:IsOpen() then V:Paint() end
+    end
+    if r.pet then
+        local k = smooth(u / 0.45)
+        f.rays:Show(); f.rays:SetAlpha(0.75 * k); f.rays:SetSize(420 + 20 * sin(t * 2), 420 + 20 * sin(t * 2)); f.rays:ClearAllPoints(); f.rays:SetPoint("CENTER", f.area, "TOPLEFT", CX + 50, -240)
+        local lg = P.SPECIES[r.pet][7] == "legendary"; f.rays:SetVertexColor(1, lg and 0.55 or 0.85, lg and 0.20 or 0.45)
+        f.pet:Show()
+        B.Put(f.pet, f.area, r.pet .. "1", u < 2.4 and 3 or t % 3.4 < 0.13 and 2 or 1, CX + 50 * k, FOOT - 90 * (1 - k) - max(0, 60 * sin(min(1, u / 0.45) * math.pi)), (60 + 170 * k) + 3 * sin(t * 2.6), false)
+    end
+    for i, x in ipairs(f.treat) do
+        local v = smooth((u - 0.08 * i) / 0.5)
+        x:SetShown(v > 0)
+        if v > 0 then
+            local tx = CX + (r.pet and ({ -290, -215, 280 })[i] or (i - 2) * 190)
+            local ty = r.pet and FOOT - 34 or FOOT - 26
+            x:ClearAllPoints()
+            x:SetPoint("CENTER", f.area, "TOPLEFT", CX + (tx - CX) * v, -(200 + (ty - 200) * v - 90 * sin(v * math.pi)) + 3 * sin(t * 3 + i))
+        end
+    end
+end
+SLASH_OUTLAWOSPETCRATE1 = "/petcrate"
+SlashCmdList["OUTLAWOSPETCRATE"] = function() C:Open() end

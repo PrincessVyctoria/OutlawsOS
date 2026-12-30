@@ -251,7 +251,7 @@ function S:Paint()
     local pv = self.preview and "PREVIEW: nothing is given or saved. " or ""
     if step == "look" then
         f.title:SetText("Choose your first pet")
-        f.sub:SetText(pv ~= "" and pv .. "Click a pet to see what happens next." or "It's free, and it's yours to keep. More pets are on the way, so pick the one you like most!")
+        f.sub:SetText(pv ~= "" and pv .. "Click a pet to see what happens next." or "It's free, and it's yours to keep. You can find more in Pet Crates, so pick the one you like most!")
         f.yes.label:SetText(c and ("Choose the " .. kind) or "Click a pet"); f.yes:SetEnabled(c ~= nil and c ~= false)
         f.yes.go = function() S:Ask() end
         f.no.label:SetText("Decide later"); f.no.go = function() S:Close() end

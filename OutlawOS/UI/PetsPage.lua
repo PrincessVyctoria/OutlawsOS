@@ -65,7 +65,7 @@ local function icon(p, key, size, layer) local t = p:CreateTexture(nil, layer or
 local function say(m) GuildOS:Print(m) end
 
 local HOW = {
-    starter = "In the Shop for 200 Marks.", rare = "Found in crates.", legendary = "A rare find in crates.",
+    starter = "Comes with its mascot in the Shop, for 200 Marks.", rare = "Found in Pet Crates.", legendary = "A rare find in Pet Crates.",
     festival = "Comes with its holiday.", raid = "Earned by raiding with the guild.", recruit = "Earned by bringing new members to the guild.",
 }
 local SPECIAL_ICON = { fang = "i_eye", feather = "i_wing", shell = "i_shell" }
@@ -173,6 +173,32 @@ function V:Build(panel)
         o.d = txt(o, 13, SOFT); o.d:SetPoint("TOPLEFT", 47, -21); o.d:SetText(d[3])
     end
 
+    -- friendship: five hearts on the stage, and what is left to the next one
+    local h = CreateFrame("Frame", nil, m); r.bond = h; h:SetSize(140, 62); h:SetPoint("TOPLEFT", 14, -248); h:SetFrameLevel(m:GetFrameLevel() + 4); h:EnableMouse(true)
+    local hb = h:CreateTexture(nil, "BACKGROUND"); hb:SetAllPoints(); hb:SetColorTexture(0.03, 0.05, 0.10, 0.72)
+    h.hearts = {}
+    for i = 1, 5 do local t = icon(h, "i_heart", 20); t:SetPoint("TOPLEFT", 10 + (i - 1) * 25, -4); h.hearts[i] = t end
+    h.t = txt(h, 13, CREAM); h.t:SetPoint("TOPLEFT", 10, -26)
+    h.glad = txt(h, 12, { 0.62, 0.92, 0.62 }); h.glad:SetPoint("BOTTOMLEFT", 10, 5); h.glad:SetText("Happy: +10% XP")
+    h:SetScript("OnEnter", function()
+        local own = P:Own(V.sel or "")
+        if not (own and GameTooltip) then return end
+        local n, k, nm = P.BondOf(own.b)
+        GameTooltip:SetOwner(h, "ANCHOR_TOP"); GameTooltip:SetText("Friendship: " .. nm, 1, 0.84, 0.47)
+        GameTooltip:AddLine(n >= 5 and "You two are inseparable." or (floor(k * 100) .. "% of the way to the next heart."), 1, 1, 1)
+        GameTooltip:AddLine("Feed it, or click it once a day. It never goes down.", 0.75, 0.78, 0.85, true)
+        if P:Happy(V.sel) then GameTooltip:AddLine("Happy: learns 10% faster for a day after a treat.", 0.6, 0.92, 0.6, true) end
+        GameTooltip:Show()
+    end)
+    h:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    -- click the pet to pet it
+    r.hit = CreateFrame("Button", nil, m); r.hit:SetSize(230, 190); r.hit:SetPoint("BOTTOM", m, "TOPLEFT", 252, -296); r.hit:SetFrameLevel(m:GetFrameLevel() + 2)
+    r.hit:SetScript("OnClick", function() V:Stroke() end)
+    r.float = txt(h, 17, GOLD, "CENTER", true); r.float:SetPoint("CENTER", m, "TOPLEFT", 252, -90); r.float:SetWidth(440); r.float:Hide()
+    r.feed = GuildOS.MarksPanel.mkBtn(m, "Feed", 120, 32, "gold", 14); r.feed:SetPoint("TOPRIGHT", -18, -274); r.feed:SetFrameLevel(m:GetFrameLevel() + 4)
+    r.feed:SetScript("OnClick", function() r.tray:SetShown(not r.tray:IsShown()); V:PaintTray() end)
+    self:Tray(m)
+    r.b0 = GuildOS.MarksPanel.mkBtn(r, "Pet Crates", 230, 40, "gold", 16); r.b0:SetPoint("TOPLEFT", 40, -568); r.b0:SetScript("OnClick", function() if GuildOS.PetCrate then GuildOS.PetCrate:Open() end end)
     r.b1 = button(r, "Practice Battle", 166, function() B:Practice() end); r.b1:SetPoint("TOPLEFT", 301, -572)
     r.b2 = button(r, "", 166, function() local d = P:DB(); d.pal = d.pal ~= V.sel and V.sel or nil; V:Paint(); GuildOS.PetPal:Refresh(); if d.pal then GuildOS.PetPal:Greet() end end); r.b2:SetPoint("LEFT", r.b1, "RIGHT", 10, 0)
     r.b3 = button(r, "", 166, function() V:Show_(V.sel) end); r.b3:SetPoint("LEFT", r.b2, "RIGHT", 10, 0)
@@ -184,6 +210,77 @@ end
 
 
 
+
+-- The treats, over the evolution path while you feed.
+function V:Tray(m)
+    local r = self.r
+    local y = CreateFrame("Frame", nil, m); r.tray = y
+    y:SetSize(471, 146); y:SetPoint("TOP", 0, -346); y:SetFrameLevel(m:GetFrameLevel() + 8); y:EnableMouse(true); y:Hide()
+    local e = y:CreateTexture(nil, "BACKGROUND"); e:SetAllPoints(); e:SetColorTexture(0.80, 0.62, 0.28, 1)
+    local b = y:CreateTexture(nil, "BACKGROUND", nil, 1); b:SetPoint("TOPLEFT", 2, -2); b:SetPoint("BOTTOMRIGHT", -2, 2); b:SetColorTexture(0.05, 0.08, 0.15, 1)
+    y.t = txt(y, 18, GOLD, "CENTER", true); y.t:SetPoint("TOP", 0, -8); y.t:SetWidth(440)
+    y.s = txt(y, 13, SOFT, "CENTER"); y.s:SetPoint("BOTTOM", 0, 7); y.s:SetWidth(450)
+    y.cells = {}
+    for i, k in ipairs(P.TREATS) do
+        local c = CreateFrame("Button", nil, y); y.cells[i] = c; c.k = k
+        c:SetSize(68, 80); c:SetPoint("TOPLEFT", 14 + (i - 1) * 75, -35)
+        c.bg = c:CreateTexture(nil, "BACKGROUND", nil, 2); c.bg:SetAllPoints(); c.bg:SetColorTexture(0.10, 0.14, 0.23, 1)
+        c.ic = c:CreateTexture(nil, "ARTWORK"); Item(c.ic, "treats_" .. k, 46); c.ic:SetPoint("CENTER", 0, 9)
+        c.n = txt(c, 14, IVORY, "CENTER"); c.n:SetPoint("BOTTOM", 0, 3)
+        c.fav = icon(c, "i_heart", 18, "OVERLAY"); c.fav:SetPoint("TOPRIGHT", -2, -2)
+        c:SetScript("OnEnter", function()
+            c.bg:SetColorTexture(0.18, 0.24, 0.38, 1)
+            if not GameTooltip then return end
+            local fav = P.FAV[V.sel or ""] == k
+            GameTooltip:SetOwner(c, "ANCHOR_TOP"); GameTooltip:SetText(P.TREAT_NAME[k], 1, 0.84, 0.47)
+            GameTooltip:AddLine(fav and "Its favorite! Twice the friendship." or "Friendship, and it is happy for a day.", 1, 1, 1); GameTooltip:Show()
+        end)
+        c:SetScript("OnLeave", function() c.bg:SetColorTexture(0.10, 0.14, 0.23, 1); if GameTooltip then GameTooltip:Hide() end end)
+        c:SetScript("OnClick", function() V:Feed(k) end)
+    end
+end
+function V:PaintTray()
+    local y, id = self.r.tray, self.sel
+    if not (y:IsShown() and id and P:Own(id)) then y:Hide(); return end
+    local have, n = P:Treats()
+    local full = P:Full(id)
+    y.t:SetText(full and (P:Called(id) .. " is full for today") or "What would " .. P:Called(id) .. " like?")
+    y.s:SetText(full and "Its friendship and good mood stay. More tomorrow!" or n == 0 and "No treats yet. They come in Pet Crates, from your first win of the day, and from petting a pet each day." or "The heart marks its favorite.")
+    for _, c in ipairs(y.cells) do
+        local ok = have[c.k] > 0 and not full
+        c.n:SetText(have[c.k]); c.ic:SetDesaturated(not ok); c.ic:SetAlpha(ok and 1 or 0.4); c.fav:SetShown(P.FAV[id] == c.k)
+    end
+end
+function V:Say(text) local f = self.r.float; f:SetText(text); f:SetAlpha(1); f:Show(); self.fl = 0 end
+local function sound(name)
+    local st = GuildOS.db and GuildOS.db.settings or {}
+    if st.petMute or st.marksSoundOff or not PlaySoundFile then return end
+    pcall(PlaySoundFile, MEDIA .. name .. ".mp3", GuildOS:SoundChannel("Master"))
+end
+local function bondUp(id, before) local n, _, nm = P.BondOf(P:Own(id).b); return n > before and nm or nil end
+function V:Feed(k)
+    local id = self.sel
+    if not (id and P:Own(id)) then return end
+    local before = P.BondOf(P:Own(id).b)
+    local n, fav = P:Feed(id, k)
+    if not n then self:Say(fav); return end
+    local up = bondUp(id, before)
+    self:Say(up and ("A new heart! " .. up) or fav and "Its favorite!  +" .. n .. " friendship" or "Yum!  +" .. n .. " friendship")
+    self.glad = self.t or 0
+    sound(up and "level" or "v_" .. (B.VOICE[id] or "cat") .. "_a")
+    self:Paint()
+end
+function V:Stroke()
+    local id = self.sel
+    if not (id and P:Own(id)) then return end
+    if self.glad and (self.t or 0) - self.glad < 1 then return end
+    local before = P.BondOf(P:Own(id).b)
+    local n, treat = P:Stroke(id)
+    local up = n > 0 and bondUp(id, before)
+    self.glad = self.t or 0
+    sound(up and "level" or "v_" .. (B.VOICE[id] or "cat") .. "_a")
+    if n > 0 then self:Say(up and ("A new heart! " .. up) or treat and ("+" .. n .. " friendship, and it found a " .. P.TREAT_NAME[treat]:lower() .. "!") or "+" .. n .. " friendship"); self:Paint() end
+end
 
 P.SHOW_MAX = 4
 function V:Show_(id)
@@ -255,7 +352,8 @@ function V:Paint()
     end
     local id = self.sel
     local own = id and d.own[id]
-    for _, o in ipairs({ r.pet, r.shadow, r.xp, r.pen, r.b2, r.b3, r.b4 }) do o:SetShown(own ~= nil) end
+    for _, o in ipairs({ r.pet, r.shadow, r.xp, r.pen, r.b2, r.b3, r.b4, r.bond, r.hit, r.feed }) do o:SetShown(own ~= nil) end
+    if not own then r.tray:Hide() end
     if not own then r.name:SetText("No pet yet"); r.name:Show(); r.kind:SetText("Your first one is free."); for _, e in ipairs(r.evo) do e:Hide(); if e.arr then e.arr:Hide() end end return end
     local lv, into, need = P.LevelOf(own.x)
     local sp, key = P.SPECIES[id], B.Sheet(id, lv)
@@ -276,6 +374,14 @@ function V:Paint()
             local c = got and IVORY or SOFT; e.t:SetTextColor(c[1], c[2], c[3])
         end
     end
+    do
+        local bn, _, nm = P.BondOf(own.b)
+        for i, t in ipairs(r.bond.hearts) do t:SetDesaturated(i > bn); t:SetAlpha(i > bn and 0.35 or 1) end
+        r.bond.t:SetText(nm); r.bond.glad:SetShown(P:Happy(id))
+        local _, tn = P:Treats()
+        r.feed.label:SetText("Feed (" .. tn .. ")")
+        self:PaintTray()
+    end
     local q = P.Stats(id, lv)
     for i, v in ipairs({ q.hp, q.pow, q.grd, q.spd }) do r.stat[i]:Set(v / TOP[i]); r.stat[i].v:SetText(floor(v + 0.5)) end
     r.rec:SetText((own.w or 0) .. " wins, " .. (own.l or 0) .. " losses")
@@ -288,7 +394,14 @@ function V:Tick(el)
     self.acc = 0
     local r, t = self.r, self.t
     local over = r.mid.IsMouseOver and r.mid:IsMouseOver() and r.pet.IsMouseOver and r.pet:IsMouseOver()
-    B.Put(r.pet, r.mid, self.key, over and 3 or t % 3.6 < 0.14 and 2 or 1, 252, 296, 268 + 3 * sin(t * 2.6), false)
+    local g = self.glad and t - self.glad
+    local joy = g and g >= 0 and g < 1.4
+    B.Put(r.pet, r.mid, self.key, (over or joy) and 3 or t % 3.6 < 0.14 and 2 or 1, 252, 296 - (joy and 14 * math.abs(sin(g * 8)) or 0), 268 + 3 * sin(t * 2.6), false)
+    if self.fl then
+        self.fl = self.fl + 0.05
+        r.float:SetAlpha(max(0, min(1, (2.6 - self.fl) * 2)))
+        if self.fl > 2.6 then self.fl = nil; r.float:Hide() end
+    end
 end
 function V:Release()
     local r = self.r
@@ -296,6 +409,7 @@ function V:Release()
     for _, b in ipairs(r.cells) do b.face:SetTexture(nil) end
     for _, e in ipairs(r.evo) do e.face:SetTexture(nil) end
     if r.edit then r.edit:Hide() end
+    r.tray:Hide(); r.float:Hide(); self.fl, self.glad = nil, nil
 end
 
 

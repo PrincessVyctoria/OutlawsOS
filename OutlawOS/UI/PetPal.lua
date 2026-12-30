@@ -35,7 +35,13 @@ local function build()
     f:SetScript("OnClick", function(_, btn)
         C.last = C.t
         if btn == "RightButton" then if GuildOS.PetsPage then GuildOS.PetsPage:Go() end return end
-        if not C.happy or C.t - C.happy > 1.4 then C.happy = C.t; voice() end
+        if not C.happy or C.t - C.happy > 1.4 then
+            C.happy = C.t; voice()
+            if not C.guest then
+                local n, treat = P:Stroke(C.id)
+                if treat and GuildOS.Print then GuildOS:Print(P:Called(C.id) .. " found a " .. P.TREAT_NAME[treat]:lower() .. " for being petted! Feed it on My Pets.") end
+            end
+        end
     end)
     f:SetScript("OnDragStart", function() f:StartMoving(); C.drag = true; if GameTooltip then GameTooltip:Hide() end end)
     f:SetScript("OnDragStop", function()
@@ -46,7 +52,7 @@ local function build()
         if x and l and W > 0 and H > 0 then P:DB().spot = { x = (x - l) / W, y = (y - b) / H } end
         place()
     end)
-    f:SetScript("OnEnter", function() C.last = C.t; if GameTooltip and not C.drag then GameTooltip:SetOwner(f, "ANCHOR_TOP"); GameTooltip:SetText(P:Called(C.id), 1, 0.84, 0.47); GameTooltip:AddLine("Click to pet. Drag to move. Right-click for My Pets.", 1, 1, 1); GameTooltip:Show() end end)
+    f:SetScript("OnEnter", function() C.last = C.t; if GameTooltip and not C.drag then GameTooltip:SetOwner(f, "ANCHOR_TOP"); GameTooltip:SetText(C.guest and P.NameOf(C.id, 1) or P:Called(C.id), 1, 0.84, 0.47); GameTooltip:AddLine("Click to pet. Drag to move. Right-click for My Pets.", 1, 1, 1); GameTooltip:Show() end end)
     f:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     f:SetScript("OnShow", function() C.last = C.t; C:Refresh() end)
     f:SetScript("OnUpdate", function(_, el) C:Tick(el) end)
