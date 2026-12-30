@@ -1,3 +1,7 @@
+## 2.46.03 (29 Dec 2026) — My Toon scene fix
+
+- **My Toon:** fixed an error with a page scene or card texture on, when the page changed size. The picture now keeps its shape.
+
 ## 2.46.02 (29 Dec 2026) — Call for staff
 
 - **Call for staff from guild chat:** type `!officer` or `!recruiter` and what you need. OutlawBot posts it on Discord and pings them, and OutlawOS tells you that your request was submitted.

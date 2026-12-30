@@ -5,8 +5,9 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "2.46.02",
+    version = "2.46.03",
     text = [[- Need staff? Type !officer or !recruiter and what you need in guild chat. It pings them on Discord.
+- Fixed an error on My Toon with a page scene or card texture on.
 - Much less sent and unpacked when somebody logs in, and less garbage from every message.
 - It works best when everybody is on this version: please update.
 - New for leadership: Staff Kit (/outlawos staff). How-tos, a first-week checklist, event numbers, gold and member history.
@@ -24,6 +25,5 @@ GuildOS.RELEASE_NOTES = {
 - Quiet in battlegrounds. Old events, polls and festivals are tidied away; results and attendance stay.
 - Right-click closes pop-ups.
 - Settings search jumps right to the switch.
-- Times read the same on every page: server time and yours.
-- Raid standby shows who sat out last time.]],
+- Times read the same on every page: server time and yours.]],
 }

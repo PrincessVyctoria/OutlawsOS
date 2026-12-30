@@ -759,12 +759,13 @@ function TF:Apply(spec)
         t:ClearAllPoints(); t:SetPoint("TOPLEFT", bgHost, "TOPLEFT", 8, -8); t:SetPoint("BOTTOMRIGHT", bgHost, "BOTTOMRIGHT", -8, 8)
         t:SetTexture(MEDIA .. bgFile)
         if bgFile:find("tf_ct_") then ac = 1.0 end
+        s.bgAspect = ac   -- kept for the resize below: the texture itself answers with a number, not its file name
         cover(t, ac, (bgHost.GetWidth and bgHost:GetWidth()) or 0, (bgHost.GetHeight and bgHost:GetHeight()) or 0)
         t:SetAlpha(fx.pb and 0.55 or 0.40); t:Show()
         s.bgDim:ClearAllPoints(); s.bgDim:SetAllPoints(t); s.bgDim:SetColorTexture(0, 0, 0, fx.pb and 0.30 or 0.35); s.bgDim:Show()
         if not bgHost.__tfSize then
             bgHost.__tfSize = true
-            bgHost:HookScript("OnSizeChanged", function(self) local st = self.__tf; if st and st.bgTex and st.bgTex:IsShown() then cover(st.bgTex, (st.bgTex:GetTexture() or ""):find("tf_ct_") and 1.0 or 1.5, self:GetWidth(), self:GetHeight()) end end)
+            bgHost:HookScript("OnSizeChanged", function(self) local st = self.__tf; if st and st.bgTex and st.bgTex:IsShown() then cover(st.bgTex, st.bgAspect or 1.5, self:GetWidth(), self:GetHeight()) end end)
         end
     end
 
