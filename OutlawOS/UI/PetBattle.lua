@@ -1,0 +1,1164 @@
+-- UI/PetBattle.lua: Outlaw Pets, the battle window. Right-click a guildmate > "Invite to Pet Battle". When they accept, both
+-- pick a pet, and then both choose a move each turn. /pets opens a practice battle.
+-- Fair play: a pick or a move is sent as a locked secret first and shown only when both are locked. Both clients then work
+-- the turn out from the same numbers (Modules/Pets.lua), so nobody can see a move early or choose a roll.
+-- Every picture is loaded when the window opens and let go when it closes; nothing here runs while it is closed.
+local GuildOS = _G.GuildOS
+if not GuildOS then return end
+local P, T, ART = GuildOS.Pets, GuildOS.MarksTable, GuildOS.PetArt
+if not (P and T and ART) then return end
+local B = {}
+GuildOS.PetBattle = B
+
+local PREFIX = "OOSPET"
+local MEDIA = "Interface\\AddOns\\OutlawOS\\Media\\Pets\\"
+local IVORY, GOLD, SOFT, RED, BLUE = { 0.94, 0.90, 0.80 }, { 1.00, 0.84, 0.47 }, { 0.72, 0.68, 0.60 }, { 0.92, 0.55, 0.50 }, { 0.63, 0.83, 1.00 }
+local AW, AH, BAR = 800, 500, 104
+local LX, RX, FOOT, SIZE = 207, 593, 414, 252
+local TURN_SEC, GONE_SEC, ASK_SEC = 30, 80, 60
+local floor, min, max, sin, cos, abs, random = math.floor, math.min, math.max, math.sin, math.cos, math.abs, math.random
+
+local function say(m) if GuildOS.Print then GuildOS:Print(m) end end
+local function settings() return GuildOS.db and GuildOS.db.settings or {} end
+local function tnow() return (GetTime and GetTime()) or 0 end
+local function short(n) return T.Names.short(n) end
+local function smooth(x) x = max(0, min(1, x)); return x * x * (3 - 2 * x) end
+
+
+
+
+local function quiet() local st = settings(); return st.marksSoundOff or st.petMute end
+local ALWAYS = { start = true, turn = true, win = true, lose = true, level = true, evolve = true }
+local function snd(name)
+    if quiet() or not PlaySoundFile then return end
+    local st = settings()
+    if name:sub(1, 2) == "v_" then if st.petNoVoice then return end elseif st.petNoHits and not ALWAYS[name] then return end
+    pcall(PlaySoundFile, MEDIA .. name .. ".mp3", GuildOS:SoundChannel("Master"))
+end
+local amb = {}
+local function stopAmb()
+    if amb.h and StopSound then pcall(StopSound, amb.h, 400) end
+    amb.h, amb.name = nil, nil
+end
+local function playAmb(name)
+    stopAmb()
+    if quiet() or settings().petNoAmb or not PlaySoundFile then return end
+    amb.name, amb.t = name, 18.3
+    local ok, _, h = pcall(PlaySoundFile, MEDIA .. "bg_" .. name .. ".mp3", "Ambience")
+    amb.h = ok and h or nil
+end
+local function stopSong() if B.song then B.song = nil; if StopMusic then pcall(StopMusic) end end end
+local function playSong(name)
+    if quiet() or settings().petNoMusic or not PlayMusic then return end
+    B.song = name; pcall(PlayMusic, MEDIA .. "mus_" .. name .. ".mp3")
+end
+local VOICE = { cat = "cat", crow = "crow", turtle = "turtle", fox = "fox", owl = "owl", hog = "hog", wolf = "wolf", gryphon = "gryphon", drake = "dragon", hare = "fox", dove = "owl", beetle = "hog", bat = "owl", golem = "turtle", badger = "wolf", stoat = "fox" }
+B.VOICE = VOICE
+
+
+
+
+local function sheet(id, level) return id .. P.Stage(id, level) end
+B.Sheet = sheet
+
+function B.Item(tex, key, h)
+    local a = key and ART.items[key]
+    if tex.item == key then return end
+    tex.item = key
+    if not a then tex:SetTexture(nil); return end
+    tex:SetTexture(MEDIA .. a[1]); tex:SetTexCoord(a[2] / 512, (a[2] + a[4]) / 512, a[3] / 512, (a[3] + a[5]) / 512)
+    local k = h / max(a[4], a[5])
+    tex:SetSize(a[4] * k, a[5] * k)
+end
+
+function B.Put(tex, area, key, frame, x, foot, size, mirror)
+    local a = ART.pets[key]
+    if not a then return end
+    local o = (frame - 1) * 8
+    local l, t, w, h, ox, oy = a[o + 1], a[o + 2], a[o + 3], a[o + 4], a[o + 5], a[o + 6]
+    local L, R = (l + 0.5) / 1024, (l + w - 0.5) / 1024
+    if mirror then L, R, ox = R, L, -ox end
+    tex:SetTexCoord(L, R, (t + 0.5) / 512, (t + h - 0.5) / 512)
+    tex:SetSize(a[o + 7] * size, a[o + 8] * size)
+    tex:ClearAllPoints()
+    tex:SetPoint("BOTTOM", area, "TOPLEFT", x + ox * size, -(foot + 0.06 * size) + oy * size)
+end
+local function putFx(tex, area, name, frame, x, y, size, mirror)
+    local a = ART.fx[name]
+    local o = (frame - 1) * 8
+    local l, t, w, h, ox, oy = a[o + 1], a[o + 2], a[o + 3], a[o + 4], a[o + 5], a[o + 6]
+    local L, R = (l + 0.5) / 512, (l + w - 0.5) / 512
+    if mirror then L, R, ox = R, L, -ox end
+    tex:SetTexCoord(L, R, (t + 0.5) / 512, (t + h - 0.5) / 512)
+    tex:SetSize(a[o + 7] * size, a[o + 8] * size)
+    tex:ClearAllPoints()
+    tex:SetPoint("BOTTOM", area, "TOPLEFT", x + ox * size, -(y + size / 2) + oy * size)
+end
+B.PutFx = putFx
+local function fxFile(tex, name)
+    if tex.name == name then return end
+    tex.name = name
+    tex:SetTexture(name and (MEDIA .. "fx_" .. name) or nil)
+    tex:SetBlendMode(name and ART.solid[name] and "BLEND" or "ADD")
+end
+
+
+
+
+
+local WARM, FIRE = { 1.00, 0.72, 0.34 }, { 1.00, 0.52, 0.18 }
+B.ARENAS = {
+    hideout  = { name = "The Hideout", lights = { { 170, 140, 150 }, { 1079, 140, 150 }, { 403, 220, 130 }, { 845, 220, 130 } }, parts = { { "dust", 16, WARM, 5 } } },
+    clearing = { name = "Moonlit Clearing", lights = { { 690, 140, 240, { 0.60, 0.82, 0.92 }, 0.3 } }, parts = { { "firefly", 20, { 0.80, 0.95, 0.40 }, 16 } } },
+    deck     = { name = "Smuggler's Deck", lights = { { 765, 285, 420, { 1.00, 0.58, 0.30 }, 0.35 } }, parts = { { "water", 26, { 1.00, 0.80, 0.55 }, 16 } }, rock = 1 },
+    canyon   = { name = "Bandit Canyon", lights = { { 829, 236, 120, FIRE } }, parts = { { "sand", 26, { 1.00, 0.82, 0.60 }, 34 }, { "spark", 8, FIRE, 5 } }, fog = { 0.92, 0.70, 0.50, 0.22, 300, 60 } },
+    snow     = { name = "Frostbite Pass", lights = { { 820, 244, 90, WARM } }, parts = { { "snow", 62, { 1, 1, 1 }, 9 } }, dim = 0.14 },
+    forge    = { name = "The Emberforge", lights = { { 440, 370, 190, FIRE }, { 860, 420, 200, FIRE }, { 800, 360, 170, FIRE } }, parts = { { "ember", 36, { 1.00, 0.62, 0.25 }, 8 } } },
+    grave    = { name = "Whispering Graveyard", lights = { { 823, 222, 60, WARM } }, parts = { { "leaf", 10, { 1, 1, 1 }, 20 } }, fog = { 0.72, 0.86, 0.82, 0.42, 235, 26 } },
+    vault    = { name = "The Gold Vault", lights = { { 101, 215, 120 }, { 424, 217, 120 }, { 1026, 232, 110 }, { 1149, 215, 120 } }, parts = { { "glint", 18, { 1.00, 0.92, 0.66 }, 26 }, { "dust", 8, WARM, 4 } } },
+}
+B.ARENA_ORDER = { "hideout", "clearing", "deck", "canyon", "snow", "forge", "grave" }
+
+function B.PickArena(seed, legendary)
+    if legendary or seed % 20 == 7 then return "vault" end
+    return B.ARENA_ORDER[floor(seed / 20) % #B.ARENA_ORDER + 1]
+end
+local GOLDPILE = { { 20, 270, 445, 500 }, { 430, 640, 300, 390 }, { 860, 1000, 370, 420 }, { 1080, 1230, 430, 480 } }
+local PK = AW / 1248
+local function px(x, y) return x * PK, (y - 27) * PK end
+local BIT = { dust = 0, firefly = 0, ember = 0, spark = 0, snow = 1, water = 2, sand = 2, leaf = 3, glint = 4 }
+local FRONT = { snow = true, leaf = true, sand = true }
+
+local function bit(tex, i)
+    local x, y = (i % 4) / 4, floor(i / 4) / 2
+    tex:SetTexture(MEDIA .. "bits"); tex:SetTexCoord(x + 0.002, x + 0.248, y + 0.004, y + 0.496)
+end
+function B:SetArena(key)
+    local f, A = self.f, B.ARENAS[key]
+    self.arena = key
+    f.bg:SetTexture(MEDIA .. "ar_" .. key)
+    f.dim:SetAlpha(A.dim or 0); self.dimBase = A.dim or 0
+    for i, l in ipairs(f.lights) do
+        local d = A.lights[i]
+        l:SetShown(d ~= nil)
+        if d then
+            local x, y = px(d[1], d[2])
+            local c, r = d[4] or WARM, d[3] * PK * 1.5
+            bit(l, 5); l:SetSize(r, r); l:ClearAllPoints(); l:SetPoint("CENTER", f.area, "TOPLEFT", x, -y); l:SetVertexColor(c[1], c[2], c[3]); l.k = d[5] or 1
+        end
+    end
+    local n = 0
+    for _, d in ipairs(A.parts) do
+        for i = 1, settings().petCalm and 0 or d[2] do
+            n = n + 1
+            local p = f.parts[n]
+            if not p then
+                p = { tex = f.area:CreateTexture(nil, "ARTWORK") }
+                f.parts[n] = p
+            end
+            local t = p.tex
+            p.kind, p.a, p.b, p.z, p.c, p.size, p.i = d[1], random(), random(), 0.55 + 0.45 * random(), random(), d[4], i
+            bit(t, BIT[p.kind])
+            t:SetDrawLayer(FRONT[p.kind] and "OVERLAY" or "BORDER", FRONT[p.kind] and 3 or 3)
+            t:SetBlendMode((p.kind == "snow" or p.kind == "leaf") and "BLEND" or "ADD")
+            t:SetVertexColor(d[3][1], d[3][2], d[3][3])
+            local s = p.size * p.z
+            t:SetSize(s, p.kind == "sand" and s / 7 or p.kind == "water" and 4 or s)
+            if t.SetRotation then t:SetRotation(0) end
+            if p.kind == "glint" then
+                local g = GOLDPILE[i % #GOLDPILE + 1]
+                p.x, p.y = px(g[1] + (g[2] - g[1]) * p.a, g[3] + (g[4] - g[3]) * p.b)
+            elseif p.kind == "water" then p.x, p.y = px(470 + 760 * p.a, 312 + 50 * p.b) end
+            t:Show()
+        end
+    end
+    f.nparts = n
+    for i = n + 1, #f.parts do f.parts[i].tex:Hide() end
+    local g = not settings().petCalm and A.fog or nil
+    for i = 1, 2 do
+        local t = f.fog[i]
+        t:SetShown(g ~= nil)
+        if g then t:SetTexture(MEDIA .. "fog", "REPEAT", "CLAMP"); t:SetVertexColor(g[1], g[2], g[3]); t:SetAlpha(g[4]); t:ClearAllPoints(); t:SetPoint("LEFT", f.area, "TOPLEFT", 0, -g[5]); t:SetSize(AW, 230) end
+    end
+end
+
+local function flicker(t, s) return 0.5 + 0.28 * sin(6.283 * (1.3 * t + s)) + 0.17 * sin(6.283 * (3.1 * t + s * 2.3)) + 0.10 * sin(6.283 * (7.3 * t + s * 5)) end
+function B:Living(t)
+    local f, A = self.f, B.ARENAS[self.arena]
+    if not A then return end
+    for i = 1, #A.lights do local l = f.lights[i]; l:SetAlpha(max(0, 0.02 + 0.13 * flicker(t, i * 0.37)) * l.k) end
+    if A.rock and not settings().petCalm then
+        f.bg:ClearAllPoints(); f.bg:SetPoint("TOPLEFT", f.area, -8, 6 + 5 * sin(t * 1.35)); f.bg:SetPoint("BOTTOMRIGHT", f.area, 8, -6 + 5 * sin(t * 1.35 + 0.3))
+    end
+    if A.fog and f.fog[1]:IsShown() then
+        local u = t * A.fog[6] / 900
+        f.fog[1]:SetTexCoord(u, u + 1, 0, 1); f.fog[2]:SetTexCoord(1 - u * 0.6, 2.2 - u * 0.6, 1, 0)
+    end
+    for i = 1, f.nparts or 0 do
+        local p = f.parts[i]
+        local k, z, x, y, al = p.kind, p.z, nil, nil, 1
+        if k == "snow" then x = (p.a * AW + t * 66 * z + 15 * sin(t * 2.2 + p.c * 6)) % AW; y = (p.b * (AH + 40) + t * 112 * z) % (AH + 40) - 20; al = 0.85 * z
+        elseif k == "ember" or k == "dust" or k == "spark" then
+            local sp = k == "ember" and 0.22 or k == "spark" and 0.5 or 0.05
+            local q = (p.b + t * sp * z) % 1
+            if k == "spark" then x, y = px(829 + 20 * sin(t * 4 + p.c * 6), 225 - q * 120) else x = (p.a * AW + 26 * q + 9 * sin(t * 1.7 + p.c * 6)) % AW; y = AH - 30 - q * (AH - 80) end
+            al = min(1, q * 6, (1 - q) * 4) * z * (k == "dust" and 0.5 or 0.95)
+        elseif k == "firefly" then
+            x = p.a * AW + 56 * sin(t * 0.9 + p.c * 6); y = 110 + p.b * 320 + 36 * sin(t * 1.4 + p.a * 6); al = max(0, sin(t * 2.6 + p.c * 6)) * 0.9
+        elseif k == "sand" then x = (p.a * AW + t * 420 * z) % (AW + 80) - 40; y = 190 + p.b * 300 + 10 * sin(t * 2 + i); al = 0.30 * z
+        elseif k == "leaf" then
+            local q = (p.b + t * 0.16 * z) % 1
+            x = (p.a * AW + 26 * sin(t * 2 + p.c * 6) + 70 * q) % AW; y = q * (AH + 40) - 20
+            if p.tex.SetRotation then p.tex:SetRotation(t * 1.7 + p.c * 6) end
+        elseif k == "water" then x, y = p.x, p.y; al = max(0, sin(t * (2.4 + 2 * p.c) + p.b * 6)); al = al * al * 0.7
+        else x, y = p.x, p.y; al = max(0, sin(t * (1.6 + p.c) + p.a * 6)) ^ 7 end
+        local tx = p.tex
+        tx:SetPoint("CENTER", f.area, "TOPLEFT", x, -y); tx:SetAlpha(al)
+    end
+end
+
+
+
+
+local function label(parent, size, col, just)
+    return GuildOS.MarksPanel.txt(parent, size, col, just, true)
+end
+local function button(parent, text, w, h, style) return GuildOS.MarksPanel.mkBtn(parent, text, w, h, style or "dark", 15) end
+local function tipOf(b, title, line)
+    b:SetScript("OnEnter", function() b.over = true; if b.Look then b.Look() end
+        if GameTooltip then GameTooltip:SetOwner(b, "ANCHOR_TOP"); GameTooltip:ClearLines(); GameTooltip:AddLine(type(title) == "function" and title() or title, 1, 0.84, 0.47); GameTooltip:AddLine(type(line) == "function" and line() or line, 1, 1, 1, true); GameTooltip:Show() end end)
+end
+
+local function plate(f, right)
+    local o = CreateFrame("Frame", nil, f.hud); o:SetSize(280, 54)
+    o:SetPoint(right and "TOPRIGHT" or "TOPLEFT", right and -14 or 14, -14)
+    local e = o:CreateTexture(nil, "BACKGROUND"); e:SetAllPoints(); e:SetColorTexture(0.80, 0.62, 0.28, 0.95)
+    local b = o:CreateTexture(nil, "BACKGROUND", nil, 1); b:SetPoint("TOPLEFT", 1, -1); b:SetPoint("BOTTOMRIGHT", -1, 1); b:SetColorTexture(0.05, 0.08, 0.15, 0.94)
+    o.name = label(o, 16, IVORY, right and "RIGHT" or "LEFT"); o.name:SetPoint("TOPLEFT", 10, -6); o.name:SetWidth(260)
+    local bg = o:CreateTexture(nil, "ARTWORK"); bg:SetPoint("BOTTOMLEFT", 10, 8); bg:SetSize(260, 15); bg:SetColorTexture(0.20, 0.10, 0.12, 1)
+    o.fill = o:CreateTexture(nil, "ARTWORK", nil, 1); o.fill:SetPoint(right and "RIGHT" or "LEFT", bg); o.fill:SetHeight(15)
+    o.mark = o:CreateTexture(nil, "OVERLAY"); o.mark:SetPoint(right and "TOPRIGHT" or "TOPLEFT", o, right and "BOTTOMRIGHT" or "BOTTOMLEFT", right and -4 or 4, -6)
+    o.hp = GuildOS.MarksPanel.txt(o, 12, IVORY, "CENTER"); o.hp:SetPoint("CENTER", bg, 0, 0)
+    function o:Set(hp, mx)
+        local k = max(0, min(1, hp / mx))
+        self.fill:SetShown(k > 0); self.fill:SetWidth(max(1, 260 * k))
+        if settings().petColor then
+            if k > 0.5 then self.fill:SetColorTexture(0.25, 0.55, 0.92) elseif k > 0.22 then self.fill:SetColorTexture(0.95, 0.82, 0.25) else self.fill:SetColorTexture(0.78, 0.32, 0.62) end
+        elseif k > 0.5 then self.fill:SetColorTexture(0.38, 0.70, 0.42) elseif k > 0.22 then self.fill:SetColorTexture(0.86, 0.66, 0.26) else self.fill:SetColorTexture(0.80, 0.30, 0.26) end
+        local n = floor(hp + 0.5)
+        if n ~= self.n or mx ~= self.mx then self.n, self.mx = n, mx; self.hp:SetText(n .. " / " .. mx) end
+    end
+    return o
+end
+
+function B:Build()
+    local f = CreateFrame("Frame", "OutlawOSPetBattle", UIParent)
+    self.f = f
+    f:SetSize(AW + 8, AH + BAR + 8); f:SetPoint("CENTER", 0, 40); f:SetFrameStrata("DIALOG"); f:SetMovable(true); f:EnableMouse(true); f:SetClampedToScreen(true)
+    f:RegisterForDrag("LeftButton"); f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    local e = f:CreateTexture(nil, "BACKGROUND"); e:SetAllPoints(); e:SetColorTexture(0.80, 0.62, 0.28, 1)
+    local e2 = f:CreateTexture(nil, "BACKGROUND", nil, 1); e2:SetPoint("TOPLEFT", 2, -2); e2:SetPoint("BOTTOMRIGHT", -2, 2); e2:SetColorTexture(0.05, 0.08, 0.15, 1)
+    f.area = CreateFrame("Frame", nil, f); f.area:SetSize(AW, AH); f.area:SetPoint("TOPLEFT", 4, -4)
+    if f.area.SetClipsChildren then f.area:SetClipsChildren(true) end
+    local a = f.area
+    f.bg = a:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints()
+    f.lights = {}
+    for i = 1, 6 do local l = a:CreateTexture(nil, "BORDER"); l:SetBlendMode("ADD"); f.lights[i] = l end
+    f.fog = {}
+    for i = 1, 2 do f.fog[i] = a:CreateTexture(nil, "BORDER", nil, 2) end
+    f.dim = a:CreateTexture(nil, "BORDER", nil, 5); f.dim:SetAllPoints(); f.dim:SetColorTexture(0.02, 0.03, 0.08, 1); f.dim:SetAlpha(0)
+    f.rays = a:CreateTexture(nil, "ARTWORK", nil, -3); f.rays:SetBlendMode("ADD"); f.rays:Hide()
+    f.parts, f.nparts = {}, 0
+    f.side = {}
+    for _, w in ipairs({ "L", "R" }) do
+        local o = {}
+        o.shadow = a:CreateTexture(nil, "ARTWORK", nil, -2); bit(o.shadow, 6)
+        o.last = a:CreateTexture(nil, "ARTWORK", nil, -1); bit(o.last, 5); o.last:SetBlendMode("ADD"); o.last:SetVertexColor(1, 0.30, 0.16); o.last:Hide()
+        o.tex = a:CreateTexture(nil, "ARTWORK", nil, w == "L" and 1 or 0)
+        o.stars = a:CreateTexture(nil, "OVERLAY", nil, 1); o.stars:Hide()
+        o.fx = a:CreateTexture(nil, "OVERLAY", nil, 2); o.fx:Hide()
+        o.num = nil
+        f.side[w] = o
+    end
+    f.white = {}
+    for i = 1, 6 do local t = a:CreateTexture(nil, "ARTWORK", nil, 2 + (i > 4 and 4 or i)); t:SetBlendMode("ADD"); if t.SetDesaturated then t:SetDesaturated(true) end; t:Hide(); f.white[i] = t end
+    f.motes = {}
+    f.flash = a:CreateTexture(nil, "OVERLAY", nil, 6); f.flash:SetAllPoints(); f.flash:SetColorTexture(1, 0.97, 0.90, 1); f.flash:SetAlpha(0)
+    f.hud = CreateFrame("Frame", nil, f); f.hud:SetAllPoints(a); f.hud:SetFrameLevel(a:GetFrameLevel() + 6)
+    f.side.L.plate, f.side.R.plate = plate(f, false), plate(f, true)
+    for _, w in ipairs({ "L", "R" }) do local n = label(f.hud, 34, GOLD, "CENTER"); n:Hide(); f.side[w].num = n end
+    f.banner = label(f.hud, 52, GOLD, "CENTER"); f.banner:SetPoint("CENTER", a, "TOP", 0, -132); f.banner:SetWidth(AW - 40)
+    f.sub = label(f.hud, 20, IVORY, "CENTER"); f.sub:SetPoint("TOP", f.banner, "BOTTOM", 0, -8); f.sub:SetWidth(AW - 80); f.sub:SetWordWrap(true)
+    f.place = label(f.hud, 15, SOFT, "CENTER"); f.place:SetPoint("TOP", 0, -28); f.place:SetWidth(210)
+    f.evo = label(f.hud, 28, IVORY, "CENTER"); f.evo:SetPoint("TOP", 0, -34); f.evo:SetWidth(AW - 60)
+
+    f.status = label(f, 15, IVORY, "CENTER"); f.status:SetPoint("BOTTOM", 0, BAR - 26); f.status:SetWidth(AW - 40)
+    f.moves = {}
+    for i, m in ipairs(P.MOVES) do
+        local b = button(f, m, 172, 42, "gold"); b:SetPoint("BOTTOMLEFT", 18 + (i - 1) * 182, 22)
+        b:SetScript("OnClick", function() B:Choose(m) end); f.moves[m] = b
+    end
+    local TIP = { strike = "A quick, steady hit.", heavy = "Hits half again as hard, but goes last and can miss.", guard = "Blocks half the damage, and your next hit is a quarter stronger." }
+    local NAME = { strike = "Strike", heavy = "Heavy", guard = "Guard" }
+    for m, b in pairs(f.moves) do
+        if m == "special" then
+            tipOf(b, function() return B.s and B.s.mine and P.SPECIAL[B.s.mine.id] or "Special" end,
+                function() local mine = B.s and B.s.mine; return (mine and P.SPECIAL_TIP[P.SPECIES[mine.id][1]] or "") .. " Ready from turn 2, then every third turn." end)
+        else b.label:SetText(NAME[m]); tipOf(b, NAME[m], TIP[m]) end
+    end
+    f.close = button(f, "X", 34, 34, "dark"); f.close:SetPoint("BOTTOMRIGHT", -14, 26); f.close:SetScript("OnClick", function() B:Close(true) end)
+    tipOf(f.close, "Leave", "Leaving in the middle of a battle gives your opponent the win.")
+    f.yes = button(f, "", 200, 42, "gold"); f.yes:SetPoint("BOTTOM", -110, 22); f.no = button(f, "", 200, 42, "dark"); f.no:SetPoint("BOTTOM", 110, 22)
+    f.yes:SetScript("OnClick", function() if f.yes.go then f.yes.go() end end); f.no:SetScript("OnClick", function() if f.no.go then f.no.go() end end)
+    f.mute = button(f.hud, "", 92, 24, "dark"); f.mute:SetPoint("BOTTOMRIGHT", -10, 8)
+    f.mute:SetScript("OnClick", function()
+        local st = settings(); st.petMute = not st.petMute or nil
+        B:Hush(); B:Paint()
+    end)
+    B:Extras(f)
+    f.cards = {}
+    f:SetScript("OnHide", function() B:Close(true) end)
+    f:Hide()
+end
+
+
+local function card(f, i)
+    local c = f.cards[i]
+    if c then return c end
+    c = CreateFrame("Button", nil, f.hud); c:SetSize(140, 146)
+    c.edge = c:CreateTexture(nil, "BACKGROUND"); c.edge:SetAllPoints(); c.edge:SetColorTexture(0.80, 0.62, 0.28, 1)
+    c.bg = c:CreateTexture(nil, "BACKGROUND", nil, 1); c.bg:SetPoint("TOPLEFT", 2, -2); c.bg:SetPoint("BOTTOMRIGHT", -2, 2); c.bg:SetColorTexture(0.07, 0.11, 0.20, 0.96)
+    c.tex = c:CreateTexture(nil, "ARTWORK")
+    c.name = label(c, 14, GOLD, "CENTER"); c.name:SetPoint("BOTTOM", 0, 34); c.name:SetWidth(134)
+    c.lv = label(c, 12, SOFT, "CENTER"); c.lv:SetPoint("BOTTOM", 0, 20); c.lv:SetWidth(134)
+    c.tip = label(c, 11, SOFT, "CENTER"); c.tip:SetPoint("BOTTOM", 0, 6); c.tip:SetWidth(134)
+    c:SetScript("OnEnter", function() c.bg:SetColorTexture(0.13, 0.19, 0.32, 0.98) end)
+    c:SetScript("OnLeave", function() c.bg:SetColorTexture(0.07, 0.11, 0.20, 0.96) end)
+    c:SetScript("OnClick", function() B:Pick(c.id) end)
+    f.cards[i] = c
+    return c
+end
+
+
+function B:Hush()
+    stopAmb(); stopSong()
+    if self.arena then playAmb(self.arena) end
+    if self.s and self.s.b and not self.s.b.over then playSong(self.s.song) end
+end
+
+function B:Show()
+    if not self.f then self:Build() end
+    local f = self.f
+    f:Show(); f:Raise()
+    f:SetScript("OnUpdate", function(_, el) B:Tick(el) end)
+    self:Paint()
+end
+
+local function two(f, a, ago, b, bgo)
+    f.yes:SetShown(a ~= nil); f.no:SetShown(b ~= nil)
+    if a then f.yes.label:SetText(a); f.yes.go = ago end
+    if b then f.no.label:SetText(b); f.no.go = bgo end
+    f.yes:ClearAllPoints(); f.yes:SetPoint("BOTTOM", b and -110 or 0, 22)
+end
+
+function B:Paint()
+    local f, s = self.f, self.s
+    if not (f and s) then return end
+    local fight = s.phase == "fight"
+    local stage = s.b ~= nil
+    for _, w in ipairs({ "L", "R" }) do
+        local o = f.side[w]
+        local on = stage and not (s.evo and w == "R")
+        o.plate:SetShown(stage and not s.evo); o.shadow:SetShown(on); o.tex:SetShown(on)
+        if not on or s.evo then o.last:Hide() end
+    end
+    if not stage then for _, w in ipairs({ "L", "R" }) do f.side[w].fx:Hide(); f.side[w].stars:Hide(); f.side[w].num:Hide() end end
+    for m, b in pairs(f.moves) do
+        b:SetShown(fight)
+        if fight then
+            local on = not s.busy and (s.wait == nil or (not s.practice and s.chosen ~= m))
+            if m == "special" then
+                b.label:SetText(P.SPECIAL[s.mine.id] .. (P.CanUse(s.b, s.me, "special") and "" or (" (" .. (s.b[s.me].ready - s.b.turn) .. ")")))
+                on = on and P.CanUse(s.b, s.me, "special")
+            end
+            b.on = on; b.Look()
+            b.key:SetShown(not s.wait)
+        end
+    end
+    f.mute.label:SetText(settings().petMute and "Sound: off" or "Sound: on")
+    f.close:SetShown(s.phase ~= "asked" and s.phase ~= "setup")
+    self:PaintExtras()
+    f.place:SetText("")
+    two(f)
+    for _, c in ipairs(f.cards) do c:Hide() end
+    if s.phase == "asked" then
+        f.banner:SetText("Pet Battle!"); f.sub:SetText(s.foe .. " wants a pet battle with you." .. (B.RulesText(s) ~= "" and ("\n" .. B.RulesText(s)) or ""))
+        f.status:SetText("Winning pays Marks and experience. Losing costs nothing.")
+        two(f, "Accept", function() B:Accept() end, "No thanks", function() B:Close(true) end)
+    elseif s.phase == "setup" then
+        f.banner:SetText(""); f.sub:SetText(""); f.place:SetText("")
+        f.status:SetText(s.solo and "Practice gives a little experience, no Marks." or ("Pet battle with " .. s.foe .. "."))
+        two(f, s.solo and "Choose my pet" or "Send invite", function() if s.solo then B:PracticeStart() else B:SendInvite() end end, "Cancel", function() B:Close(false) end)
+    elseif s.phase == "wait" then
+        f.banner:SetText(""); f.sub:SetText("Waiting for " .. s.foe .. " to accept...")
+        f.status:SetText(s.slow and "No answer yet. They may be busy, or need the newest OutlawOS." or "")
+    elseif s.phase == "pick" then
+        local list, loan = P:Playable()
+        f.banner:SetText(""); f.sub:SetText(""); f.place:SetText("Choose your pet")
+        f.status:SetText(loan and "You have no pets yet, so these are on loan. They fight, but they do not learn." or s.practice and ("Next up: " .. (s.bot.gold and "a rare golden " or "") .. P.NameOf(s.bot.id, s.bot.lv) .. ", level " .. s.bot.lv .. ", " .. P.TYPE_NAME[P.SPECIES[s.bot.id][1]] .. ".") or ("Against " .. s.foe .. ". " .. B.RulesText(s)))
+        local foeType = s.practice and P.SPECIES[s.bot.id][1]
+        local per = #list <= 3 and #list or #list <= 4 and 2 or #list <= 8 and 4 or 5
+        local rows = math.ceil(#list / per)
+        for i, id in ipairs(list) do
+            local c = card(f, i)
+            local col, row = (i - 1) % per, floor((i - 1) / per)
+            local inRow = min(per, #list - row * per)
+            c:ClearAllPoints(); c:SetPoint("CENTER", f.hud, "CENTER", (col - (inRow - 1) / 2) * 150, -10 + ((rows - 1) / 2 - row) * 156)
+            local lv = P:Level(id)
+            c.id = id; c.tex:SetTexture(MEDIA .. "pet_" .. sheet(id, lv)); B.Put(c.tex, c, sheet(id, lv), 1, 70, 88, 92)
+            c.name:SetText(P:Called(id)); c.lv:SetText("Level " .. lv .. ", " .. P.TYPE_NAME[P.SPECIES[id][1]])
+            local ty = P.SPECIES[id][1]
+            local good, bad = foeType and P.BEATS[ty] == foeType, foeType and P.BEATS[foeType] == ty
+            c.tip:SetText(good and "Strong here!" or bad and "Weak here" or ("Strong against " .. P.TYPE_NAME[P.BEATS[ty]]))
+            local tc = good and { 0.60, 0.92, 0.60 } or bad and RED or SOFT
+            c.tip:SetTextColor(tc[1], tc[2], tc[3])
+            c.edge:SetColorTexture(P.SPECIES[id][7] == "legendary" and 0.95 or 0.80, P.SPECIES[id][7] == "legendary" and 0.50 or 0.62, P.SPECIES[id][7] == "legendary" and 0.15 or 0.28, 1)
+            c:Show()
+        end
+    elseif s.phase == "ready" then f.sub:SetText("Waiting for " .. s.foe .. " to pick a pet..."); f.status:SetText("")
+    elseif fight then
+        if s.busy then f.status:SetText("") elseif s.pend then f.status:SetText("Changing your move...")
+        elseif s.wait then f.status:SetText((s.late and "Too late to change, " .. s.foe .. " locked in too." or s.practice and "Locked in." or ("Locked in. You can still change it until " .. s.foe .. " picks."))) else f.status:SetText("Your turn") end
+    end
+end
+
+
+
+
+
+local bot
+local function raw(msg)
+    local s = B.s
+    if not s then return end
+    if s.practice then bot(msg) return end
+    local C = GuildOS.Compat
+    local target = T.Names.whisperTo(s.foe)
+    if GuildOS.NoteWhisper then pcall(GuildOS.NoteWhisper, GuildOS, target) end
+    pcall(C.SendAddonMessage, PREFIX, msg, "WHISPER", target, "ALERT")
+end
+function B:SendEmote(i) if self.s then raw("E|" .. self.s.id .. "|" .. i) end end
+local function reply(to, msg)
+    local target = T.Names.whisperTo(to)
+    if GuildOS.NoteWhisper then pcall(GuildOS.NoteWhisper, GuildOS, target) end
+    pcall(GuildOS.Compat.SendAddonMessage, PREFIX, msg, "WHISPER", target, "ALERT")
+end
+local function newBattle(id, host, foe, phase) return { id = id, host = host, me = host and "a" or "b", foe = foe, phase = phase, at = tnow(), com = {}, rev = {}, my = {}, base = 0, need = 1, round = 1, won = 0, lost = 0 } end
+local function newId() return string.format("%x%x", time() % 0xffffff, random(0, 0xffff)) end
+local function fighting() return InCombatLockdown and InCombatLockdown() and true or false end
+
+function B:Invite(name)
+    local M = GuildOS.Marks
+    name = T.Names.fullName(short(name) or "")
+    if self.s then say("You already have a pet battle open."); return end
+    if fighting() then say("Finish your fight first."); return end
+    if GuildOS.PetStarter and GuildOS.PetStarter:Open(function() B:Invite(name) end) then return end
+    local f, mine = M and M:Fam(name), M and M:MyFam()
+    if not f or f == mine then say("You can only battle another guildmate, not your own characters."); return end
+    self.s = newBattle(newId(), true, name, "setup")
+    self:Show(); self:Backdrop(settings().petArena or "hideout")
+end
+function B:SendInvite()
+    local s, st = self.s, settings()
+    if not (s and s.phase == "setup") then return end
+    s.need, s.match = st.petBest3 and 2 or 1, st.petMatch or nil
+    s.phase, s.at = "wait", tnow()
+    raw("I|" .. s.id .. "|1|" .. (s.need == 2 and "3" or "1") .. (s.match and "m" or "-"))
+    self:Paint()
+end
+function B.RulesText(s)
+    return (s.need == 2 and "Best of 3. " or "") .. (s.match and "Even levels." or "")
+end
+function B:Backdrop(key) if self.arena ~= key then self:SetArena(key) end; playAmb(key) end
+function B:Accept()
+    local s = self.s
+    if not (s and s.phase == "asked") then return end
+    raw("A|" .. s.id); s.phase, s.at = "pick", tnow()
+    self:Paint()
+end
+
+function B:Close(tell)
+    local s = self.s
+    self.s = nil
+    if s then
+        if tell and not s.practice and s.phase ~= "setup" and not s.gone then
+            self.s = s; raw("N|" .. s.id .. (s.phase == "over" and "|bye" or "")); self.s = nil
+            if s.phase == "fight" and s.mine and not s.loan then P:Learn(s.mine.id, false, false) end
+        end
+    end
+    stopAmb(); stopSong(); self.arena = nil
+    local f = self.f
+    if f then
+        f:SetScript("OnUpdate", nil)
+        if f:IsShown() then f:Hide() end
+
+        f.bg:SetTexture(nil); f.rays:Hide(); f.flash:SetAlpha(0)
+        for _, w in ipairs({ "L", "R" }) do local o = f.side[w]; o.tex:SetTexture(nil); o.fx:SetTexture(nil); o.fx.name = nil; o.stars:SetTexture(nil); o.stars:Hide(); o.fx:Hide(); o.num:Hide(); o.last:Hide(); o.key = nil end
+        for _, w in ipairs({ "L", "R" }) do B.Item(f.side[w].plate.mark, nil) end
+        self:HideExtras()
+        for _, t in ipairs(f.white) do t:SetTexture(nil); t:Hide() end
+        for _, c in ipairs(f.cards) do c.tex:SetTexture(nil) end
+        for _, m in ipairs(f.motes) do m:Hide() end
+        f.banner:SetText(""); f.sub:SetText(""); f.evo:SetText(""); f.banner:SetPoint("CENTER", f.area, "TOP", 0, -132)
+    end
+end
+
+
+function B:Void()
+    if self.s then raw("N|" .. self.s.id .. "|void") end
+    self:Close(false)
+end
+
+
+local function lock(n, text)
+    local s = B.s
+    s.my[n] = { text = text, lock = tostring(T.Hash(n .. "/" .. text)) }
+    raw("C|" .. s.id .. "|" .. n .. "|" .. s.my[n].lock)
+    B:Step(n)
+end
+function B:Pick(id)
+    local s = self.s
+    if not (s and s.phase == "pick" and P.SPECIES[id]) then return end
+    local _, loan = P:Playable()
+    local o = P:Own(id)
+    s.loan = loan
+    s.mine = { id = id, lv = P:Level(id), name = P:Called(id), f = o and o.f or nil }
+    s.phase, s.at = "ready", tnow()
+    self:Paint()
+    lock(0, table.concat({ id, s.mine.lv, random(1, 2147483000), random(1, 2147483000), s.mine.f and 1 or 0, settings().petArena or "", o and o.n or "" }, ":"))
+end
+function B:Choose(move)
+    local s = self.s
+    if not (s and s.phase == "fight" and not s.busy and P.CanUse(s.b, s.me, move)) then return end
+    local n = s.base + s.b.turn
+    if s.wait then
+        if s.practice or move == s.chosen or s.late or not s.my[n] or s.my[n].sent then return end
+        s.want = move
+        if not s.pend then s.pend = true; raw("U|" .. s.id .. "|" .. n) end
+        self:Paint()
+        return
+    end
+    s.wait, s.chosen, s.late = true, move, nil; s.at = tnow()
+    self:Paint()
+    lock(n, table.concat({ move, random(1, 2147483000), random(1, 2147483000) }, ":"))
+end
+
+local function cut(text)
+    local out = {}
+    for part in (text .. ":"):gmatch("([^:]*):") do out[#out + 1] = part end
+    return out
+end
+
+function B:Step(n)
+    local s = self.s
+    local my = s and s.my[n]
+    if not (my and s.com[n]) or s.pend then return end
+    if not my.sent then my.sent = true; raw("R|" .. s.id .. "|" .. n .. "|" .. my.text) end
+    s = self.s
+    if not s or not s.rev[n] or s.done == n then return end
+    if tostring(T.Hash(n .. "/" .. s.rev[n])) ~= s.com[n] then say(s.foe .. "'s move did not check out. The battle was called off."); self:Void(); return end
+    local mine, theirs = cut(my.text), cut(s.rev[n])
+    if n % 100 == 99 then
+        local lv = tonumber(theirs[4])
+        if s.phase ~= "over" or not lv or lv ~= floor(lv) or lv < s.his.lv or lv > min(P.MAX_LEVEL, s.his.lv + 3) then self:Void(); return end
+        s.done = n
+        if lv ~= s.his.lv then if s.his.name == P.NameOf(s.his.id, s.his.lv) then s.his.name = P.NameOf(s.his.id, lv) end; s.his.lv = lv end
+        s.round, s.won, s.lost, s.again, s.wants = 1, 0, 0, nil, nil
+        self:NewRound(((tonumber(mine[2]) or 0) + (tonumber(theirs[2]) or 0)) % 2147483647)
+    elseif n == 0 then
+        local lv = tonumber(theirs[2])
+        if not (P.SPECIES[theirs[1]] and lv and lv >= 1 and lv <= P.MAX_LEVEL and lv == floor(lv)) then self:Void(); return end
+        s.done = 0
+        s.his = { id = theirs[1], lv = lv, name = P.CleanName(theirs[7]) or P.NameOf(theirs[1], lv), f = theirs[5] == "1" or nil, gold = s.bot and s.bot.gold }
+        local seed = ((tonumber(mine[3]) or 0) + (tonumber(theirs[3]) or 0)) % 2147483647
+
+        local a, d = mine[6], theirs[6]
+        if not s.host then a, d = d, a end
+        a, d = B.ARENAS[a] and a ~= "vault" and a or nil, B.ARENAS[d] and d ~= "vault" and d or nil
+        s.vote = a and d and (seed % 2 == 0 and a or d) or a or d
+        self:Begin(seed)
+    elseif s.phase == "fight" and n == s.base + s.b.turn then
+        local mv = theirs[1]
+        if not (mv == "strike" or mv == "heavy" or mv == "guard" or mv == "special") then self:Void(); return end
+        s.done = n
+        P.Stir(s.b, ((tonumber(mine[2]) or 0) + (tonumber(theirs[2]) or 0)) % 2147483647)
+        local log
+        if s.me == "a" then log = P.Turn(s.b, mine[1], mv) else log = P.Turn(s.b, mv, mine[1]) end
+        self:Play(log)
+    end
+end
+
+function B:OnMessage(text, sender)
+    local kind, id, rest = text:match("^(%u)|(%x+)|?(.*)$")
+    local who = short(sender)
+    if not (kind and who) then return end
+    local s = self.s
+    if kind == "I" then
+        local M = GuildOS.Marks
+        local f = M and M:Fam(who)
+        local inside = not settings().petInDungeon and IsInInstance and IsInInstance()
+        if s or fighting() or inside or settings().petNoInvites or not f or f == M:MyFam() then reply(who, "N|" .. id .. "|busy"); return end
+        self.s = newBattle(id, false, who, "asked")
+        local best, even = rest:match("|([13])([m%-])$")
+        self.s.need, self.s.match = best == "3" and 2 or 1, even == "m" or nil
+        snd("start"); self:Show(); self:Backdrop("hideout")
+        return
+    end
+    if not s or s.id ~= id or (not s.practice and who ~= s.foe) then return end
+    if kind == "E" then self:Emote(tonumber(rest), true); return end
+    if kind == "U" then
+        local n = tonumber(rest)
+        if not n then return end
+        if s.my[n] and s.my[n].sent then raw("K|" .. s.id .. "|" .. n .. "|0") else s.com[n] = nil; raw("K|" .. s.id .. "|" .. n .. "|1") end
+        return
+    end
+    s.at = tnow()
+    if kind == "K" then
+        local n, ok = rest:match("^(%d+)|([01])$")
+        n = tonumber(n)
+        if not (s.pend and s.phase == "fight" and n == s.base + s.b.turn) then return end
+        s.pend = nil
+        if ok == "1" then s.my[n], s.wait = nil, nil; self:Choose(s.want) else s.late = true; self:Paint(); self:Step(n) end
+        return
+    end
+    if kind == "A" then
+        if s.phase == "wait" then s.phase = "pick"; snd("turn"); self:Paint() end
+    elseif kind == "N" then
+        if s.phase == "over" then s.gone = true; if s.asked_ then self:Asked() end; return end
+        if rest == "void" then say("The battle was called off."); self:Close(false)
+        elseif s.phase == "fight" then say(s.foe .. " left the battle. You win!"); s.b.over, s.b.winner = true, s.me; s.q = {}; s.e = nil; s.left = true; self:Finish()
+        else say(s.phase == "wait" and (s.foe .. (rest == "busy" and " is busy right now." or " can't battle right now.")) or (s.foe .. " left.")); self:Close(false) end
+    elseif kind == "C" or kind == "R" then
+        local n, body = rest:match("^(%d+)|(.*)$")
+        n = tonumber(n)
+        if not n or n < s.base or n >= s.base + 200 or #body > 120 then return end
+        local t = kind == "C" and s.com or s.rev
+        if kind == "R" and not s.com[n] then return end
+        if t[n] == nil then t[n] = body end
+        if kind == "C" and n == s.base + 99 and s.phase == "over" and not s.again then s.wants = true; if s.asked_ then self:Asked() end end
+        self:Step(n)
+    end
+end
+
+
+bot = function(msg)
+    local s = B.s
+    local kind, n = msg:match("^(%u)|%x+|?(%d*)")
+    n = tonumber(n)
+    local function answer(m) GuildOS.Compat.After(0.05, function() if B.s == s then B:OnMessage(m, s.foe) end end) end
+    if kind == "C" then
+        local text
+        if n % 100 == 99 then text = table.concat({ "go", random(1, 2147483000), random(1, 2147483000), s.bot.lv }, ":")
+        elseif n == 0 then text = table.concat({ s.bot.id, s.bot.lv, random(1, 2147483000), random(1, 2147483000), 0, "", "" }, ":")
+        else text = table.concat({ P.Think(s.b, "b", random(), s.skill), random(1, 2147483000), random(1, 2147483000) }, ":") end
+        s.botText = text
+        answer("C|" .. s.id .. "|" .. n .. "|" .. T.Hash(n .. "/" .. text))
+    elseif kind == "R" then answer("R|" .. s.id .. "|" .. n .. "|" .. s.botText)
+    elseif kind == "E" and random() < 0.6 then GuildOS.Compat.After(1.2 + random(), function() if B.s == s then B:Emote(random(1, #B.EMOTES), true) end end) end
+end
+function B:Practice()
+    if not self.s and GuildOS.PetStarter and GuildOS.PetStarter:Open(function() B:Practice() end) then return end
+    if self.s then if self.s.practice then self:Close(false) else say("You already have a pet battle open."); return end end
+    self.s = newBattle(newId(), true, T.BOTS[random(1, #T.BOTS)], "setup")
+    self.s.practice, self.s.solo = true, true
+    self:Show(); self:Backdrop(settings().petArena or "hideout")
+end
+-- preview: plays the evolution scene for any pet on a borrowed copy. Nothing is saved, learned or told to the guild.
+function B:PreviewEvolve(id)
+    if self.s then say("Close your pet battle first."); return end
+    local sp = P.SPECIES[id]
+    if not sp then return end
+    local to = #sp[2] == 2 and P.EVOLVE[2] or P.EVOLVE[random(1, 2)]     -- the two-form pets only evolve at the second step
+    local from = to - 1
+    local s = newBattle(newId(), true, "Preview", "setup")
+    s.practice, s.solo, s.loan, s.preview, s.skill = true, true, true, true, "normal"
+    s.mine = { id = id, lv = from, name = P.NameOf(id, from) }
+    s.his = { id = id, lv = from, name = P.NameOf(id, from) }
+    self.s = s
+    self:Show()
+    self:Begin(random(1, 2147483000))
+    stopSong()
+    s.q, s.busy, s.bt, s.phase = {}, nil, nil, "over"
+    self:Evolve(id, from, to)
+end
+B.SKILL = { easy = { "Easy", -3, 0.6 }, normal = { "Normal", 0, 1 }, hard = { "Hard", 2, 1.5 } }
+
+function B:PracticeStart()
+    local s, st = self.s, settings()
+    if not (s and s.solo) then return end
+    local list = P:Playable()
+    local best = 1
+    for _, id in ipairs(list) do best = max(best, P:Level(id)) end
+    local id = P.ORDER[random(1, random() < 0.12 and #P.ORDER - 1 or 6)]
+
+    s.skill = B.SKILL[st.petSkill] and st.petSkill or "normal"
+    s.need, s.phase, s.at = st.petBest3 and 2 or 1, "pick", tnow()
+    s.bot = { id = id, lv = max(1, min(P.MAX_LEVEL, best + random(-2, 1) + B.SKILL[s.skill][2])), gold = random(1, 30) == 1 or nil }
+    self:Paint()
+end
+
+
+
+
+
+local ATK = { 1, 2, 3, 4, 4, 5, 5, 6 }
+local DUR = { 0.13, 0.15, 0.10, 0.06, 0.17, 0.12, 0.12, 0.13 }
+local ACROSS = { 0, 0, 0.5, 0.96, 1, 0.85, 0.5, 0 }
+local HIT = 0.44
+local HEAVY = 1.9
+
+function B:Begin(seed)
+    local s, f = self.s, self.f
+    local A, D = s.host and s.mine or s.his, s.host and s.his or s.mine
+    local even = s.match and max(A.lv, D.lv)
+    s.b = P.NewBattle(seed, A.id, even or A.lv, D.id, even or D.lv)
+    s.phase, s.at = "fight", tnow()
+    s.hp = { a = s.b.a.hp, b = s.b.b.hp }; s.shown = { a = s.hp.a, b = s.hp.b }
+    s.guard, s.q, s.busy, s.wait, s.pend, s.late, s.asked_ = {}, {}, true, nil, nil, nil, nil
+    s.ko, s.kot, s.e, s.end_, s.evo, s.shake, s.hist = nil, nil, nil, nil, nil, nil, s.hist or {}
+    f.area:SetPoint("TOPLEFT", 4, -4); f.rays:Hide(); f.flash:SetAlpha(0); f.evo:SetText(""); f.banner:SetPoint("CENTER", f.area, "TOP", 0, -132)
+    for _, t in ipairs(f.white) do t:Hide() end
+    for _, m in ipairs(f.motes) do m:Hide() end
+    for _, w in ipairs({ "L", "R" }) do local o = f.side[w]; o.stars:Hide(); o.fx:Hide(); o.fx:SetAlpha(1); o.num:Hide(); o.nt = nil end
+    local legend = P.SPECIES[A.id][7] == "legendary" or P.SPECIES[D.id][7] == "legendary"
+    s.song = legend and "legend" or "battle"
+    s.place = s.place or s.vote or B.PickArena(seed, legend)
+    self:Backdrop(s.place); f.dim:SetAlpha(self.dimBase or 0)
+    for w, d in pairs({ L = s.mine, R = s.his }) do
+        local o = f.side[w]
+        o.key = sheet(d.id, d.lv); o.id = d.id
+        o.tex:SetTexture(MEDIA .. "pet_" .. o.key)
+        if d.gold then o.tex:SetVertexColor(1, 0.84, 0.42) else o.tex:SetVertexColor(1, 1, 1) end
+        o.plate.name:SetText((d.gold and "Golden " or "") .. d.name .. "  Lv " .. d.lv)
+        if d.f then o.plate.name:SetTextColor(GOLD[1], GOLD[2], GOLD[3]) else o.plate.name:SetTextColor(IVORY[1], IVORY[2], IVORY[3]) end
+        o.plate.n = nil
+    end
+    f.sub:SetText(""); f.banner:SetText(s.need == 2 and ("Round " .. s.round) or "Fight!"); f.banner:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+    if s.match and A.lv ~= D.lv then f.sub:SetText("Even levels: both fight at level " .. even .. ".") end
+    s.bt, s.bfor = 0, 1.2
+    snd("start"); playSong(s.song)
+    s.q[1] = { k = "pause", len = 1.4 }
+    self:Paint()
+    f.place:SetText(B.ARENAS[self.arena].name)
+end
+
+function B:NewRound(seed)
+    local s = self.s
+    s.base = s.base + 100
+    s.com[s.base - 1], s.rev[s.base - 1] = nil, nil
+    self:Begin(seed)
+end
+function B:Rematch()
+    local s = self.s
+    if not (s and s.phase == "over" and s.asked_ and not s.again and not s.gone) then return end
+    s.again = true
+    self:Asked()
+    lock(s.base + 99, table.concat({ "go", random(1, 2147483000), random(1, 2147483000), s.mine.lv }, ":"))
+end
+
+local function sideOf(s, w) return w == s.me and "L" or "R" end
+local function sound(e, at, name) e.sn = (e.sn or 0) + 1; e[e.sn] = name; e["t" .. e.sn] = at end
+function B:Play(log)
+    local s = self.s
+    s.busy, s.wait = true, nil
+    for _, l in ipairs(log) do
+        l.turn = s.b.turn - 1; s.hist[#s.hist + 1] = l
+        if #s.hist > 80 then table.remove(s.hist, 1) end
+        local e = { who = l.who, on = l.who == "a" and "b" or "a", dmg = l.dmg, log = l }
+        if l.move == "guard" then e.k, e.len = "guard", 0.45; sound(e, 0, "turn")
+        elseif l.move == "thorns" then e.k, e.len = "thorns", 0.8; e.fx = "strike"; sound(e, 0, "strike")
+        else
+            local id = s.b[l.who].id
+            e.k = "hit"
+            e.slow = l.move == "heavy" and HEAVY or 1
+            e.hit = (DUR[1] + DUR[2]) * e.slow + DUR[3] + DUR[4]
+            e.fx = l.move == "special" and P.SPECIAL_FX[id] or l.move == "heavy" and "heavy" or "strike"
+            if l.guarded and l.move ~= "special" then e.fx = "block" elseif l.crit and l.move ~= "special" then e.fx = "crit" end
+            if e.fx == "bulwark" then e.own = true end
+            local lead = max(0, (ART.hit[e.fx] or 0) - e.hit)
+            e.lead = lead; e.len = lead + e.hit + 1.05
+            sound(e, lead, "v_" .. VOICE[id] .. "_a")
+            if not l.miss then
+                sound(e, max(0, lead + e.hit - (ART.hit[e.fx] or 0)), e.fx)
+                if e.own then sound(e, max(0, lead + e.hit - ART.hit.strike), "strike") end
+                if not l.guarded then sound(e, lead + e.hit + 0.07, "v_" .. VOICE[s.b[e.on].id] .. "_h") end
+            end
+        end
+        s.q[#s.q + 1] = e
+    end
+    self:Paint()
+end
+
+local function pose(s, w, t)
+    local o = B.f.side[sideOf(s, w)]
+    if s.ko == w then return 6 end
+    if s.ko and s.ko ~= "none" then return 3 end
+    if s.guard[w] then return 4 end
+    return (t + (w == "a" and 0 or 1.3)) % 3.1 < 0.13 and 2 or 1, o
+end
+
+local function number(o, text, col, x)
+    o.num:SetText(text); o.num:SetTextColor(col[1], col[2], col[3]); o.nt, o.nx = 0, x; o.num:Show()
+end
+function B:Hurt(w, n, l)
+    local s = self.s
+    local o = self.f.side[sideOf(s, w)]
+    s.hp[w] = max(0, s.hp[w] - (n or 0))
+    local x = sideOf(s, w) == "L" and LX or RX
+    if l.miss then number(o, "Missed!", SOFT, x)
+    elseif l.guarded then number(o, "Blocked! " .. n, BLUE, x)
+    elseif l.crit then number(o, "Critical! " .. n, GOLD, x)
+    else number(o, (l.strong and "Strong! " or "") .. n, l.move == "thorns" and { 0.6, 0.95, 0.6 } or GOLD, x) end
+end
+
+
+function B:DrawPet(w, t)
+    local s = self.s
+    local L = sideOf(s, w) == "L"
+    local o, x, dir = self.f.side[L and "L" or "R"], L and LX or RX, L and 1 or -1
+    local e, fr, dx, size = s.e, nil, 0, SIZE
+    if e and e.k == "hit" and e.t then
+        local u = e.t - e.lead
+        if e.who == w and u >= 0 then
+            local at, prev = 0, 0
+            for i = 1, 8 do
+                local d = DUR[i] * (i <= 2 and e.slow or 1)
+                if u < at + d then fr = 6 + ATK[i]; dx = prev + (ACROSS[i] - prev) * smooth((u - at) / d); break end
+                at, prev = at + d, ACROSS[i]
+            end
+            dx = dx * (e.log.move == "special" and s.b[w].type == "shell" and 0.8 or 1) * 236
+        elseif e.on == w and u >= e.hit and u < e.hit + 0.6 and not e.log.miss then
+            if not s.guard[w] then fr = 5 end
+            dx = -10 * (1 - (u - e.hit) / 0.6) * (s.guard[w] and 0.5 or 1)
+        elseif e.on == w and e.log.miss and u >= e.hit - 0.1 and u < e.hit + 0.4 then dx = -46 * sin((u - e.hit + 0.1) / 0.5 * math.pi) end
+    elseif e and e.k == "thorns" and e.on == w and e.t < 0.5 then fr = 5 end
+    if not fr then fr = pose(s, w, t) end
+    if fr <= 2 then size = SIZE + 3 * sin(t * 3 + (L and 0 or 1.5)) end
+    B.Put(o.tex, self.f.area, o.key, fr, x + dir * dx, FOOT, size, not L)
+    o.shadow:SetSize(SIZE * 0.72, SIZE * 0.17); o.shadow:ClearAllPoints(); o.shadow:SetPoint("CENTER", self.f.area, "TOPLEFT", x + dir * dx, -(FOOT + 1))
+    o.tex:SetDrawLayer("ARTWORK", e and e.who == w and 2 or 1)
+
+    local sh = s.shown
+    local low = s.phase == "fight" and s.hp[w] > 0 and s.hp[w] <= s.b[w].max * 0.22
+    local gold = L == false and s.his.gold and not s.ko
+    o.last:SetShown(low or gold or false); B.Item(o.plate.mark, low and "status_last" or nil, 34)
+    if low or gold then
+        local k = low and 1 or 2
+        if o.lk ~= k then o.lk = k; if low then o.last:SetVertexColor(1, 0.30, 0.16) else o.last:SetVertexColor(1, 0.80, 0.25) end end
+        local q = SIZE * (1.75 + 0.08 * sin(t * 5))
+        o.last:SetSize(q, q); o.last:ClearAllPoints(); o.last:SetPoint("CENTER", self.f.area, "TOPLEFT", x + dir * dx, -(FOOT - SIZE * 0.42)); o.last:SetAlpha((low and 0.75 or 0.6) + 0.2 * sin(t * 5))
+    end
+    if sh[w] ~= s.hp[w] then
+        sh[w] = sh[w] + (s.hp[w] - sh[w]) * min(1, self.el * 9)
+        if abs(sh[w] - s.hp[w]) < 0.3 then sh[w] = s.hp[w] end
+    end
+    o.plate:Set(sh[w], s.b[w].max)
+    if o.nt then
+        o.nt = o.nt + self.el
+        if o.nt > 1.1 then o.nt = nil; o.num:Hide()
+        else o.num:ClearAllPoints(); o.num:SetPoint("CENTER", self.f.area, "TOPLEFT", o.nx, -(168 - 40 * o.nt)); o.num:SetAlpha(min(1, (1.1 - o.nt) * 3)) end
+    end
+    if s.ko == w and s.kot then
+        local st = o.stars
+        s.kot = s.kot + self.el
+        if s.kot > 0.35 then
+            if not st:IsShown() then st:SetTexture(MEDIA .. "fx_stars"); st:SetBlendMode("ADD"); st:Show() end
+            putFx(st, self.f.area, "stars", floor(t * 6.5) % 4 + 1, x + dir * 52, FOOT - 80, 150, false)
+        end
+    end
+end
+
+function B:Effects()
+    local s, e = self.s, self.s.e
+    if not e then return end
+    if e.k == "hit" then
+        local u = e.t - e.lead - e.hit
+        if u >= 0 and not e.done then
+            e.done = true
+            self:Hurt(e.on, e.dmg, e.log)
+            if e.own then s.guard[e.who] = true end
+            if not e.log.miss and (e.log.move == "heavy" or e.log.crit) then s.shake = 0.5 end
+        end
+        local w = e.own and e.who or e.on
+        local o = self.f.side[sideOf(s, w)]
+        if u >= 0 and u < 0.54 and not e.log.miss then
+            fxFile(o.fx, e.fx); o.fx:Show()
+            putFx(o.fx, self.f.area, e.fx, min(6, floor(u / 0.09) + 1), w == s.me and LX or RX, FOOT - 125, 288, sideOf(s, w) == "L")
+        else o.fx:Hide() end
+    elseif e.k == "guard" then s.guard[e.who] = true
+    elseif e.k == "thorns" then
+        if not e.done then e.done = true; self:Hurt(e.on, e.dmg, e.log) end
+        local o = self.f.side[sideOf(s, e.on)]
+        if e.t < 0.54 then fxFile(o.fx, "strike"); o.fx:Show(); putFx(o.fx, self.f.area, "strike", min(6, floor(e.t / 0.09) + 1), e.on == s.me and LX or RX, FOOT - 125, 220, false) else o.fx:Hide() end
+    end
+end
+
+local function banner(f, s, text, sub, col, hold)
+    f.banner:SetText(text); f.banner:SetTextColor(col[1], col[2], col[3]); f.sub:SetText(sub or ""); s.bt, s.bfor = 0, hold
+end
+
+function B:Next()
+    local s, f = self.s, self.f
+    if s.e then f.side.L.fx:Hide(); f.side.R.fx:Hide() end
+    s.e = table.remove(s.q, 1)
+    if s.e then s.e.t = 0; s.e.si = 1; return end
+    s.guard.a, s.guard.b = nil, nil
+    if s.phase == "fight" then
+        if s.b.over then self:Finish() elseif s.busy then
+            s.busy = nil; s.at = tnow(); snd("turn"); self:Paint()
+            if s.b.turn == P.SUDDEN + 1 then banner(f, s, "Sudden death!", "Every hit grows stronger now.", RED, 2) end
+            self:Step(s.base + s.b.turn)
+        end
+    end
+end
+
+function B:Finish()
+    local s, f = self.s, self.f
+    if s.phase == "over" then return end
+    s.phase = "over"; s.busy, s.wait = nil, nil
+    f.side.L.fx:Hide(); f.side.R.fx:Hide()
+    local win, draw = s.b.winner == s.me, s.b.winner == "draw"
+    s.ko = draw and "none" or (win and (s.me == "a" and "b" or "a") or s.me)
+    s.kot, s.hp[s.ko] = 0, draw and nil or 0
+    if not draw then snd("ko") end
+    if win then s.won = s.won + 1 elseif not draw then s.lost = s.lost + 1 end
+    local gain, before, after = 0, s.mine.lv, s.mine.lv
+    if s.need == 2 and not s.left and s.won < 2 and s.lost < 2 and s.round < 5 then
+        s.end_ = { t = 0, win = win, draw = draw, line = s.won .. " to " .. s.lost, before = before, after = after, step = 0, more = true, seed = s.b.rng }
+        self:Paint()
+        return
+    end
+    if s.need == 2 and not s.left then win, draw = s.won > s.lost, s.won == s.lost end
+    stopSong()
+    if not s.loan then gain, before, after = P:Learn(s.mine.id, win, s.practice, s.practice and B.SKILL[s.skill][3] * (s.his.gold and 2 or 1)) end
+    local paid = win and not s.practice and not s.loan and GuildOS.Marks:PetWin(s.foe)
+    local line = {}
+    if s.need == 2 and not s.left then line[1] = s.won .. " to " .. s.lost end
+    if paid then line[#line + 1] = "+" .. GuildOS.Marks.PET_MARKS .. " Marks" end
+    if gain > 0 then line[#line + 1] = "+" .. gain .. " experience" end
+    if win and s.practice and gain == 0 and not s.loan and before < P.MAX_LEVEL then line[#line + 1] = "That's all the practice experience for today" end
+    s.end_ = { t = 0, win = win, draw = draw, line = table.concat(line, "   "), before = before, after = after, step = 0 }
+    self:Paint()
+end
+
+
+function B:After(el)
+    local s, f = self.s, self.f
+    local E = s.end_
+    E.t = E.t + el
+    if E.step == 0 and E.t > 1.4 then
+        E.step = 1
+        if E.more then banner(f, s, E.draw and "Nobody wins this one" or E.win and "Round won!" or "Round lost", E.line, E.win and GOLD or E.draw and IVORY or RED, 99); snd(E.win and "win" or "turn")
+        elseif E.draw then banner(f, s, "A draw", E.line, IVORY, 99) elseif E.win then banner(f, s, "Victory!", E.line, GOLD, 99); snd("win") else banner(f, s, "Defeated", E.line, RED, 99); snd("lose") end
+        E.at = E.t
+    elseif E.more then
+        if E.step == 1 and E.t > E.at + 2.4 then s.round = s.round + 1; self:NewRound(E.seed) end
+        return
+    elseif E.step == 1 and E.t > E.at + 3.4 then
+        E.step = 2
+        if E.after > E.before then
+            banner(f, s, "Level " .. E.after .. "!", nil, GOLD, 99); snd("level"); E.lv = -0.5
+            E.at = E.t + 0.6
+        else E.at = E.t - 9 end
+    elseif E.step == 2 and E.t > E.at + 1.8 then
+        E.step = 3
+        if P.Stage(s.mine.id, E.after) > P.Stage(s.mine.id, E.before) then self:Evolve(s.mine.id, E.before, E.after)
+        else self:Ending() end
+    end
+    if E.lv then
+        E.lv = E.lv + el
+        local o = f.side.L
+        if E.lv >= 0 and E.lv < 1.2 then fxFile(o.fx, "level"); o.fx:Show(); putFx(o.fx, f.area, "level", min(6, floor(E.lv / 0.2) + 1), LX, FOOT - 130, 296, false)
+        elseif E.lv >= 1.2 then E.lv = nil; o.fx:Hide() end
+    end
+end
+function B:Ending()
+    local s, f = self.s, self.f
+    s.mine.lv = s.end_ and s.end_.after or s.mine.lv
+    if not s.loan then s.mine.name = P:Called(s.mine.id) end
+    s.asked_ = true
+    f.status:SetText(s.mine.name .. " is level " .. s.mine.lv .. ".")
+    self:Asked()
+end
+
+function B:Asked()
+    local s, f = self.s, self.f
+    if s.preview then two(f, "Play another", function() B:Close(false); B:PreviewEvolve(P.ORDER[random(1, #P.ORDER)]) end, "Close", function() B:Close(false) end); return end
+    if s.practice then two(f, "Rematch", function() B:Rematch() end, "New opponent", function() B:Close(false); B:Practice() end); return end
+    if s.gone then f.status:SetText(s.foe .. " left."); two(f, "Close", function() B:Close(false) end); return end
+    if s.again then f.status:SetText("Waiting for " .. s.foe .. " to say yes..."); two(f, "Close", function() B:Close(true) end); return end
+    if s.wants then f.status:SetText(s.foe .. " wants a rematch!") end
+    two(f, "Rematch", function() B:Rematch() end, "Close", function() B:Close(true) end)
+end
+
+
+
+
+local TINT = { cat = { 1, 0.78, 0.47 }, fox = { 1, 0.55, 0.20 }, hog = { 0.51, 0.90, 0.43 }, drake = { 0.75, 0.59, 1 }, crow = { 0.67, 0.55, 1 }, turtle = { 0.35, 0.90, 0.82 }, owl = { 1, 0.84, 0.47 }, wolf = { 0.59, 0.86, 1 }, gryphon = { 0.51, 0.75, 1 }, hare = { 1, 0.80, 0.35 }, dove = { 1, 0.55, 0.65 }, beetle = { 1, 0.70, 0.30 }, bat = { 1, 0.60, 0.25 }, golem = { 1, 0.80, 0.35 }, badger = { 1, 0.45, 0.40 }, stoat = { 0.60, 0.68, 1 } }
+function B:Evolve(id, from, to)
+    local s, f = self.s, self.f
+    if not s.loan and GuildOS.PetNews then GuildOS.PetNews:Tell(id, to) end
+    s.evo = { t = 0, id = id, name = s.mine.name, a = sheet(id, from), b = sheet(id, to), lv = to, old = P.NameOf(id, from), new = P.NameOf(id, to), fx = P.SPECIAL_FX[id] }
+    local c = TINT[id]
+    for i = 1, #f.motes < 40 and 40 or 0 do
+        local m = f.area:CreateTexture(nil, "OVERLAY", nil, 1); bit(m, 0); m:SetBlendMode("ADD"); m.a, m.r, m.z, m.p = random() * 6.283, 165 + 230 * random(), 0.6 + 0.4 * random(), random(); f.motes[i] = m
+    end
+    for _, m in ipairs(f.motes) do m:SetVertexColor(c[1] * 0.5 + 0.5, c[2] * 0.5 + 0.5, c[3] * 0.5 + 0.5); m:Show() end
+    bit(f.rays, 5); f.rays:SetVertexColor(c[1], c[2], c[3]); f.rays:Show()
+    f.side.R.tex:Hide(); f.side.R.shadow:Hide(); f.side.R.stars:Hide(); f.side.R.fx:Hide()
+    fxFile(f.side.R.fx, "evolve")
+    for _, t in ipairs(f.white) do t.key = nil; t:SetVertexColor(0.35 * c[1] + 0.65, 0.35 * c[2] + 0.65, 0.35 * c[3] + 0.65) end
+    f.banner:SetText(""); f.sub:SetText(""); f.place:SetText(""); f.status:SetText("")
+    self:Paint()
+    f.place:SetText("")
+end
+local LEAD, BURST = 0.6, 0.6 + 2.18
+function B:EvoTick(el)
+    local s, f = self.s, self.f
+    local V = s.evo
+    V.t = V.t + el
+    local t, after = V.t, V.t - BURST
+    local g = (t - LEAD) / (BURST - LEAD)
+    if not V.snd and t >= LEAD then V.snd = true; snd("evolve") end
+    if not V.said then V.said = true; f.evo:SetText(V.old .. " is evolving!"); f.banner:SetPoint("CENTER", f.area, "TOP", 0, -58) end
+    local cx, foot = AW / 2, FOOT
+    local key, k, lift, shake, size, fr = V.a, 0, 0, 0, 290, 1
+    if after < 0 then
+        k = smooth((g - 0.12) / 0.55); lift = 16 * smooth(g * 1.2); shake = 5 * max(0, g) ^ 2 * sin(t * 62)
+        if g > 0.42 then local ph = (g - 0.42) / 0.58; if floor(ph * ph * 9 + ph * 2.2) % 2 == 1 then key = V.b end end
+        size = 290 * (1 + 0.03 * sin(t * (6 + 10 * max(0, g))) * smooth(g * 2))
+        f.dim:SetAlpha(max(self.dimBase, 0.62 * smooth(g * 2)))
+    else
+        key = V.b; k = 1 - smooth((after - 0.12) / 0.5); lift = 16 * (1 - smooth(after / 0.9)); size = 300 * (1 + 0.28 * math.exp(-after * 4.2) * cos(after * 9))
+        fr = after > 1.35 and 3 or 1
+        f.dim:SetAlpha(max(self.dimBase, 0.62 * (1 - smooth((after - 1) / 1.2))))
+        if not V.said2 then V.said2 = true; f.evo:SetText("") end
+        if after > 0.75 and not V.said3 then V.said3 = true; banner(f, s, V.new .. "!", "Level " .. V.lv, GOLD, 99) end
+    end
+    local o = f.side.L
+    if o.key ~= key then o.key = key; o.tex:SetTexture(MEDIA .. "pet_" .. key) end
+    B.Put(o.tex, f.area, key, fr, cx + shake, foot - lift, size, false)
+    o.shadow:SetPoint("CENTER", f.area, "TOPLEFT", cx, -(foot + 1))
+
+    for i, w in ipairs(f.white) do
+        w:SetShown(k > 0.02)
+        if k > 0.02 then
+            if w.key ~= key then w.key = key; w:SetTexture(MEDIA .. "pet_" .. key) end
+            B.Put(w, f.area, key, fr, cx + shake, foot - lift, size, false); w:SetAlpha(k)
+        end
+    end
+    local glow = after < 0 and smooth(g) or max(0.12, 1 - smooth((after - 0.5) / 1.5))
+    f.rays:SetAlpha(0.8 * glow); f.rays:SetSize(300 + 380 * glow, 300 + 380 * glow); f.rays:ClearAllPoints(); f.rays:SetPoint("CENTER", f.area, "TOPLEFT", cx, -(288 - lift))
+    for _, m in ipairs(f.motes) do
+        local r, al, an
+        if after < 0 then
+            local u = (t * (0.45 + 0.5 * max(0, g)) + m.p) % 1
+            r, an, al = m.r * (1 - u), m.a + u * 3.2 + t * 0.8, g > 0 and smooth(g * 2.2) * min(1, u * 4) * m.z or 0
+        else r, an, al = m.r * 1.25 * (1 - math.exp(-after * 3.2)), m.a, max(0, 1 - after / 1.5) * m.z end
+        m:SetAlpha(al); m:SetSize(12 * m.z, 12 * m.z); m:ClearAllPoints(); m:SetPoint("CENTER", f.area, "TOPLEFT", cx + r * cos(an), -(288 - lift + r * 0.8 * sin(an) + (after > 0 and after * after * 26 or 0)))
+    end
+    f.flash:SetAlpha(after < 0 and max(0, 1 - abs(after + 0.02) / 0.10) * 0.42 or max(0, 1 - after / 0.42) * 0.42)
+    local x = f.side.R.fx
+    if after >= 0 and after < 0.6 then x:Show(); putFx(x, f.area, "evolve", 4 + min(2, floor(after / 0.2)), cx, 280, 480, false)
+    elseif after >= 0.6 and after < 1.2 and V.fx ~= "bulwark" then
+        fxFile(x, V.fx); if not V.snd2 then V.snd2 = true; snd("crit") end
+        x:Show(); x:SetAlpha(0.8); putFx(x, f.area, V.fx, min(6, floor((after - 0.6) / 0.1) + 1), cx, 280, 400, false)
+    else x:Hide(); x:SetAlpha(1) end
+    if after > 3.2 and not V.over then
+        V.over = true
+        for _, m in ipairs(f.motes) do m:Hide() end
+        self:Ending()
+        f.status:SetText(V.name == V.old and (V.old .. " became a " .. V.new .. "!") or (s.mine.name .. " is a " .. V.new .. " now!"))
+    end
+end
+
+
+
+
+function B:Tick(el)
+    local s, f = self.s, self.f
+    if not s then return end
+    el = min(el, 0.1)
+    self.el = el
+    self.clock = (self.clock or 0) + el
+    local t = self.clock
+
+    self.lt = (self.lt or 0) + el
+    if self.lt >= 0.033 then self.lt = 0; self:Living(t) end
+    if amb.name then amb.t = amb.t - el; if amb.t <= 0 then playAmb(amb.name) end end
+    if s.bt then
+        s.bt = s.bt + el
+        f.banner:SetAlpha(min(1, s.bt * 6, max(0, (s.bfor - s.bt) * 5)))
+        if s.bt > s.bfor then s.bt = nil; f.banner:SetText(""); f.banner:SetAlpha(1) end
+    end
+    local wait = tnow() - s.at
+    if s.phase == "asked" and wait > ASK_SEC then self:Close(true); return end
+    if s.phase == "wait" then
+        if wait > 12 and not s.slow then s.slow = true; self:Paint() end
+        if wait > ASK_SEC then say(s.foe .. " did not answer."); self:Close(true); return end
+    elseif (s.phase == "pick" or s.phase == "ready") and not s.practice and wait > GONE_SEC * 1.5 then say(s.foe .. " is gone."); self:Close(true); return end
+    if not s.b then return end
+    if s.evo then self:EvoTick(el) return end
+    local e = s.e
+    if e then
+        e.t = e.t + el
+        while e.sn and e.si <= e.sn and e["t" .. e.si] <= e.t do snd(e[e.si]); e.si = e.si + 1 end
+        self:Effects()
+        if e.t >= e.len then self:Next() end
+    elseif s.phase == "fight" and s.busy then self:Next()
+    elseif s.phase == "fight" and not s.practice then
+        if not s.wait then
+            local left = TURN_SEC - floor(wait)
+            if left ~= s.left_ then s.left_ = left; f.status:SetText(left <= 10 and ("Your turn: " .. max(0, left)) or "Your turn") end
+            if left <= 0 then self:Choose("strike"); return end
+        elseif wait > GONE_SEC then say(s.foe .. " is gone. The battle does not count."); self:Close(false); return end
+    end
+    if self.s ~= s or not s.b then return end
+    self:TickEmotes(el)
+    if s.shake then
+        s.shake = s.shake - el
+        if s.shake <= 0 then s.shake = nil; f.area:SetPoint("TOPLEFT", 4, -4) else f.area:SetPoint("TOPLEFT", 4 + 7 * s.shake * 2 * sin(t * 70), -4 + 4 * s.shake * 2 * cos(t * 83)) end
+    end
+    self:DrawPet("a", t); self:DrawPet("b", t)
+    if s.end_ and s.phase == "over" then self:After(el) end
+end
+
+
+
+
+do
+    local C = GuildOS.Compat
+    if C and C.RegisterAddonMessagePrefix then pcall(C.RegisterAddonMessagePrefix, PREFIX) end
+    local ev = CreateFrame("Frame")
+    if C and C.RegisterEvent then C.RegisterEvent(ev, "CHAT_MSG_ADDON") end
+    ev:SetScript("OnEvent", function(_, _, prefix, msg, channel, sender)
+        if C.IsSecret(prefix, msg, channel, sender) or prefix ~= PREFIX or channel ~= "WHISPER" or type(msg) ~= "string" or #msg > 200 then return end
+        GuildOS:SafeCall(B.OnMessage, B, msg, sender)
+    end)
+    local function addLine(_, root, ctx)
+        pcall(function()
+            local name = ctx and ((ctx.unit and T.Names.unitWhole(ctx.unit)) or ctx.name)
+            if type(name) ~= "string" or name == "" then return end
+            local M = GuildOS.Marks
+            local f = M and M:Fam(name)
+            if not f or f == M:MyFam() or not T.Guildmate(ctx, name) then return end
+            root:CreateButton("Invite to Pet Battle", function() B:Invite(name) end)
+        end)
+    end
+    if Menu and Menu.ModifyMenu and T.MenuTags then for _, tag in ipairs(T.MenuTags) do pcall(Menu.ModifyMenu, tag, addLine) end end
+end
+SLASH_OUTLAWOSPETS1, SLASH_OUTLAWOSPETS2 = "/pets", "/petbattle"
+SlashCmdList["OUTLAWOSPETS"] = function(msg)
+    if (msg or ""):match("^%s*$") and GuildOS.PetsPage then GuildOS.PetsPage:Go(); return end
+    local arg = (msg or ""):match("^%s*(.-)%s*$")
+    if arg == "" or arg:lower() == "practice" then B:Practice() else B:Invite(arg) end
+end

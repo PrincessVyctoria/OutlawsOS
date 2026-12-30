@@ -468,6 +468,31 @@ local function sameLine(e, r)
         and (e.c or 0) == (r.c or 0) and (e.g or 0) == (r.g or 0) and (e.t2 or 0) == (r.t2 or 0)
         and math.abs((e.t or 0) - (r.t or 0)) < SAME_EVENT
 end
+
+local function plainLine(e, limit)
+    if type(e) ~= "table" or type(e.t) ~= "number" or e.t ~= e.t or e.t > limit then return false end
+    return (e.n == nil or type(e.n) == "string") and (e.id == nil or type(e.id) == "number") and (e.c == nil or type(e.c) == "number")
+        and (e.g == nil or type(e.g) == "number") and (e.t2 == nil or type(e.t2) == "number")
+end
+function GuildBank:AlreadyKept(read, limit)
+    local list = type(read) == "table" and read.list
+    local k = type(read) == "table" and read.k
+    if type(list) ~= "table" or type(k) ~= "number" or #list == 0 or #list > HIST_MAX then return false end
+    for i = 1, #list do if not plainLine(list[i], limit) then return false end end
+    local ledger, sc, n = self:Store().ledger, mergeScratch, 0
+    for i = 1, #ledger do
+        local e = ledger[i]
+        if e.k == k then n = n + 1; sc[n] = e end
+    end
+    local whole = false
+    for j = n - #list + 1, 1, -1 do
+        local i = 1
+        while i <= #list and sameLine(sc[j + i - 1], list[i]) do i = i + 1 end
+        if i > #list then whole = true; break end
+    end
+    for i = 1, n do sc[i] = nil end
+    return whole
+end
 function GuildBank:MergeStream(k, list)
     -- Most peer history packets repeat the newest window we already have. Check that case
     -- directly against the ledger before building Stream/ signature arrays. This is equivalent
@@ -927,8 +952,10 @@ function GuildBank:OnSync(env, sender)
         local limit = now() + FUTURE_SLACK
         local added = 0
         for _, read in ipairs(type(data.reads) == "table" and data.reads or {}) do
+            if not self:AlreadyKept(read, limit) then
             local k, list = cleanRead(read, limit)
             if k and #list > 0 then added = added + self:MergeStream(k, list) end
+            end
         end
         if added > 0 then self:Refresh() end
         if env.act == "hist" and s.answer then s.answer.hist = nil end

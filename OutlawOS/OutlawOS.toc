@@ -2,7 +2,7 @@
 ## Title: |cffFFD700OutlawOS|r |cff888888Guild Manager|r
 ## Notes: Guild manager for WoW: Forever and Retail: roster, raid attendance, cores, recruitment and professions
 ## Author: Chehul (danielcosta42)
-## Version: 2.46.06
+## Version: 2.46.15
 ## SavedVariables: GuildOSDB, OutlawOSExport
 ## DefaultState: enabled
 ## IconTexture: Interface\AddOns\OutlawOS\Media\minimap-logo
@@ -28,6 +28,8 @@ Libs\LibChehulMesh.lua
 Inbox.lua
 # The same from OutlawBot: who is linked in the guild's Discord (EKO:TakeDiscordInbox)
 DiscordInbox.lua
+# Raids made with /createraid in Discord (Modules\DiscordRaids.lua adds them to the calendar)
+DiscordRaids.lua
 
 # Core
 Core\Config.lua
@@ -143,6 +145,7 @@ Modules\GuildBankCleanup.lua
 Modules\CallToArms.lua
 Modules\Polls.lua
 Modules\Calendar.lua
+Modules\DiscordRaids.lua
 Modules\RaidNight.lua
 Modules\WinterVeil.lua
 Modules\LunarNewYear.lua
@@ -238,6 +241,8 @@ UI\NowFestive.lua
 Modules\Keepsakes.lua
 Modules\KeepsakePlus.lua
 Modules\Marks.lua
+Data\PetArt.lua
+Modules\Pets.lua
 Modules\Challenges.lua
 Modules\MarksReports.lua
 Modules\SettingsShare.lua
@@ -264,6 +269,13 @@ UI\CrateOpen.lua
 UI\MarksPanel.lua
 UI\ChallengesPage.lua
 UI\MarksTable.lua
+UI\PetBattle.lua
+UI\PetBattleExtras.lua
+UI\PetStarter.lua
+UI\PetsPage.lua
+UI\PetNews.lua
+UI\PetPal.lua
+UI\PetPreview.lua
 UI\KeepsakeUnlock.lua
 Modules\Newsroom.lua
 Modules\NewsBlocks.lua

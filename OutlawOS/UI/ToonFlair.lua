@@ -586,7 +586,26 @@ local function handshake(host, s, id, portrait)
     s.pieces.hs, s.pieces.hsPop = b, pop
 end
 
+local function mascotSpot(page, set, x, y)
+    local db = GuildOS.db
+    if not db then return nil end
+    if set then
+        db.toonMascot = db.toonMascot or {}
+        db.toonMascot[page] = x and { x = x, y = y } or nil
+        if not next(db.toonMascot) then db.toonMascot = nil end
+    end
+    local p = db.toonMascot and db.toonMascot[page]
+    if type(p) == "table" and type(p.x) == "number" and type(p.y) == "number" then return p end
+end
+
+function TF.MascotShare(px, py, w, h, size)
+    local mx, my = min(0.5, size / 2 / w), min(0.5, size / 2 / h)
+    return max(mx, min(1 - mx, px / w)), max(my, min(1 - my, py / h))
+end
+
 local function mascot(host, s, id, anchorSpec, portrait, size)
+    local area = s.spec and s.spec.cover or host
+    local page = s.spec and s.spec.self and "toon" or "card"
     local SZ = size or 88
     local f = CreateFrame("Button", nil, host)
     f:SetFrameStrata("FULLSCREEN_DIALOG"); f:SetFrameLevel(host:GetFrameLevel() + 58); f:SetSize(SZ, SZ)
@@ -597,17 +616,56 @@ local function mascot(host, s, id, anchorSpec, portrait, size)
     pose(1)
     local t0 = now() + random() * 5
     f.mode, f.until_, f.nextBlink, f.nextLook, f.nextAct = nil, 0, now() + 1.2 + random() * 1.5, now() + 4 + random() * 3, now() + 7 + random() * 4
-    f:SetScript("OnEnter", function(self) self.hover = true; if GameTooltip then GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText("Click to say hello", 1, 0.82, 0.3); GameTooltip:Show() end end)
+    f:SetScript("OnEnter", function(self) self.hover = true; if GameTooltip then GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText("Click to say hello", 1, 0.82, 0.3); GameTooltip:AddLine("Drag to move" .. (self.spot and ". Right-click to put back" or ""), 0.8, 0.8, 0.8); GameTooltip:Show() end end)
     f:SetScript("OnLeave", function(self) self.hover = false; if GameTooltip then GameTooltip:Hide() end end)
-    f:SetScript("OnClick", function(self) self.mode, self.until_ = 6, now() + 1.6 end)
+    f:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    f:SetScript("OnClick", function(self, button)
+        if button == "RightButton" then
+            mascotSpot(page, true); self.spot = nil
+            if GameTooltip then GameTooltip:Hide() end
+            return
+        end self.mode, self.until_ = 6, now() + 1.6 end)
+    f.spot = mascotSpot(page)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", function(self)
+        local cx, cy = self:GetCenter()
+        local mx, my = GetCursorPosition()
+        local sc = self:GetEffectiveScale()
+        if not (cx and mx and sc and sc > 0) then return end
+        self.drag = { cx - mx / sc, cy - my / sc }
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+    local function drop(self, keep)
+        if not self.drag then return end
+        self.drag = nil
+        if keep and self.spot then mascotSpot(page, true, self.spot.x, self.spot.y) else self.spot = mascotSpot(page) end
+    end
+    f:SetScript("OnDragStop", function(self) drop(self, true) end)
+    f:HookScript("OnHide", function(self) drop(self, false) end)
     every(f, function(self)
         local tnow = now()
         -- always alive: it breathes and bobs, blinks every couple of seconds, looks around, and now and then does something
         local ph = tnow - t0
         self:SetHeight(SZ * (1 + 0.025 * sin(ph * 2.4)))
-        self:ClearAllPoints(); self:SetPoint(a[2], a[1], a[3], a[4] or 0, (a[5] or 0) + 2.5 * sin(ph * 1.7))
+        local w, h = area:GetWidth() or 0, area:GetHeight() or 0
+        if self.drag and w > 1 and h > 1 then
+            local mx, my = GetCursorPosition()
+            local sc, l, b = self:GetEffectiveScale(), area:GetLeft(), area:GetBottom()
+            if l and b then
+                local k = area:GetEffectiveScale() / sc
+                local x, y = TF.MascotShare(mx / sc + self.drag[1] - l * k, my / sc + self.drag[2] - b * k, w * k, h * k, SZ)
+                self.spot = self.spot and self.spot.live and self.spot or { live = true }
+                self.spot.x, self.spot.y = x, y
+            end
+        end
+        self:ClearAllPoints()local bob = self.drag and 0 or 2.5 * sin(ph * 1.7)
+        if self.spot and w > 1 and h > 1 then
+            local k = area:GetEffectiveScale() / self:GetEffectiveScale()
+            self:SetPoint("CENTER", area, "BOTTOMLEFT", self.spot.x * w * k, self.spot.y * h * k + bob)
+        else self:SetPoint(a[2], a[1], a[3], a[4] or 0, (a[5] or 0) + bob)end
         local want = 1
-        if self.mode and tnow < self.until_ then want = self.mode
+        if self.drag then want = 6
+        elseif self.mode and tnow < self.until_ then want = self.mode
         elseif self.hover then want = 3
         else
             self.mode = nil
@@ -796,7 +854,7 @@ function TF:Apply(spec)
     if fx.sf then flame(host, s, fx.sf, portrait, streakFor(spec)) end
     if fx.ns and spec.name then nameSparkle(host, s, fx.ns, spec.name) end
     if fx.sh then handshake(host, s, fx.sh, portrait) end
-    if fx.mc then mascot(host, s, fx.mc, spec.mascotAnchor, portrait, spec.mascotSize) end
+    if fx.mc and not (spec.me and GuildOS.PetNews and GuildOS.PetNews:Hides(spec.me, spec.enter)) then mascot(host, s, fx.mc, spec.mascotAnchor, portrait, spec.mascotSize) end
     if fx.wp then wantedPoster(host, s, fx.wp, spec.posterAnchor or host, spec.nameText or spec.me) end
     if fx.gb and spec.line then bioEdge(host, s, spec.line, spec.bioInset) end
     if fx.nb and spec.bar then barSkin(spec.bar, s, fx.nb) end

@@ -5,23 +5,22 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "2.46.06",
-    text = [[- Fixed: "No player named..." flooding your chat when somebody logs off.
+    version = "2.46.15",
+    text = [[- New: raids made with /createraid in Discord join the calendar, and the reactions fill the sign-up.
+- New: /petpreview opens a menu to look at the pet pop-ups (first pet, evolving, companion) without changing anything.
+- Fixed: Marks from an officer took minutes to show up. Guild sync loses far fewer messages.
+- Fixed: gifted crates that said "The crate did not open". Try them again, nothing was lost.
+- Lighter guild bank sync: less memory garbage.
+- New: drag your mascot anywhere on My Toon. Right-click it to put it back.
+- Fixed: "No player named..." flooding your chat when somebody logs off.
 - Need staff? Type !officer or !recruiter and what you need in guild chat. It pings them on Discord.
 - New: our website, ekoutlaws.com, is on the Now page under the Discord link.
 - Officers: Set Rank and Promote now move OutlawOS out of the way of the guild panel.
-- Fixed an error on My Toon with a page scene or card texture on.
-- Used /register in our Discord? You now show as on Discord in OutlawOS too, alts included.
 - Much less sent and unpacked when somebody logs in, and less garbage from every message.
 - It works best when everybody is on this version: please update.
 - New for leadership: Staff Kit (/outlawos staff). How-tos, a first-week checklist, event numbers, gold and member history.
 - The calendar warns when a new event overlaps another one.
 - Fixed people showing twice on event sign-ups, and votes counting twice in polls.
 - Discord names and rank roles can now follow your main and your rank in game.
-- Bug reports are now posted in the Discord feedback channel, without your name.
-- The bug icon is bigger and says "Report a Bug".
-- Fixed bright green sides on the Snowballs and Gallery pages. Restart WoW fully after updating.
-- Fixed bright green backgrounds on the login pop-up and the Ledger. Restart WoW fully after updating.
-- Fixed bright green spots on the Challenges tab.
-- Festive music stops before a dungeon loads, so the dungeon can play its own.]],
+- The bug icon is bigger and says "Report a Bug".]],
 }

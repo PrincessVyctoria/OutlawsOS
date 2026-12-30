@@ -2097,7 +2097,7 @@ local function onResult(msg, didSend, result)
     if didSend or result == SUCCESS then
         -- What has to follow the message, once it is really out (the loot council's /roll, issue #185).
         if msg.onSent then pcall(msg.onSent) end
-        if msg.box then Compat._NextWhisper(msg.box) end
+        if msg.box then Compat._NextWhisper(msg.box) elseif msg.line or msg.urgent then Compat._NextGuild(msg) end
         return
     end
     if result == LOCKDOWN then return hold(msg) end
@@ -2109,7 +2109,7 @@ local function onResult(msg, didSend, result)
         return Compat.After(delay, function() send(msg) end)
     end
     record(msg, result)
-    if msg.box then Compat._NextWhisper(msg.box) end
+    if msg.box then Compat._NextWhisper(msg.box) elseif msg.line or msg.urgent then Compat._NextGuild(msg) end
 end
 
 -- Queued whispers go one at a time for each person, so what is left can be thrown away the moment the game says that
@@ -2158,6 +2158,40 @@ local function boxWhisper(msg)
     if not box.at or now - box.at > Compat.BOX_STALL then Compat._NextWhisper(box) end
 end
 
+local line = { NORMAL = { head = 1, last = 0 }, BULK = { head = 1, last = 0 } }
+local urgent, urgentAt = 0, 0
+function Compat._NextGuild(done)
+    if done and done.urgent then
+        done.urgent = nil
+        urgent = math.max(0, urgent - 1)
+        if line.at then return end
+    end
+
+    if urgent > 0 and GetTime() - urgentAt < Compat.BOX_STALL then line.at = nil; return end
+    local q = line.NORMAL.head <= line.NORMAL.last and line.NORMAL or line.BULK
+    local msg = q[q.head]
+    if not msg then
+        line.at = nil
+        if q.last > 0 then q.head, q.last = 1, 0 end
+        return
+    end
+    q[q.head] = nil; q.head = q.head + 1; line.at = GetTime()
+    send(msg)
+end
+local function lineGuild(msg)
+    local q = line[msg.prio]
+    msg.line = true
+    q.last = q.last + 1; q[q.last] = msg
+    if not line.at or GetTime() - line.at > Compat.BOX_STALL then Compat._NextGuild() end
+end
+local function urgentGuild(msg)
+    msg.urgent = true
+    urgent, urgentAt = urgent + 1, GetTime()
+    send(msg)
+end
+
+function Compat.GuildWaiting() return line.NORMAL.last - line.NORMAL.head + line.BULK.last - line.BULK.head + 2 end
+
 send = function(msg)
     if inLockdown() or #Compat._held > 0 then return hold(msg) end
     if ChatThrottleLib and not msg.now then
@@ -2168,7 +2202,7 @@ send = function(msg)
         onResult(msg, r == nil or r == true or r == SUCCESS, r)
     else
         record(msg, "no-api")
-        if msg.box then Compat._NextWhisper(msg.box) end
+        if msg.box then Compat._NextWhisper(msg.box) elseif msg.line or msg.urgent then Compat._NextGuild(msg) end
     end
 end
 
@@ -2184,6 +2218,10 @@ local function queue(msg)
     end
     if msg.channel == "WHISPER" and not msg.now and type(msg.target) == "string" and GuildOS.OnWhisperNotFound then
         return boxWhisper(msg)
+    end
+    if msg.channel == "GUILD" and not msg.now and msg.prefix == GuildOS.PREFIX then
+        if msg.prio == "ALERT" then return urgentGuild(msg) end
+        return lineGuild(msg)
     end
     send(msg)
 end

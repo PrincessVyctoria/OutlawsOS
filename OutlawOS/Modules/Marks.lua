@@ -64,7 +64,8 @@ M.EARN = { rec = 50, recWait = 7, recWeek = 3, gradMentee = 40, craft = 20, craf
 M.EARN2 = { rec = 100, recWeek = 3, gradMentee = 125, craft = 50, craftWeek = 5, bankMax = 1000, bankPer = 100, bankGoldPer = 10, ladder = { 500, 250, 100 }, cheer = 10, cheerDay = 3 }
 M.SK_MS2 = { sk3 = { 3, 50 }, sk7 = { 7, 125 }, sk14 = { 14, 250 }, sk30 = { 30, 500 } }
 M.BACK_MARKS2, M.DAILY_MARKS = 500, 25
-M.EARN_PRE = { xmas = true, raid = true, chd = true, chw = true, chm = true, chg = true, rfc = true, bday = true, bbc = true, day = true, spin = true, spinx = true, dgn = true, sk = true, back = true, rec = true, grad = true, craft = true, bank = true, lad = true }
+M.EARN_PRE = { xmas = true, raid = true, chd = true, chw = true, chm = true, chg = true, rfc = true, bday = true, bbc = true, day = true, spin = true, spinx = true, dgn = true, sk = true, back = true, rec = true, grad = true, craft = true, bank = true, lad = true, pet = true }
+M.PET_MARKS, M.PET_DAY = 10, 3
 M.BOUNTY_PAY, M.BOUNTY_SLOTS = 10, 10      -- the first ten members to clear it get M.BOUNTY_PAY Marks each (the older amount; see M.BountyPay)
 M.BOUNTY_PAY2 = 100                        -- ... and 100 each from M.ODDS2_FROM on
 M.BOUNTY_PAY3, M.BOUNTY_PAY3_FROM = 25, 1797563100      -- ... and 25 each from 17 Dec 22:05 ET (the price of posting stays 100); earlier claims keep what they paid
@@ -739,7 +740,7 @@ local function clean(e)
     if e.tf == true or e.tf == 1 then o.tf = true end
     o.it, o.arg = clip(e.it, 24), clip(e.arg, 40)
     o.to, o.note, o.pool = clip(e.to, 24), clip(e.note, M.NOTE_MAX), clip(e.pool, 40)
-    o.c, o.dg, o.text, o.b = clip(e.c, 32), clip(e.dg, 40), clip(e.text, 60), clip(e.b, 48)
+    o.c, o.dg, o.text, o.b = clip(e.c, 48), clip(e.dg, 40), clip(e.text, 60), clip(e.b, 48)
     o.pid, o.fr, o.from, o.sw = clip(e.pid, 40), clip(e.fr, 24), clip(e.from, 24), clip(e.sw, 24)
     o.tgt = int(e.tgt, 1, 5000)
     if e.al then o.al = true end
@@ -1328,6 +1329,9 @@ function M:_Build(sliced)
                         elseif pre == "rec" then
                             local n = a.earnWk[w .. ":rec"] or 0
                             if e.c == "rec" and e.amt == EV.rec and rf and rf ~= f and n < EV.recWeek then okc = true; a.earnWk[w .. ":rec"] = n + 1 end
+                        elseif pre == "pet" then
+                            local n = a.earnWk["d" .. day .. ":pet"] or 0
+                            if e.c == "pet" and e.amt == M.PET_MARKS and e.arg == tostring(day) and rf and rf ~= f and n < M.PET_DAY then okc = true; a.earnWk["d" .. day .. ":pet"] = n + 1 end
                         elseif pre == "grad" then
                             okc = (e.c == "grad" and e.arg == "mentee" and e.amt == EV.gradMentee and rf and rf ~= f) and true or false
                         elseif pre == "craft" then
@@ -2170,6 +2174,23 @@ function M:OptRGB(name, slot)
     return o and o.c or nil, v
 end
 
+function M:PetPays(foe)
+    local f, rf = self:MyFam(), self:Fam(foe)
+    if not (f and rf) or f == rf then return false end
+    local a, day = self:Calc().fam[f], tostring(dy(now()))
+    if not a then return true end
+    return (a.earnWk["d" .. day .. ":pet"] or 0) < M.PET_DAY and not a.earned["pet|" .. day .. "|" .. tostring(rf)]
+end
+function M:PetWin(foe)
+    if not self:PetPays(foe) then return false end
+    return self:Append({ k = "claim", c = "pet", amt = M.PET_MARKS, arg = tostring(dy(now())), to = foe }) and true or false
+end
+
+function M.GrantText(amt, why)
+    why = type(why) == "string" and why:gsub("^%s+", ""):gsub("[%s%.]+$", "") or ""
+    return "[OutlawOS] Marks received: +" .. amt .. "." .. (why ~= "" and (" Reason: " .. why .. (why:match("[!%?]$") and "" or ".")) or "") .. " (Automated message)"
+end
+
 -- Table games: how much more I can lose this Marks week, and the payment when I lose.
 function M:GambleLeft()
     local f = self:MyFam()
@@ -2345,10 +2366,10 @@ function M:Grant(name, amt, why)
     list[#list + 1] = { id = top + 1, at = now(), amt = amt, why = clip(why, 40) or "Officer grant", by = me() }
     all[f] = list
     local e = E()
-    if not (e and e:SetShared("marksgrant", all)) then return false, "Could not save." end
+    if not (e and e:SetShared("marksgrant", all, "ALERT")) then return false, "Could not save." end
     self:Dirty()
     self:AdminLog("Granted " .. amt .. " Marks to " .. m.name .. (why and why ~= "" and (": " .. why) or ""))
-    pcall(SendChatMessage, "You were granted " .. amt .. " Marks in OutlawOS" .. (why and why ~= "" and (": " .. why) or "") .. ".", "WHISPER", nil, m.name)
+    pcall(SendChatMessage, M.GrantText( amt , why) , "WHISPER", nil, m.name)
     return true, m.name
 end
 
@@ -2435,6 +2456,7 @@ local function describe(e)
         if pre == "spin" then return "Lucky Draw: won " .. e.amt .. " (+" .. e.amt .. ")" end
         if pre == "spinx" then return "Lucky Draw extra spin: won " .. e.amt .. " (+" .. e.amt .. ")" end
         if pre == "raid" then return "Raid: signed up early and was there" .. (e.note and (" - " .. e.note) or "") .. " (+" .. e.amt .. ")" end
+        if pre == "pet" then return "Pet battle won" .. (e.to and (" against " .. tostring(e.to)) or "") .. " (+" .. e.amt .. ")" end
         if pre == "dgn" then return "Free extra spin: a dungeon with guildmates" end
         if pre == "bbc" then return "Bounty Board clear: a free crate" end
         if pre == "rfc" then return "Raffle entry: a free Plain crate" end

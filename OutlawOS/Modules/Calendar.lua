@@ -705,10 +705,11 @@ local function validNew(title, when, kind, shareAlliance)
     return title, when
 end
 
-function Calendar:Create(title, when, size, note, kind, shareAlliance, extra)
+function Calendar:Create(title, when, size, note, kind, shareAlliance, extra, id)
     title, when = validNew(title, when, kind, shareAlliance)
     if not title then return end
     local e = newEvent(title, when, size, note, kind, shareAlliance, extra)
+    e.id = id or e.id
     self:_Add(e)
     if GuildOS.Aux then pcall(GuildOS.Aux.Ex, GuildOS.Aux, e) end
     self:Refresh()
@@ -797,6 +798,7 @@ function Calendar._Occurrences(rule, first, fromT, toT, cap)
 end
 
 local function occurrenceId(sid, ts) return sid .. ":" .. date("%Y%m%d", ts) end
+Calendar.OccurrenceId = occurrenceId
 
 -- A series' rule, cleaned like anything off the guild channel, or nil.
 local function cleanSeries(s)
@@ -832,15 +834,15 @@ end
 
 -- An officer's event that repeats: `rep` one of REPEATS. "none" is an ordinary event. Returns how
 -- many dates were created, nil when nothing could be.
-function Calendar:CreateSeries(title, when, size, note, kind, shareAlliance, rep, extra)
+function Calendar:CreateSeries(title, when, size, note, kind, shareAlliance, rep, extra, id)
     if not knownRep(rep) then
-        return self:Create(title, when, size, note, kind, shareAlliance, extra) and 1 or nil
+        return self:Create(title, when, size, note, kind, shareAlliance, extra, id) and 1 or nil
     end
     title, when = validNew(title, when, kind, shareAlliance)
     if not title then return nil end
     local t = date("*t", when)
     local template = newEvent(title, when, size, note, kind, shareAlliance, extra)
-    template.series = { id = newId(), rep = rep, first = when, hour = t.hour, min = t.min }
+    template.series = { id = id or newId(), rep = rep, first = when, hour = t.hour, min = t.min }
     local n = self:_FillSeries(template, GetServerTime())
     self:Refresh()
     return n

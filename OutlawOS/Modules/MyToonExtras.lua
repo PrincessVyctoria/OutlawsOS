@@ -1947,7 +1947,13 @@ function MySpecs.BuildArtPage(panel, x)
     local P = GuildOS.MarksPanel
     if P and P.OpenCustomize then GuildOS:SafeCall(function() P:OpenCustomize() end) else GuildOS:Print("The Marks window is not ready yet.") end
   end)
-  tip(custBtn, "Customize Profile", "Change what you wear on your profile: effects, colours, titles, mascot and the rest. Shows only what you own.")
+  local petBtn
+  if GuildOS.PetsPage then
+    petBtn = btn(hero, 110, 30, "ld_btn_gold", "My Pets", 15)
+    petBtn:SetScript("OnClick", function() if GuildOS.PetsPage.open then GuildOS.PetsPage.open() end end)
+    tip(petBtn, "My Pets", "Your collection, stats, evolutions and names. Practice, or pick a pet to keep you company.")
+  end
+  tip(custBtn, "Customize Profile", "Change what you wear on your profile: effects, colours, titles, mascot and the rest. Shows only what you own. Drag your mascot to move it.")
 
   ---------------- Readiness and Standing ----------------
   local ready = card("Readiness", "Interface\\Icons\\INV_Helmet_03")
@@ -2124,6 +2130,7 @@ function MySpecs.BuildArtPage(panel, x)
     L2.bountyV:ClearAllPoints(); L2.bountyV:SetPoint("TOPLEFT", L2.bountyL, "BOTTOMLEFT", 0, -8)
     L2.howBtn:ClearAllPoints(); L2.howBtn:SetPoint("BOTTOMRIGHT", L2.hero, "BOTTOMRIGHT", -20, 18)
     custBtn:ClearAllPoints(); custBtn:SetPoint("RIGHT", L2.howBtn, "LEFT", -10, 0)
+    if petBtn then L2.petBtn = petBtn; GuildOS.PetsPage.open = function() GuildOS:SafeCall(function() GuildOS.PetsPage:Open(panel, L2) end) end end
     if GuildOS.Keepsakes and not L2.colWired then
       L2.colWired = true
       L2.colBtn:SetScript("OnClick", function() GuildOS:SafeCall(function() GuildOS.Keepsakes:ToggleInMyToon(panel, L2) end) end)
@@ -2886,8 +2893,9 @@ function MySpecs.BuildArtPage(panel, x)
         local W = panel:GetWidth() or 1600
         local hw = W - 24
         local on = H >= 860
-        if K.view and K.view.root and K.view.root:IsShown() then keep:Hide() return end   -- the collection is open: it has its own count
+        if ( K.view and K.view.root and K.view.root:IsShown()) or (GuildOS.PetsPage and GuildOS.PetsPage:IsOpen()) then keep:Hide(); if GuildOS.PetsPage and GuildOS.PetsPage.strip then GuildOS.PetsPage.strip:Hide() end return end   -- the collection is open: it has its own count
         keep:SetShown(on)
+        if not on and GuildOS.PetsPage and GuildOS.PetsPage.strip then GuildOS.PetsPage.strip:Hide() end
         local colBtn = L2.colBtn
         if not on then
           if colBtn:GetParent() ~= hero then
@@ -2896,18 +2904,29 @@ function MySpecs.BuildArtPage(panel, x)
           return
         end
         keep:ClearAllPoints()
-        keep:SetPoint("TOPLEFT", hero, "BOTTOMLEFT", 0, -10); keep:SetPoint("TOPRIGHT", hero, "BOTTOMRIGHT", 0, -10)
+        keep:SetPoint("TOPLEFT", hero, "BOTTOMLEFT", 0, -10)
+        local V = GuildOS.PetsPage
+        local split = V and hw >= 1480
+        if split and not V.strip then V:Strip(card, T, btn, { 0.93, 0.76, 0.42 }, SOFT) end
+        if V and V.strip then V.strip:SetShown(split) end
+        if split then
+          keep:SetWidth(math.floor((hw - 12) * 0.495))
+          V.strip:ClearAllPoints(); V.strip:SetPoint("TOPLEFT", keep, "TOPRIGHT", 12, 0); V.strip:SetPoint("TOPRIGHT", hero, "BOTTOMRIGHT", 0, -10)
+          V:LayStrip(hw - 12 - math.floor((hw - 12) * 0.495)); V:PaintStrip()
+        else keep:SetPoint("TOPRIGHT", hero, "BOTTOMRIGHT", 0, -10) end
         L2.ready:ClearAllPoints(); L2.ready:SetPoint("TOPLEFT", keep, "BOTTOMLEFT", 0, -10); L2.ready:SetHeight(236)
-        L2.stand:ClearAllPoints(); L2.stand:SetPoint("TOPLEFT", L2.ready, "TOPRIGHT", 12, 0); L2.stand:SetPoint("TOPRIGHT", keep, "BOTTOMRIGHT", 0, -10); L2.stand:SetHeight(236)
+        L2.stand:ClearAllPoints(); L2.stand:SetPoint("TOPLEFT", L2.ready, "TOPRIGHT", 12, 0); L2.stand:SetPoint("RIGHT", hero, "RIGHT", 0, 0); L2.stand:SetHeight(236)
         if colBtn:GetParent() ~= keep then colBtn:SetParent(keep) end
-        colBtn:SetSize(270, 34); colBtn:ClearAllPoints(); colBtn:SetPoint("RIGHT", keep, "RIGHT", -22, 0)
+        colBtn:SetSize(split and 232 or 270, 34); colBtn:ClearAllPoints(); colBtn:SetPoint("RIGHT", keep, "RIGHT", -22, 0)
         colBtn:SetFrameLevel(keep:GetFrameLevel() + 3)
-        local x0 = math.floor(hw * 0.25)
+        local x0 = split and 300 or math.floor(hw * 0.25)
+        local pitch = split and 72 or 82
         for i, b in ipairs(slots) do
-          b:ClearAllPoints(); b:SetPoint("LEFT", keep, "LEFT", x0 + (i - 1) * 82, 0)
+          b:ClearAllPoints(); b:SetPoint("LEFT", keep, "LEFT", x0 + (i - 1) * pitch, 0)
           b:SetFrameLevel(keep:GetFrameLevel() + 2)
         end
         local lx = x0 + 4 * 82 + 36
+        llabel:SetShown(not split); lname:SetShown(not split); ldate:SetShown(not split)
         llabel:ClearAllPoints(); llabel:SetPoint("TOPLEFT", keep, "TOPLEFT", lx, -16)
         lname:ClearAllPoints(); lname:SetPoint("TOPLEFT", llabel, "BOTTOMLEFT", 0, -4); lname:SetWidth(math.max(120, hw - lx - 320))
         ldate:ClearAllPoints(); ldate:SetPoint("TOPLEFT", lname, "BOTTOMLEFT", 0, -4)
@@ -2917,6 +2936,12 @@ function MySpecs.BuildArtPage(panel, x)
       paintArt = function()
         p0()
         pcall(keepLayout)
+        local pb, cb = L2.petBtn, L2.colBtn
+        if pb then
+          pb:ClearAllPoints()
+          if cb and cb:GetParent() == hero then pb:SetPoint("LEFT", cb, "RIGHT", 10, 0) else pb:SetPoint("LEFT", Wd.rank, "RIGHT", 28, 0) end
+          pb:SetShown(not (GuildOS.PetsPage.strip and GuildOS.PetsPage.strip:IsShown()))
+        end
         pcall(keepPaint)
       end
     end)

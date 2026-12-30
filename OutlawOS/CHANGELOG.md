@@ -1,3 +1,12 @@
+## 2.46.15 (30 Dec 2026) — Outlaw Pets, raids from Discord
+
+- **Do this:** restart WoW fully after updating (new files and art).
+- **Outlaw Pets:** a free first pet (cat, crow or turtle), 16 pets to raise to level 30, evolutions, pet battles with guildmates and practice battles, a companion on the OutlawOS window and the My Pets page (`/pets`).
+- **Raids from Discord:** a raid made with `/createraid` joins the calendar when an officer logs in on the bot's PC, and the reactions under the post fill its sign-up. Several officers can bring in the same list: a raid is added once, a deleted one stays deleted, an answer given in OutlawOS wins, and a leader's own changes stay.
+- **Pet previews:** `/petpreview` (or `/pp`) opens a menu of the pet pop-ups and screens. The companion preview works without owning a pet.
+- **First pet pop-up:** the line about each pet shows again.
+- Also in 2.46.07 to 2.46.14: Marks from an officer show up sooner, gifted crates that did not open work again, the guild bank sync is lighter, and the mascot on My Toon can be dragged anywhere.
+
 ## 2.46.06 (30 Dec 2026) — No more "No player named" flood
 
 - **Chat flood:** when somebody logged off while OutlawOS was still sending them something big, the game printed "No player named..." for every part of it, up to hundreds of lines. Those lines are hidden now, however long the message waited its turn.

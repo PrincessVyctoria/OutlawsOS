@@ -1220,6 +1220,7 @@ do
             root:CreateButton(mine and "OutlawOS: Invite to my table" or "OutlawOS: Sit down at a table", function() T:Invite(name) end)
         end)
     end
+    T.MenuTags, T.Guildmate = MENU_TAGS, guildmate
     if Menu and Menu.ModifyMenu then for _, tag in ipairs(MENU_TAGS) do pcall(Menu.ModifyMenu, tag, addLine) end end
 end
 

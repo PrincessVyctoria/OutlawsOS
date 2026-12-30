@@ -1,0 +1,147 @@
+-- UI/PetNews.lua: other people's pets. The showcase each member shares (it travels with their keepsake pins), the pet on a
+-- member's card, and the pop-up when somebody's pet evolves.
+local GuildOS = _G.GuildOS
+local P, B, V = GuildOS and GuildOS.Pets, GuildOS and GuildOS.PetBattle, GuildOS and GuildOS.PetsPage
+if not (P and B and V) then return end
+local N = {}
+GuildOS.PetNews = N
+
+local MEDIA = "Interface\\AddOns\\OutlawOS\\Media\\Pets\\"
+local MAX = P.SHOW_MAX
+local floor, min, max = math.floor, math.min, math.max
+local function K() return GuildOS.Keepsakes end
+local function now() return GetTime and GetTime() or 0 end
+local function txt(...) return GuildOS.MarksPanel.txt(...) end
+
+
+
+
+function N:Mine()
+    local d, out = P:DB(), {}
+    if not d then return out end
+    for _, id in ipairs(type(d.show) == "table" and d.show or {}) do
+        local o = d.own[id]
+        if o and #out < MAX then out[#out + 1] = table.concat({ id, P.LevelOf(o.x), o.f and 1 or 0, o.n or "" }, ":") end
+    end
+    return out
+end
+local function read(list)
+    local out, seen = {}, {}
+    for i = 1, type(list) == "table" and min(#list, MAX) or 0 do
+        local id, lv, f, n = tostring(list[i]):match("^(%l+):(%d+):([01]):(.*)$")
+        lv = tonumber(lv)
+        if id and P.SPECIES[id] and not seen[id] and lv >= 1 and lv <= P.MAX_LEVEL then seen[id] = true; out[#out + 1] = { id = id, lv = lv, f = f == "1" or nil, name = P.CleanName(n) or P.NameOf(id, lv) } end
+    end
+    return out
+end
+
+function N:Clean(list)
+    local out = {}
+    for i, e in ipairs(read(list)) do out[i] = table.concat({ e.id, e.lv, e.f and 1 or 0, e.name ~= P.NameOf(e.id, e.lv) and e.name or "" }, ":") end
+    return #out > 0 and out or nil
+end
+function N:Of(name)
+    local k = K()
+    name = type(name) == "string" and name:match("^([^-]+)") or nil
+    if not (k and name) then return {} end
+    if name:lower() == (k.me() or ""):lower() then return read(self:Mine()) end
+    local seen = k:SeenPins()
+    local r = seen[name:lower()]
+    if not (r and r.pets) and k.Family then for n in pairs(k:Family(name).shorts) do if seen[n] and seen[n].pets then r = seen[n] break end end end
+    return read(r and r.pets)
+end
+function N:Changed() local k = K(); if k and k.PublishPinsSoon then k:PublishPinsSoon() end end
+
+function N:Hides(who, card)
+    if card then return #self:Of(who) > 0 end
+    local d = P:DB()
+    return d and d.pal and d.own[d.pal] and true or false
+end
+
+
+
+
+function N:Card(f, name)
+    local list = self:Of(name)
+    local b = f.pet
+    if #list == 0 then if b then b:Hide() end return end
+    if not b then
+        b = CreateFrame("Button", nil, f); f.pet = b
+        b:SetSize(104, 104); b:SetPoint("BOTTOMLEFT", 426, 172); b:SetFrameLevel(f:GetFrameLevel() + 12)
+        b.shadow = b:CreateTexture(nil, "BACKGROUND"); b.shadow:SetTexture(MEDIA .. "bits"); b.shadow:SetTexCoord(0.502, 0.748, 0.504, 0.996); b.shadow:SetSize(76, 18); b.shadow:SetPoint("CENTER", b, "BOTTOM", 0, 7)
+        b.tex = b:CreateTexture(nil, "ARTWORK")
+        b:SetScript("OnEnter", function()
+            if not GameTooltip then return end
+            GameTooltip:SetOwner(b, "ANCHOR_TOP"); GameTooltip:SetText("Pet Showcase", 1, 0.84, 0.47)
+            for _, e in ipairs(b.list) do GameTooltip:AddDoubleLine(e.name, (e.f and "Founder's " or "") .. P.NameOf(e.id, e.lv) .. ", " .. e.lv, 1, 1, 1, 0.75, 0.78, 0.85) end
+            GameTooltip:Show(); B.Put(b.tex, b, b.key, 3, 52, 97, 104, false)
+        end)
+        b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end; B.Put(b.tex, b, b.key, 1, 52, 97, 104, false) end)
+        b:SetScript("OnHide", function() b.tex:SetTexture(nil) end)
+        b:SetScript("OnShow", function() b.tex:SetTexture(MEDIA .. "pet_" .. b.key) end)
+    end
+    b.list, b.key = list, B.Sheet(list[1].id, list[1].lv)
+    b:Show(); b.tex:SetTexture(MEDIA .. "pet_" .. b.key); B.Put(b.tex, b, b.key, 1, 52, 97, 104, false)
+end
+
+
+
+
+
+local GAP, STAY, PER, KEEP = 60, 6, 3600, 600
+local wait, last, from = {}, -999, {}
+function N:Tell(id, lv)
+    local S = GuildOS.SyncService
+    if S then pcall(S.Publish, S, "keepsake", "evo", { k = id, l = lv }, { priority = "NORMAL" }) end
+    self:Changed()
+end
+function N:Heard(sender, d)
+    if type(d) ~= "table" or not P.SPECIES[d.k] or type(d.l) ~= "number" or d.l > P.MAX_LEVEL or P.Stage(d.k, d.l) < 2 then return end
+    if (GuildOS.db.settings or {}).petNoEvoNews then return end
+    local who, t = tostring(sender):match("^([^-]+)"), now()
+    if not who or (from[who] and t - from[who] < PER) then return end
+    from[who] = t
+    if #wait < 20 then wait[#wait + 1] = { who = who, id = d.k, lv = d.l, at = t } end
+    self:Next()
+end
+local function busy() return (InCombatLockdown and InCombatLockdown()) or (IsInInstance and IsInInstance()) or B.s ~= nil end
+function N:Next()
+    if self.due or #wait == 0 then return end
+    local t = now()
+    local d = max(0.1, last + GAP - t)
+    if busy() then d = max(d, 20) end
+    if d > 0.2 then self.due = true; GuildOS.Compat.After(d, function() self.due = nil; self:Next() end); return end
+    for i = #wait, 1, -1 do if t - wait[i].at > KEEP then table.remove(wait, i) end end
+    if #wait == 0 then return end
+    last = t
+    local e, more = wait[1], #wait - 1
+    for i = #wait, 1, -1 do wait[i] = nil end
+    self:Pop(e, more)
+end
+function N:Pop(e, more)
+    local f = self.f
+    if not f then
+        f = CreateFrame("Button", nil, UIParent); self.f = f
+        f:SetSize(520, 112); f:SetPoint("TOP", 0, -150); f:SetFrameStrata("HIGH")
+        f.face = f:CreateTexture(nil, "BACKGROUND", nil, 1); f.face:SetPoint("CENTER", f, "TOPLEFT", 57, -57)
+        f.back = f:CreateTexture(nil, "BACKGROUND"); f.back:SetPoint("CENTER", f.face); f.back:SetSize(84, 84); f.back:SetColorTexture(0.10, 0.08, 0.20, 1)
+        if f.CreateMaskTexture then local mk = f:CreateMaskTexture(); mk:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE"); mk:SetPoint("CENTER", f.face); mk:SetSize(86, 86); if f.face.AddMaskTexture then f.face:AddMaskTexture(mk); f.back:AddMaskTexture(mk); f.round = true end end
+        f.art = f:CreateTexture(nil, "ARTWORK"); f.art:SetAllPoints()
+        f.t = txt(f, 19, { 1, 0.84, 0.47 }, "CENTER", true); f.t:SetPoint("CENTER", f, "TOPLEFT", 302, -46); f.t:SetWidth(380)
+        f.s = txt(f, 14, { 0.90, 0.88, 0.95 }, "CENTER"); f.s:SetPoint("TOP", f.t, "BOTTOM", 0, -4); f.s:SetWidth(380)
+        f:SetScript("OnClick", function() f:Hide() end)
+        f:SetScript("OnHide", function() f.art:SetTexture(nil); f.face:SetTexture(nil); f:SetScript("OnUpdate", nil) end)
+    end
+    f.art:SetTexture(MEDIA .. "pg_banner")
+    local st = P.Stage(e.id, e.lv)
+    local new = P.SPECIES[e.id][2][st]
+    V.Face(f.face, e.id .. st, f.round and 86 or 58)
+    f.t:SetText(e.who .. "'s " .. P.SPECIES[e.id][2][st - 1]); f.s:SetText("is evolving into " .. new .. "!" .. (more > 0 and ("  (and " .. more .. " more)") or ""))
+    local t = 0
+    f:SetAlpha(0); f:Show()
+    f:SetScript("OnUpdate", function(_, el)
+        t = t + el
+        f:SetAlpha(max(0, min(1, t * 3, (STAY - t) * 2)))
+        if t >= STAY then f:Hide() end
+    end)
+end

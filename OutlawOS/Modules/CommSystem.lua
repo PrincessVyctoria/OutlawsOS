@@ -253,12 +253,18 @@ function CommSystem:_SendEncoded(encoded, target, priority, now)
         -- Multi-chunk: prefix each with "M:msgId:chunkIndex:totalChunks:"
         local msgId = string.format("%X", math.random(0, 0xFFFF))
         local totalChunks = math.ceil(len / self.CHUNK_SIZE)
+
+        self._lane = self._lane or {}
+        local lane, t0 = target or priority or "BULK", GetTime()
+        local from = math.max(t0, self._lane[lane] or 0)
+        if target and from <= t0 then for k, at in pairs(self._lane) do if at < t0 then self._lane[k] = nil end end end
+        self._lane[lane] = from + totalChunks * 0.1
         for i = 1, totalChunks do
             local startPos = (i - 1) * self.CHUNK_SIZE + 1
             local endPos = math.min(i * self.CHUNK_SIZE, len)
             local chunk = encoded:sub(startPos, endPos)
             local header = string.format("M:%s:%d:%d:", msgId, i, totalChunks)
-            C_Timer.After((i - 1) * 0.1, function()
+            C_Timer.After(from - t0 +(i - 1) * 0.1, function()
                 self:SendRaw(header .. chunk, target, priority)
             end)
         end
@@ -295,6 +301,8 @@ function CommSystem:SendRaw(msg, target, priority, now)
         GuildOS.Compat.SendAddonMessage(GuildOS.PREFIX, msg, "GUILD", nil, now and "ALERT" or priority or "BULK")
     end
 end
+
+CommSystem.PART_WAIT, CommSystem.PART_MAX = 150, 900
 
 ----------------------------------------------------------------------
 -- Limits on what can arrive (a whisper can come from anyone)
@@ -383,17 +391,23 @@ function CommSystem:OnMessageReceived(msg, channel, sender)
                 if guild or open >= self.MAX_OPEN or not (GuildOS.LoginSync and GuildOS.LoginSync:IsGuildmateWhisper(sender)) then return end
             end
             self.openBySender[slot] = open + 1
-            local started = { chunks = {}, total = total, received = 0, bytes = 0, slot = slot }
+            local started = { chunks = {}, total = total, received = 0, bytes = 0, slot = slot, born = GetTime(), last = GetTime() }
             self.pendingMessages[key] = started
             -- Timeout: clean up after 30s. Still waiting then, a chunk was lost: counted, not
             -- silent (issue #312). A finished message has left the table already.
-            C_Timer.After(30, function()
-                if self.pendingMessages[key] == started then
+            local function look()
+                if self.pendingMessages[key] ~= started then return end
+                local t = GetTime()
+                local quiet, limit = t - started.last, guild and self.PART_WAIT or 30
+                if quiet < limit and t - started.born < (guild and self.PART_MAX or 120) then
+                    C_Timer.After(limit - quiet + 0.1, look)
+                    return
+                end
                     self.pendingMessages[key] = nil
                     self:_ReleaseOpen(started.slot)
                     self:_CountPayload(sender, "dropped", "chunks")
                 end
-            end)
+            C_Timer.After(guild and self.PART_WAIT or 30, look)
         end
 
         local pending = self.pendingMessages[key]
@@ -407,6 +421,7 @@ function CommSystem:OnMessageReceived(msg, channel, sender)
                 return
             end
             pending.chunks[idx] = chunkData
+            pending.last = GetTime()
             pending.received = pending.received + 1
         end
 

@@ -420,7 +420,7 @@ end
 local MATRIARCH_LINE = "The Matriarch has arrived."
 -- TESTING switch: true keeps the Guild Master's login from being sent to the guild, so nobody sees the banner while
 -- the addon is being tested. Her own client still shows it. Ship false (the login goes out to the guild).
-EKO.QUIET_MATRIARCH = false   -- ON again (Dec 15) at the Guild Master's request; set true to hold it back (that wins over /eko matriarch on). /eko matriarch off holds it back on her client
+EKO.QUIET_MATRIARCH = true   -- ON again (Dec 15) at the Guild Master's request; set true to hold it back (that wins over /eko matriarch on). /eko matriarch off holds it back on her client
 EKO.MATRIARCH_COOLDOWN = 3600 -- seconds: nobody is sent, or shown, her login again within this long (a disconnect must not spam the guild)
 -- Is her login announcement held back? /eko matriarch (saved on this client) wins over the switch above.
 function EKO:MatriarchQuiet()
@@ -4553,6 +4553,24 @@ end
 EKO.SharedMerge = EKO.SharedMerge or {}
 EKO.SharedMerge.raffleweeks = function(mine, theirs) return rwUnion(mine, theirs) end
 
+EKO.SharedMerge.marksgrant = function(mine, theirs)
+    local out = {}
+    for _, src in ipairs({ theirs, mine }) do
+        for f, list in pairs(src) do
+            if type(list) == "table" then
+                local to = out[f] or {}
+                out[f] = to
+                for _, x in ipairs(list) do
+                    local have = type(x) ~= "table"
+                    for _, y in ipairs(to) do if have or (y.id == x.id and y.at == x.at and y.amt == x.amt and y.by == x.by) then have = true; break end end
+                    if not have then to[#to + 1] = x end
+                end
+            end
+        end
+    end
+    return out
+end
+
 function EKO:RaffleWeeksData()
     local d = shared("raffleweeks")
     return type(d) == "table" and d or { e = {}, x = {} }
@@ -4651,6 +4669,7 @@ if GuildOS.SyncService then
             if ok and type(m) == "table" then data = m end
         end
         db.shared[d.kind] = { rev = d.rev, by = d.by or sender, data = data }
+        if GuildOS.Marks and (d.kind == "marksgrant" or d.kind == "marksvoid" or d.kind == "marksvpaid") then GuildOS.Marks:DirtyLater(true) end
         refreshSoon()
     end)
 end

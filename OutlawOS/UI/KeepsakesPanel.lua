@@ -484,6 +484,7 @@ function K:ToggleInMyToon(panel, L2)
     if L2.hero then L2.hero:SetShown(not open) end
     if open then
         if L2.keep then L2.keep:Hide() end
+        if GuildOS.PetsPage and GuildOS.PetsPage.strip then GuildOS.PetsPage.strip:Hide() end
     end
     r:SetShown(open)
     if not open and MySpecs_ArtPaint then pcall(MySpecs_ArtPaint) end

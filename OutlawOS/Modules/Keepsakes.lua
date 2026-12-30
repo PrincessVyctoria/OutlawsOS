@@ -946,8 +946,12 @@ function K:PublishPins(to)   -- `to` (2.46.01): whispered to that asker
     local pins = {}
     for _, id in ipairs(self:Pins()) do if K.BY_ID[id] then pins[#pins + 1] = id end end
     if not to then self.lastPub = GetTime and GetTime() or 0 end
-    S:Publish(SYNC, "pins", { pins = pins }, { priority = "BULK", target = to })
+    local PN = GuildOS.PetNews
+    local pets = PN and PN:Mine()
+    S:Publish(SYNC, "pins", { pins = pins, pets = pets and #pets > 0 and pets or nil }, { priority = "BULK", target = to })
 end
+
+function K:HasShow() return #self:Pins() > 0 or (GuildOS.PetNews and #GuildOS.PetNews:Mine() > 0) or false end
 function K:PublishPinsSoon()
     if self.pubPending then return end
     self.pubPending = true
@@ -994,7 +998,7 @@ function K:OnSync(env, sender)
     end
     if env.act == "pull" and type(env.data) == "table" and env.data.w == 1 and GuildOS.LoginSync and GuildOS.LoginSync:CanDirect() then
         C_Timer.After(3 + math.random() * 15, function()
-            if #self:Pins() > 0 then pcall(self.PublishPins, self, sender) end
+            if self:HasShow()  then pcall(self.PublishPins, self, sender) end
             pcall(self.PublishEggs, self, sender)
         end)
         return
@@ -1005,7 +1009,7 @@ function K:OnSync(env, sender)
             C_Timer.After(3 + math.random() * 20, function() pcall(self.PublishEggs, self) end)
         end
         -- answer only with something to show, and not twice in a minute
-        if #self:Pins() == 0 then return end
+        if not self:HasShow()  then return end
         if (GetTime() - (self.lastPub or -999)) < 60 then return end
         C_Timer.After(2 + math.random() * 10, function()
             if (GetTime() - (self.lastPub or -999)) >= 60 then pcall(self.PublishPins, self) end
@@ -1034,12 +1038,13 @@ function K:OnSync(env, sender)
         end)
         return
     end
+    if env.act == "evo" then if GuildOS.PetNews then GuildOS.PetNews:Heard(sender, env.data) end return end
     if env.act ~= "pins" or type(env.data) ~= "table" or type(env.data.pins) ~= "table" then return end
     local pins = {}
     for _, id in ipairs(env.data.pins) do
         if type(id) == "string" and K.BY_ID[id] and #pins < K.MAX_PINS then pins[#pins + 1] = id end
     end
-    self:SeenPins()[who] = { pins = pins, at = now() }
+    self:SeenPins()[who] = { pins = pins, pets = GuildOS.PetNews and GuildOS.PetNews:Clean(env.data.pets) or nil, at = now() }
     if K.onPins then pcall(K.onPins, who) end
 end
 
@@ -1186,7 +1191,7 @@ function K:Initialize()
         S:On(SYNC, function(env, sender) pcall(K.OnSync, K, env, sender) end)
         -- say what I have pinned, and ask who else has a Showcase
         C_Timer.After(25 + math.random() * 20, function()
-            if #K:Pins() > 0 then pcall(K.PublishPins, K) end
+            if K:HasShow()  then pcall(K.PublishPins, K) end
             pcall(K.PublishEggs, K)
             pcall(S.Publish, S, SYNC, "pull", { w = GuildOS.LoginSync and GuildOS.LoginSync:CanDirect() and 1 or nil }, { priority = "BULK" })
         end)
