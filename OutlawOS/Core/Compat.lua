@@ -2079,7 +2079,10 @@ end
 local function hold(msg)
     local held = Compat._held
     -- ponytail: past the cap the oldest message goes; sync re-broadcasts anyway.
-    if #held >= Compat.HELD_MAX then table.remove(held, 1) end
+    if #held >= Compat.HELD_MAX then
+        local old = table.remove(held, 1)
+        if old.box then Compat.After(1, function() Compat._NextWhisper(old.box) end) end
+    end
     held[#held + 1] = msg
     if not polling then
         polling = true
@@ -2094,6 +2097,7 @@ local function onResult(msg, didSend, result)
     if didSend or result == SUCCESS then
         -- What has to follow the message, once it is really out (the loot council's /roll, issue #185).
         if msg.onSent then pcall(msg.onSent) end
+        if msg.box then Compat._NextWhisper(msg.box) end
         return
     end
     if result == LOCKDOWN then return hold(msg) end
@@ -2105,6 +2109,53 @@ local function onResult(msg, didSend, result)
         return Compat.After(delay, function() send(msg) end)
     end
     record(msg, result)
+    if msg.box then Compat._NextWhisper(msg.box) end
+end
+
+-- Queued whispers go one at a time for each person, so what is left can be thrown away the moment the game says that
+-- they are gone (2.46.06). Until then the parts of a long answer all went out, to nobody.
+Compat.GONE_FOR, Compat.BOX_STALL = 45, 90   -- seconds nothing is sent to somebody gone; a box that hears nothing starts again
+local boxes, goneTill, listening = {}, {}, false
+function Compat._NextWhisper(box)
+    local msg = box[box.head]
+    if not msg then
+        if boxes[box.key] == box then boxes[box.key] = nil end
+        return
+    end
+    box[box.head] = nil; box.head = box.head + 1; box.at = GetTime()
+    send(msg)
+end
+local function personGone(name)
+    local key = GuildOS.WhisperKeys(name)
+    goneTill[key] = GetTime() + Compat.GONE_FOR
+    for k, box in pairs(boxes) do
+        if k == key or box.short == key then
+            for i = box.head, box.last do box[i] = nil end
+            box.head = box.last + 1
+        end
+    end
+end
+-- Somebody I just heard from is not gone.
+function Compat.WhisperBack(name)
+    if not next(goneTill) then return end
+    local key, short = GuildOS.WhisperKeys(name)
+    goneTill[key] = nil
+    if short then goneTill[short] = nil end
+end
+local function boxWhisper(msg)
+    if not listening then listening = true; GuildOS:OnWhisperNotFound(personGone) end
+    local key, short = GuildOS.WhisperKeys(msg.target)
+    local now, till = GetTime(), goneTill[key] or (short and goneTill[short])
+    if till then
+        if now < till then return end
+        goneTill[key] = nil
+        if short then goneTill[short] = nil end
+    end
+    local box = boxes[key]
+    if not box then box = { key = key, short = short, head = 1, last = 0 }; boxes[key] = box end
+    msg.box, msg.queue = box, msg.queue or (msg.prefix .. " " .. key)
+    box.last = box.last + 1; box[box.last] = msg
+    if not box.at or now - box.at > Compat.BOX_STALL then Compat._NextWhisper(box) end
 end
 
 send = function(msg)
@@ -2117,6 +2168,7 @@ send = function(msg)
         onResult(msg, r == nil or r == true or r == SUCCESS, r)
     else
         record(msg, "no-api")
+        if msg.box then Compat._NextWhisper(msg.box) end
     end
 end
 
@@ -2129,6 +2181,9 @@ local function queue(msg)
     if type(msg.prefix) ~= "string" or msg.prefix == "" or #msg.prefix > 16 or type(msg.text) ~= "string"
         or #msg.text > 255 or type(msg.channel) ~= "string" or not PRIORITIES[msg.prio] then
         return record(msg, "invalid")
+    end
+    if msg.channel == "WHISPER" and not msg.now and type(msg.target) == "string" and GuildOS.OnWhisperNotFound then
+        return boxWhisper(msg)
     end
     send(msg)
 end

@@ -1,3 +1,8 @@
+## 2.46.06 (30 Dec 2026) — No more "No player named" flood
+
+- **Chat flood:** when somebody logged off while OutlawOS was still sending them something big, the game printed "No player named..." for every part of it, up to hundreds of lines. Those lines are hidden now, however long the message waited its turn.
+- OutlawOS stops sending to somebody as soon as the game says they are gone, and starts again when it hears from them. That is less traffic for everybody too.
+
 ## 2.46.05 (30 Dec 2026) — Website link
 
 - **Now page:** the guild's website, ekoutlaws.com, is right under the Discord link. Click the arrow to copy it.

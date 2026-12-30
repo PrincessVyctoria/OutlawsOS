@@ -353,6 +353,7 @@ function CommSystem:OnMessageReceived(msg, channel, sender)
     if sender == myName or sender == GuildOS:GetPlayerKey(myName) then
         return
     end
+    if GuildOS.Compat.WhisperBack then GuildOS.Compat.WhisperBack(sender) end
 
     local encoded
     local prefix = msg:sub(1, 2)

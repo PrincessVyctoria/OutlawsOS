@@ -581,6 +581,8 @@ local function whisperKeys(name)
     return whisperKey(name), short and whisperKey(short) or nil
 end
 
+GuildOS.WhisperKeys = whisperKeys   -- Compat's whisper boxes spell names the same way
+
 local function renew(tried, key, now)
     local till = key and tried[key]
     if not till or now > till then return false end
@@ -629,6 +631,14 @@ function GuildOS:HideWhisperErrors()
         local ok, added = pcall(GuildOS.Compat.AddChatFilter, "CHAT_MSG_SYSTEM", hideNotFound)
         if not ok then whisperFail(added) end
         s.filtered = (ok and added) and true or false
+        -- A whisper can wait in the queue for minutes, so it is noted again as it really leaves (2.46.06: noted only
+        -- when queued, a long answer to somebody who had logged off printed a line for every part of it). Any addon's
+        -- whisper counts: the player typed none of them.
+        if s.filtered and hooksecurefunc and C_ChatInfo and C_ChatInfo.SendAddonMessage then
+            pcall(hooksecurefunc, C_ChatInfo, "SendAddonMessage", function(_, _, dist, target)
+                if target ~= nil and not GuildOS.Compat.IsSecret(dist) and dist == "WHISPER" then GuildOS:NoteWhisper(target) end
+            end)
+        end
     end
     return s.filtered
 end
