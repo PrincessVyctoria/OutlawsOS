@@ -509,8 +509,13 @@ function P:Sync()
     end
     for _, id in ipairs(P.STARTERS) do
         local at = a.opts["mc:" .. id]
-        if at and not d.own[id] then d.own[id] = { x = 0, w = 0, l = 0, at = now() } end
-        if at and (tonumber(at) or P.FOUNDER_UNTIL) < P.FOUNDER_UNTIL then d.own[id].f = true end      -- also when the pet was picked before the purchase was known here
+        -- (one that was traded away stays away: Modules/PetTrade.lua)
+        if at and not d.own[id] and not (type(d.gone) == "table" and d.gone[id]) then
+            d.own[id] = { x = 0, w = 0, l = 0, at = now() }
+            -- 3.00.19: it used to appear without a word, also when the mascot came out of a crate or as a gift
+            if GuildOS.Print then GuildOS:Print("Your " .. P.NameOf(id, 1) .. " mascot from the Shop is a pet too now. Say hello on My Pets!") end
+        end
+        if at and d.own[id] and (tonumber(at) or P.FOUNDER_UNTIL) < P.FOUNDER_UNTIL then d.own[id].f = true end      -- also when the pet was picked before the purchase was known here
     end
 end
 -- The pets guildmates see on my card and in my home. Until somebody picks their own on My Pets: the companion, then the

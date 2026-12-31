@@ -242,12 +242,15 @@ function PAGE.puzzle(f, s)
         text(9 + i, x, 298, 262, done and "Solved!" or (i == 1 and "Worth a treat" or "Worth " .. i .. " treats"), done and GREEN or SOFT, "CENTER")
     end
     mid("Nothing misses and there are no critical hits. Point at a move in the battle to see exactly what it does. Try as often as you like.", 424, 336, 700)
+    for _, g in ipairs(S:Goals()) do
+        if g[1] == "puzzle" then text(14, 0, 416, W - 52, "Solving " .. g[2] .. " is one of this week's 3 goals. All 3 goals together give a free Pet Crate: see Quests on My Pets.", SOFT, "CENTER") end
+    end
     text(13, 0, 394, W - 52, "New puzzles in " .. left((S.Week() + 1) * 604800 - 3 * 86400 - now()) .. ".", SOFT, "CENTER")
 end
 function PAGE.quests(f, s)
-    text(1, 0, 0, 410, "Today", GOLD); text(2, 438, 0, 410, "This week", GOLD)
+    text(1, 0, 0, 410, "Today", GOLD); text(2, 438, 0, 410, "This week: 3 goals", GOLD)
     for i, q in ipairs(S:Quests()) do line(row(f, i, 410), 0, 26 + (i - 1) * 58, 50, q[3], s.day.n[q[1]] or 0, q[2], "A treat and " .. S.QUEST_XP .. " experience") end
-    for i, q in ipairs(S:Goals()) do line(row(f, 3 + i, 410), 438, 26 + (i - 1) * 58, 50, q[3], s.week.n[q[1]] or 0, q[2], "All three: a free Pet Crate") end
+    for i, q in ipairs(S:Goals()) do line(row(f, 3 + i, 410), 438, 26 + (i - 1) * 58, 50, q[3], s.week.n[q[1]] or 0, q[2], "Goal " .. i .. " of 3. Finish all 3 goals for a free Pet Crate") end
     local n, free = S:GoalsDone(), S:FreeCrate()
     go(free and "Open your free Pet Crate" or n >= 3 and "Crate opened" or "Free crate: " .. n .. " of 3 goals", 643, 210, function() A:Close(); GuildOS.PetCrate:Open() end, free)
     text(3, 0, 214, 410, "Experience goes to your companion, or to your best pet. A pet that is behind the others learns 25% faster.", SOFT)

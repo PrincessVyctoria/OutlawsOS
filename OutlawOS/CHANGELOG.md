@@ -1,3 +1,8 @@
+## 3.00.19 (31 Dec 2026) — [Fix] Clearer weekly pet goals
+
+- **The free Pet Crate of the week** comes from finishing all three weekly goals on the Quests page, and solving puzzles is one of them. The page, the Puzzles page and the chat say so now.
+- A mascot from the Shop, a crate or a gift is a pet too. You get a message when it joins you.
+
 ## 3.00.18 (31 Dec 2026) — [Fix] No more hitch after login
 
 - **Smoother after logging in:** checking challenges and new keepsakes could stop the game for about a sixth of a second, half a minute after login and now and then later. That work is spread over many frames now.
