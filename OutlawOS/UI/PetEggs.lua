@@ -131,7 +131,7 @@ function N:Paint()
         f.title:SetText(E.KIND[e.k][1])
         f.sub:SetText(E:Ready(e) and "Something inside wants out." or "It gets warmer with every battle you win and every boss you beat.")
         f.bar:SetWidth(max(1, 360 * p / need)); f.barT:SetText(p .. " of " .. need .. " warmth")
-        f.info:SetText("A guildmate beaten: +" .. E.WARM.win .. ". A dungeon or raid boss: +" .. E.WARM.boss .. ". Practice: +" .. E.WARM.practice .. ", up to " .. E.PRACTICE_DAY .. " a day.\n" .. (e.k == "raid" and "A quarter of all raid eggs hold a legendary." or "Raid eggs can hold a legendary."))
+        f.info:SetText("A guildmate beaten: +" .. E.WARM.win .. ". A dungeon or raid boss: +" .. E.WARM.boss .. ". Practice: +" .. E.WARM.practice .. ", up to " .. E.PRACTICE_DAY .. " a day.\n" .. (e.k == "raid" and "A quarter of all raid eggs hold a legendary. The Three-Headed Pup is only in these." or "Half of these hold a raccoon, a duck or an armadillo. Raid eggs can hold a legendary."))
     else
         f.title:SetText("Your nest is empty"); f.sub:SetText("Dungeon bosses leave an egg " .. E.CHANCE.party .. "% of the time, raid bosses " .. E.CHANCE.raid .. "%.")
         f.info:SetText("An egg hatches into a random pet with a trait and stats of its own.\nYou can have several of the same kind.")
@@ -149,8 +149,8 @@ function N:Tick(el)
         if i > 3 and self.did < i then self.did = i; sound(i == 6 and "level" or "heavy") end
         local shake = o > 1.2 and o < OUT and sin(o * 60) * 3 or 0
         f.egg:ClearAllPoints(); f.egg:SetPoint("BOTTOM", f.area, "TOPLEFT", CX + shake, -(FOOT + 18))
-        f.flash:SetAlpha(max(0, 1 - math.abs(o - OUT) / 0.35) * 0.9)
-        if o > OUT + 0.2 then self.op, self.key, self.t1 = nil, self.new, t; self:Paint(); sound("v_" .. (B.VOICE[self.key] or "cat") .. "_a") end
+        f.flash:SetAlpha(max(0, 1 - math.abs(o - OUT) / 0.3) * 0.7)
+        if o > OUT + 0.75 then self.op, self.key, self.t1 = nil, self.new, t; self:Paint(); sound("v_" .. (B.VOICE[self.key] or "cat") .. "_a") end
         return
     end
     if self.key then

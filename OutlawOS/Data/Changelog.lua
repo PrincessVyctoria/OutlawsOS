@@ -5,15 +5,14 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "3.00.33",
-    text = [[- New: pet eggs from dungeon and raid bosses, traits, several of the same pet, weather, draft battles and a first lesson.
+    version = "3.00.34",
+    text = [[- New pets from eggs: a raccoon, a duck, an armadillo and a three-headed pup.
+- New: pet eggs from dungeon and raid bosses, traits, several of the same pet, weather, draft battles and a first lesson.
 - 5 free Pet Crates for updating! /petcrate
 - New: pet battle replays, cheers, pick a winner, Find a Battle, recaps and Mastery badges.
 - Fixed: pet trades never arrived.
-- New pet: the Cinder Whelp, a fire dragon in Pet Crates.
-- New: chat in pet battles.
+- New pet: the Cinder Whelp, in Pet Crates.
 - New: Pet Crates also hold outfits and home items. Legendary pets are rarer.
-- New: Visit Home on a member's card.
 - New: donor badges and the Donor Wall. Past gold counts too. /donors
 - New: raids made with /createraid in Discord join the calendar, and the reactions fill the sign-up.
 - New: Outlaw Pets. Pick your free first pet. /pets

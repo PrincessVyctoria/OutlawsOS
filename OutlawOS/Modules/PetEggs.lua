@@ -17,8 +17,8 @@ E.WARM = { win = 3, practice = 1, boss = 3 }
 E.PRACTICE_DAY = 10                                  -- from practice, in one day
 -- How often each group comes out, and who is in it. Festival, raid and secret pets are never in an egg.
 E.POOL = {
-    party = { { 65, { "cat", "crow", "turtle" } }, { 35, { "fox", "owl", "hog" } } },
-    raid = { { 25, { "cat", "crow", "turtle" } }, { 50, { "fox", "owl", "hog" } }, { 25, { "wolf", "gryphon", "drake", "toad", "whelp" } } },
+    party = { { 50, { "coon", "duck", "dillo" } }, { 25, { "cat", "crow", "turtle" } }, { 25, { "fox", "owl", "hog" } } },
+    raid = { { 30, { "coon", "duck", "dillo" } }, { 45, { "fox", "owl", "hog" } }, { 17, { "wolf", "gryphon", "drake", "toad", "whelp" } }, { 8, { "pup" } } },
 }
 
 function E:DB()

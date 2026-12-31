@@ -1,3 +1,10 @@
+## 3.00.34 (31 Dec 2026) — [Feature] Four new pets from eggs
+
+- **Alley Raccoon, Dock Duck and Dust Armadillo** hatch from eggs only. Half of all dungeon eggs hold one of them. They grow up to be the Heist Master, Captain Quackbeard and the Desert Marshal.
+- **Three-Headed Pup:** a new legendary, from raid eggs only (8%). It grows into the Hellgate Cerberus, and its Ultimate sets the other pet on fire.
+- **New egg pictures** for dungeon and raid eggs.
+- All four can wear your hats and glasses. The captain and the marshal keep their own hats on.
+
 ## 3.00.33 (31 Dec 2026) — [Feature] Pet eggs, traits, weather and draft battles
 
 Pet battles have new rules, so both players need this version to fight or watch each other.

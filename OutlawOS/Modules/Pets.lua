@@ -26,8 +26,8 @@ P.SUDDEN = 15
 P.BEATS = { fang = "feather", feather = "shell", shell = "fang" }
 P.TYPE_NAME = { fang = "Fang", feather = "Feather", shell = "Shell" }
 
-P.SPECIAL = { cat = "Ambush", crow = "Gale", turtle = "Bulwark", fox = "Fire Burst", owl = "Lantern Light", hog = "Thorn Burst", wolf = "Ghost Bite", gryphon = "Lightning", drake = "Crystal Burst", hare = "Firework Kick", dove = "Petal Storm", beetle = "Sunburst", bat = "Harvest Glow", golem = "Stone Slam", badger = "Banner Charge", stoat = "Falling Star", toad = "Royal Belly Flop", whelp = "Dragonfire", phoenix = "Royal Gale" }
-P.SPECIAL_FX = { cat = "ambush", crow = "gale", turtle = "bulwark", fox = "fire", owl = "lantern", hog = "thorn", wolf = "bite", gryphon = "lightning", drake = "crystal", hare = "fire", dove = "gale", beetle = "lantern", bat = "fire", golem = "bulwark", badger = "ambush", stoat = "crystal", toad = "bulwark", whelp = "fire", phoenix = "royal" }
+P.SPECIAL = { cat = "Ambush", crow = "Gale", turtle = "Bulwark", fox = "Fire Burst", owl = "Lantern Light", hog = "Thorn Burst", wolf = "Ghost Bite", gryphon = "Lightning", drake = "Crystal Burst", hare = "Firework Kick", dove = "Petal Storm", beetle = "Sunburst", bat = "Harvest Glow", golem = "Stone Slam", badger = "Banner Charge", stoat = "Falling Star", toad = "Royal Belly Flop", whelp = "Dragonfire", coon = "Pickpocket", duck = "Broadside", dillo = "Tumbleweed", pup = "Triple Bite", phoenix = "Royal Gale" }
+P.SPECIAL_FX = { cat = "ambush", crow = "gale", turtle = "bulwark", fox = "fire", owl = "lantern", hog = "thorn", wolf = "bite", gryphon = "lightning", drake = "crystal", hare = "fire", dove = "gale", beetle = "lantern", bat = "fire", golem = "bulwark", badger = "ambush", stoat = "crystal", toad = "bulwark", whelp = "fire", coon = "ambush", duck = "gale", dillo = "bulwark", pup = "bite", phoenix = "royal" }
 P.SPECIAL_TIP = { fang = "Hits much harder than a Strike.", feather = "Hits, then dodges the next attack this turn.", shell = "Hits, blocks half, and throws some of it back." }
 
 
@@ -50,6 +50,11 @@ P.SPECIES = {
     stoat   = { "fang",    { "Starlit Stoat", "Constellation Stoat" },                             97, 23.2, 9.4, 17, "secret" },
     phoenix = { "feather", { "Phoenix Empress" },                                                  99, 21, 10.4, 15, "matriarch" },
     whelp   = { "feather", { "Cinder Whelp", "Ashfire Drake", "Dreadfire Dragon" },                  97, 21.2, 10.4, 14.5, "legendary" },
+    -- out of eggs only (3.00.34)
+    coon    = { "fang",    { "Alley Raccoon", "Night Prowler", "Heist Master" },                       99, 21.8, 9.8, 15,  "dungeon" },
+    duck    = { "feather", { "Dock Duck", "Deckhand Drake", "Captain Quackbeard" },                    101, 20.8, 10.6, 13, "dungeon" },
+    dillo   = { "shell",   { "Dust Armadillo", "Canyon Roller", "Desert Marshal" },                    112, 20, 12.4, 8,   "dungeon" },
+    pup     = { "fang",    { "Three-Headed Pup", "Gatekeeper Hound", "Hellgate Cerberus" },            104, 21.8, 10.2, 12.5, "legendary" },
     toad    = { "shell",   { "Toad King" },                                                         112, 19.8, 12, 6,  "legendary" },
 }
 ----------------------------------------------------------------------
@@ -60,7 +65,7 @@ function P.Base(id) return type(id) == "string" and id:match("^(%l+)_%d+$") or i
 function P.PerKind(t) return setmetatable(t, { __index = function(_, k) local b = type(k) == "string" and k:match("^(%l+)_%d+$"); return b and rawget(t, b) or nil end }) end
 P.PerKind(P.SPECIES); P.PerKind(P.SPECIAL); P.PerKind(P.SPECIAL_FX)
 P.MOST = 40                                          -- pets in all
-P.ORDER = { "cat", "crow", "turtle", "fox", "owl", "hog", "wolf", "gryphon", "drake", "hare", "dove", "beetle", "bat", "golem", "badger", "toad", "stoat", "phoenix", "whelp" }      -- new ones at the end: puzzles count from the front
+P.ORDER = { "cat", "crow", "turtle", "fox", "owl", "hog", "wolf", "gryphon", "drake", "hare", "dove", "beetle", "bat", "golem", "badger", "toad", "stoat", "phoenix", "whelp", "coon", "duck", "dillo", "pup" }      -- new ones at the end: puzzles count from the front
 P.WILD = 16                                          -- how many of them, from the front, turn up as opponents: not the secret one, not the Matriarch's
 
 
@@ -153,7 +158,7 @@ function P:CrateLeft() local n, got = 0, self:Crates().got; for _, k in ipairs(P
 -- never sad, hungry or less of a friend.
 ----------------------------------------------------------------------
 P.FAV = { cat = "fish", crow = "berries", turtle = "berries", fox = "meat", owl = "cookie", hog = "cheese", wolf = "meat", gryphon = "fish", drake = "cupcake",
-    hare = "berries", dove = "cookie", beetle = "cupcake", bat = "berries", golem = "cheese", badger = "meat", stoat = "cheese", toad = "cupcake", phoenix = "berries", whelp = "meat" }
+    hare = "berries", dove = "cookie", beetle = "cupcake", bat = "berries", golem = "cheese", badger = "meat", stoat = "cheese", toad = "cupcake", phoenix = "berries", whelp = "meat", coon = "cookie", duck = "berries", dillo = "cheese", pup = "meat" }
 P.PerKind(P.FAV)
 P.BOND = { 0, 20, 60, 130, 230, 360 }                -- friendship points for 0 to 5 hearts
 P.BOND_NAME = { "New friend", "Friend", "Good friend", "Close friend", "Best friend", "Inseparable" }
@@ -201,12 +206,15 @@ function P:Stroke(id)
     return P.CARE.pet, self:AddTreat(P.TREATS[math.random(1, #P.TREATS)])
 end
 
+-- Newer ones that stand in the collection next to their like: the dungeon pets after the rare ones, the dragons side by side.
+local AFTER = { hog = { "coon", "duck", "dillo" }, drake = { "whelp", "pup" } }
+local BESIDE = { coon = true, duck = true, dillo = true, whelp = true, pup = true }
 function P:Listed()
     local d, out = self:DB(), {}
     for _, id in ipairs(P.ORDER) do
         local k = P.SPECIES[id][7]
-        if ((k ~= "secret" and k ~= "matriarch") or (d and d.own[id])) and id ~= "whelp" then out[#out + 1] = id end
-        if id == "drake" then out[#out + 1] = "whelp" end      -- the two dragons side by side
+        if ((k ~= "secret" and k ~= "matriarch") or (d and d.own[id])) and not BESIDE[id] then out[#out + 1] = id end
+        for _, k in ipairs(AFTER[id] or {}) do out[#out + 1] = k end
     end
     if d then      -- the others of its kind stand behind the first; one that is only there as a second takes its place
         local more = {}
@@ -313,7 +321,7 @@ end
 function P.WxNow(b) local w = b.wx; return w and b.turn >= w.from and b.turn <= w.to and P.WEATHER[w.k] or nil, w and w.k end
 -- The legendaries' own Ultimates: a little weaker, and they leave something behind.
 P.SIGN = P.PerKind({ wolf = { "Spirit Howl", "dizzy", "bite", "Leaves them dizzy." }, gryphon = { "Stormbreaker", "dizzy", "lightning", "Leaves them dizzy." }, drake = { "Prism Shatter", "chill", "crystal", "Leaves them chilled." },
-    toad = { "Royal Cannonball", "chill", "bulwark", "Leaves them chilled." }, whelp = { "Inferno", "burn", "fire", "Sets them on fire." }, phoenix = { "Dawn of the Empress" } })
+    toad = { "Royal Cannonball", "chill", "bulwark", "Leaves them chilled." }, whelp = { "Inferno", "burn", "fire", "Sets them on fire." }, pup = { "Gates of Hellfire", "burn", "bite", "Sets them on fire." }, phoenix = { "Dawn of the Empress" } })
 function P.UltOf(id) return P.SIGN[id] and P.SIGN[id][1] or P.ULT[P.SPECIES[id][1]] end
 -- A draft: five pets out of the battle's own number, the same for both players, all level 20.
 P.DRAFT_LV = 20

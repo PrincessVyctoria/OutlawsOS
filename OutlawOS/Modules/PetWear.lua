@@ -30,7 +30,7 @@ P.WEAR_BY = {}
 for s, l in pairs(P.WEAR) do for _, w in ipairs(l) do P.WEAR_BY[s .. ":" .. w[1]] = { slot = s, id = w[1], name = w[2], price = w[3], art = w[4] } end end
 P.DYES = {}
 for _, w in ipairs(P.WEAR.c) do if not w[5] then P.DYES[#P.DYES + 1] = w[1] end end      -- a gift is never in a crate
-P.NOHAT = P.PerKind { toad = true, phoenix = true }      -- the king and the Empress keep their crowns
+P.NOHAT = P.PerKind { toad = true, phoenix = true, duck3 = true, dillo3 = true }      -- the king and the Empress keep their crowns, the captain and the marshal their hats
 
 function P:WearOwned()
     local M = GuildOS.Marks
@@ -123,6 +123,8 @@ end
 -- What the collection says about a pet you do not have.
 function P:HowText(id)
     local kind = P.SPECIES[id][7]
+    if P.Base(id) == "pup" then return "Hatches from raid eggs only. Raid bosses leave one 10% of the time." end
+    if kind == "dungeon" then return "Hatches from eggs. Dungeon bosses leave one 3% of the time, raid bosses 10%." end
     if kind == "festival" then
         local w, now_ = festNow()
         local M, name = GuildOS.Marks, nil

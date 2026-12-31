@@ -121,7 +121,7 @@ function D.Dress(tex, area, key, frame, x, foot, size, mirror)
     local alpha, dir = tex:GetAlpha() or 1, mirror and -1 or 1
     local n = 11 + (frame - 1) * 4
     local seen = h[n + 4] and h[n + 4] ~= 0
-    local hat = o.h and seen and not P.NOHAT[key:match("^%l+")] and P.WEAR_BY["h:" .. o.h]
+    local hat = o.h and seen and not (P.NOHAT[key:match("^%l+")] or P.NOHAT[key]) and P.WEAR_BY["h:" .. o.h]
     local face = o.f and seen and P.WEAR_BY["f:" .. o.f]
     if face then
         lay(w.fs, area, face.art, h, n, x, foot, size, dir, false, 0.97, 0.014); w.fs:SetAlpha(alpha * 0.3)
