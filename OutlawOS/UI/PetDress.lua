@@ -137,7 +137,7 @@ function D.Dress(tex, area, key, frame, x, foot, size, mirror)
     if ear then
         local L, R = (ear[1] + 0.25) / 1024, (ear[1] + ear[3] - 0.25) / 1024
         if mirror then L, R = R, L end
-        w.e:SetTexCoord(L, R, (ear[2] + 0.25) / 1024, (ear[2] + ear[4] - 0.25) / 1024)
+        w.e:SetTexCoord(L, R, (ear[2] + 0.25) / 2048, (ear[2] + ear[4] - 0.25) / 2048)
         w.e:SetSize(ear[7] * size, ear[8] * size); w.e:ClearAllPoints()
         w.e:SetPoint("BOTTOM", area, "TOPLEFT", x + dir * ear[5] * size, -(foot + 0.06 * size) + ear[6] * size)
         w.e:SetAlpha(alpha); w.e:Show()

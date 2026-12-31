@@ -81,7 +81,7 @@ function B.Put(tex, area, key, frame, x, foot, size, mirror)
     local a = ART.pets[key]
     if not a then return end
     local own = ART.sets[key]
-    if own and frame <= 2 then      -- a loop of its own: it stands, then ruffles its feathers and blinks
+    if own and own.idle and frame <= 2 then      -- a loop of its own: it stands, then ruffles its feathers and blinks
         local u = tnow() % 5
         frame = own.idle + 1 + (u < 1.56 and floor(u / 0.13) or 0)
     end
@@ -1132,7 +1132,7 @@ function B:Play(log)
             local ult = l.move == "ultimate"
             e.k = "hit"
             e.slow = (l.move == "heavy" or ult) and HEAVY or 1
-            if id == "phoenix" then e.slow = LONG_SLOW[l.move] or e.slow end
+            local own = ART.sets[self.f.side[sideOf(s, l.who)].key or ""]; if own and own[l.move] then e.slow = LONG_SLOW[l.move] or e.slow end
             e.hit = (DUR[1] + DUR[2]) * e.slow + DUR[3] + DUR[4]
             e.fx = ult and (id == "phoenix" and "dawn" or P.SIGN[id] and P.SIGN[id][3] or "lightning") or l.move == "special" and (l.alt and P.ALT_FX[P.SPECIES[id][1]] or P.SPECIAL_FX[id]) or l.move == "heavy" and "heavy" or "strike"
             if l.guarded and l.move ~= "special" and not ult then e.fx = "block" elseif l.crit and l.move ~= "special" and not ult then e.fx = "crit" end
@@ -1190,19 +1190,19 @@ function B:DrawPet(w, t)
             for i = 1, 8 do
                 local d = DUR[i] * (i <= 2 and e.slow or 1)
                 if u < at + d then fr = 6 + ATK[i]
-                    local m = K and LONG[e.log.move] and LONG[e.log.move][i]
+                    local m = K and K[e.log.move] and LONG[e.log.move] and LONG[e.log.move][i]
                     if m then fr = K[e.log.move] + m[1] + min(m[2] - m[1], floor((u - at) / d * (m[2] - m[1] + 1))) end
                     dx = prev + (ACROSS[i] - prev) * smooth((u - at) / d); break end
                 at, prev = at + d, ACROSS[i]
             end
-            dx = dx * (e.log.move == "special" and seen(s, w).type == "shell" and 0.8 or 1) * (K and LONG_WAY[e.log.move] or 1) * 236
+            dx = dx * (e.log.move == "special" and seen(s, w).type == "shell" and 0.8 or 1) * (K and K[e.log.move] and LONG_WAY[e.log.move] or 1) * 236
         elseif e.on == w and u >= e.hit and u < e.hit + 0.6 and not e.log.miss then
             if not s.guard[w] then fr = 5 end
             dx = -10 * (1 - (u - e.hit) / 0.6) * (s.guard[w] and 0.5 or 1)
         elseif e.on == w and e.log.miss and u >= e.hit - 0.1 and u < e.hit + 0.4 then dx = -46 * sin((u - e.hit + 0.1) / 0.5 * math.pi) end
     elseif e and e.k == "thorns" and e.on == w and e.t < 0.5 then fr = 5 end
     if not fr then fr = pose(s, w, t) end
-    if K then
+    if K and K.hurt then
         local hitNow = e and e.k == "hit" and e.t and e.on == w and not e.log.miss and e.t - e.lead - e.hit or -1
         if fr == 6 then o.ks = o.ks or t; fr = K.hurt + min(12, 6 + floor((t - o.ks) / 0.13)) else o.ks = nil end
         if fr == 4 then
