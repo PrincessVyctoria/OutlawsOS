@@ -4632,7 +4632,11 @@ function EKO:SetShared(kind, data, priority)
     if not GuildOS:IsOfficer() then GuildOS:Print("Only officers can change that.") return false end
     local db = self:DB()
     db.shared = db.shared or {}
-    local rec = { rev = now(), by = meName(), data = data }
+    -- two saves in one second (prizes marked paid one after the other) need a revision each, or others keep only the first
+    local old = type(db.shared[kind]) == "table" and tonumber(db.shared[kind].rev) or 0
+    local rev = now()
+    if old >= rev and old - rev < 60 then rev = old + 1 end
+    local rec = { rev = rev, by = meName(), data = data }
     db.shared[kind] = rec
     if GuildOS.SyncService then
         GuildOS.SyncService:Publish("ekomisc", "set", { kind = kind, rev = rec.rev, by = rec.by, data = data }, { priority = priority or "BULK" })
@@ -6224,7 +6228,26 @@ function EKO:SetRafflePaid(place, on)
     local paid = {}
     for k, v in pairs(r.paid or {}) do paid[k] = v end
     paid[tostring(place)] = on and (short(meName()) or true) or nil
-    self:SaveRaffle({ paid = paid })
+    return self:SaveRaffle({ paid = paid })
+end
+
+-- The same for a draw of an earlier week, which lives in the history (3.00.21). `week`: the history entry's week.
+function EKO:SetPastRafflePaid(week, place, on)
+    local hist, found = {}, false
+    for i, h in ipairs(self:Raffle().history) do
+        if i > self.RAFFLE_HISTORY_MAX then break end
+        if h.week == week and not found then
+            found = true
+            local c, paid = {}, {}
+            for k, v in pairs(h) do c[k] = v end
+            for k, v in pairs(type(h.paid) == "table" and h.paid or {}) do paid[k] = v end
+            paid[tostring(place)] = on and (short(meName()) or true) or nil
+            c.paid = paid
+            h = c
+        end
+        hist[i] = h
+    end
+    return found and self:SaveRaffle({ history = hist }) or false
 end
 
 -- The Sunday draw time: 8:30 PM Eastern (EST, or EDT in summer), as a moment every clock agrees on.

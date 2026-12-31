@@ -53,7 +53,7 @@ K.GUIDES = {
     { "Post Location of the Week", EO, { "Take the three pictures and write the riddles before Friday.", "Open Wanted and press Edit Spots & Prizes.",
         "Fill in each spot and its three prizes, then save. Everyone sees it.", "Copy the post for Discord." }, "guild", "wanted" },
     { "Pay out prizes", nil, { "Open Gold here in the Staff Kit: Still to pay lists everyone who is owed.", "Take the gold from the guild bank and mail or trade it.",
-        "Mark it paid where it is listed: Toolkit > Location of the Week, the Raffle page, or Shop > Admin for crate vouchers.", "Mark it at once, so nobody is paid twice." }, "staffkit", "gold" },
+        "Press Mark paid on that line. It counts everywhere else too.", "Mark it at once, so nobody is paid twice." }, "staffkit", "gold" },
     { "Draw the raffle", nil, { "Check that Sunday's clears are all in.", "Open the Raffle and press Draw. The game rolls for each place.",
         "Copy the winners for Discord.", "Mail the prizes and mark each one paid." }, "guild", "raffle" },
     { "Run a movie night", EO, { "Open Movies. The Officer Tools at the bottom do the setting up: date, genre, vote, calendar event.",
@@ -232,19 +232,19 @@ end
 ----------------------------------------------------------------------
 local function monthKey(t) return date("%Y-%m", t) end
 
--- Prizes given out since `from`, and what is not paid yet: { { at, who, what, g, paid } }.
+-- Prizes given out since `from`, and what is not paid yet: { { at, who, what, g, paid, id } }. `id` is for K:SetPaid.
 function K:Prizes(from)
     local out, E = {}, eko()
-    local function add(at, who, what, g, paid) if g > 0 and (not paid or at >= from) then out[#out + 1] = { at = at, who = who, what = what, g = g, paid = paid and true or false } end end
+    local function add(at, who, what, g, paid, id) if g > 0 and (not paid or at >= from) then out[#out + 1] = { at = at, who = who, what = what, g = g, paid = paid and true or false, id = id } end end
     try("raffle prizes", function()
         local r = E:Raffle()
-        local function draw(week, winners, paid, at)
+        local function draw(week, winners, paid, at, past)
             for i, w in ipairs(winners or {}) do
-                if type(w) == "table" and w.name then add(tonumber(at) or tonumber(week) or 0, w.name, "Raffle", (tonumber(w.prize) or 0) * 10000, type(paid) == "table" and paid[tostring(i)]) end
+                if type(w) == "table" and w.name then add(tonumber(at) or tonumber(week) or 0, w.name, "Raffle", (tonumber(w.prize) or 0) * 10000, type(paid) == "table" and paid[tostring(i)], { "raffle", past and week or false, i }) end
             end
         end
         if #r.winners > 0 then draw(r.week, r.winners, r.paid, r.drawnAt) end
-        for _, h in ipairs(r.history) do if not (#r.winners > 0 and h.winners == r.winners) then draw(h.week, h.winners, h.paid, h.drawnAt) end end
+        for _, h in ipairs(r.history) do if not (#r.winners > 0 and h.winners == r.winners) then draw(h.week, h.winners, h.paid, h.drawnAt, true) end end
     end)
     try("location prizes", function()
         local T = GuildOS.Toolkit
@@ -252,15 +252,36 @@ function K:Prizes(from)
         for w, text in pairs(T:Log().weeks) do texts[tostring(w)] = { w, text } end
         if cur then texts[tostring(cur.week)] = { cur.week, cur.text } end
         for _, x in pairs(texts) do
-            for _, e in ipairs(T:EntriesOf(x[1], x[2])) do add(tonumber(x[1]) or now(), e.name, "Location of the Week", T.ParseMoney(e.prize), e.mailed) end
+            for _, e in ipairs(T:EntriesOf(x[1], x[2])) do add(tonumber(x[1]) or now(), e.name, "Location of the Week", T.ParseMoney(e.prize), e.mailed, { "lotw", e.key }) end
         end
     end)
     try("vouchers", function()
         local M = GuildOS.Marks
-        for _, v in ipairs(M:Vouchers()) do add(v.at, M:Proper(v.fam), "Crate voucher", (tonumber(v.amt) or 0) * 100, v.paid) end
+        for _, v in ipairs(M:Vouchers()) do add(v.at, M:Proper(v.fam), "Crate voucher", (tonumber(v.amt) or 0) * 100, v.paid, { "voucher", v.key }) end
     end)
     table.sort(out, function(a, b) if a.at ~= b.at then return a.at > b.at end return a.who < b.who end)
     return out
+end
+
+-- Officers: a prize from the list above is paid, or (`on` false) was not after all. It is the same mark as on the page the
+-- prize belongs to (the Raffle, the Toolkit, Shop > Admin), so it counts everywhere. Returns ok, or false and why.
+function K:SetPaid(p, on)
+    if not GuildOS:IsOfficer() then return false, "Only officers can do this." end
+    local id, cur = p and p.id, nil
+    if not id then return false, "This prize can't be marked here." end
+    -- as it stands now: another officer may have marked it since the page was drawn
+    for _, x in ipairs(self:Prizes(0)) do
+        if x.id and x.id[1] == id[1] and x.id[2] == id[2] and x.id[3] == id[3] and x.who == p.who then cur = x end
+    end
+    if not cur then return false, "That prize isn't on the list any more." end
+    if cur.paid == on then return false, on and (p.who .. "'s prize is already marked paid.") or (p.who .. "'s prize isn't marked paid.") end
+    local E, ok, why = eko(), false, nil
+    if id[1] == "raffle" then
+        if id[2] then ok = E:SetPastRafflePaid(id[2], id[3], on) else ok = E:SetRafflePaid(id[3], on) end
+    elseif id[1] == "lotw" then ok = GuildOS.Toolkit:SetFlag(id[2], "mailed", on)
+    elseif id[1] == "voucher" then ok, why = GuildOS.Marks:PayVoucher(id[2], not on) end
+    if not ok then return false, why or "Could not save." end
+    return true
 end
 
 -- What this week can still cost: the raffle places open now and not drawn, and this week's unclaimed spots.

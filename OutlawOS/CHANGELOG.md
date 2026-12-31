@@ -1,3 +1,9 @@
+## 3.00.21 (31 Dec 2026) — [Feature] Mark prizes paid in the Staff Kit
+
+- **For officers:** every line under Still to pay in Staff Kit > Gold has a **Mark paid** button, with Undo for a wrong click. It counts on the Raffle page, in the Toolkit and in Shop > Admin too.
+- Raffle prizes from earlier weeks can be marked paid now.
+- Marking several prizes quickly reaches the other officers in full.
+
 ## 3.00.20 (31 Dec 2026) — [Feature] A Pet Crate for the puzzles
 
 - **Solve all three puzzles of the week and get a free Pet Crate.** Open it on the Puzzles page before the new puzzles come. It is on top of the one for the weekly goals, so there are two free crates to earn a week.

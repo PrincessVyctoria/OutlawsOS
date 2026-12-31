@@ -3712,15 +3712,15 @@ end
 function M:VoucherWeek(t) local A = self:Calc(); return (A.vweek or {})[wk(t or now())] or 0 end
 
 -- An officer marks a voucher paid (after paying it from the Guild Bank).
-function M:PayVoucher(key)
+function M:PayVoucher(key, undo)   -- `undo`: it was not paid after all
     if not GuildOS:IsOfficer() then return false, "Officers only." end
     local found
     for _, v in ipairs(self:Calc().vouchers) do if v.key == key then found = v end end
     if not found then return false, "No such voucher." end
-    if found.paid then return false, "Already paid." end
+    if not undo and found.paid then return false, "Already paid." end
     local all = {}
     for k, v in pairs(self:Paid()) do all[k] = v end
-    all[key] = me() or true
+    if undo then all[key] = nil else all[key] = me() or true end
     local e = E()
     if not (e and e:SetShared("marksvpaid", all)) then return false, "Could not save." end
     self:Dirty()

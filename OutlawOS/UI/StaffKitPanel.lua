@@ -157,12 +157,28 @@ function K:BuildSub(panel)
             act(r, "Remove", function() K:DropSpent(e.at); refresh() end, 80)
         end
         head("Still to pay")
-        if #g.owedList == 0 then para("Nobody is waiting for a prize.", GOOD) end
+        if #g.owedList == 0 then para("Nobody is waiting for a prize.", GOOD) else para("Mail or trade the gold, then press Mark paid.") end
+        st.paid = st.paid or {}      -- marked here since the page was made: they can be undone
+        local function mark(p, on)
+            local ok, why = K:SetPaid(p, on)
+            if not ok then GuildOS:Print(why) end
+            for i = #st.paid, 1, -1 do if st.paid[i] == p then table.remove(st.paid, i) end end
+            if ok and on then table.insert(st.paid, 1, p); while #st.paid > 10 do st.paid[#st.paid] = nil end end
+            refresh()
+        end
         for i = 1, math.min(40, #g.owedList) do
             local p = g.owedList[i]
             r = row(); put(r, p.who, 13, 12, nil, 200); put(r, gold(p.g), 13, 220, GOLD); put(r, p.what, 12, 310, SOFT); put(r, date("%b %d", p.at), 12, 480, SOFT)
+            act(r, "Mark paid", function() mark(p, true) end, 90)
         end
         if #g.owedList > 40 then para("and " .. (#g.owedList - 40) .. " more") end
+        if #st.paid > 0 then
+            head("Just marked paid")
+            for _, p in ipairs(st.paid) do
+                r = row(); put(r, p.who, 13, 12, SOFT, 200); put(r, gold(p.g), 13, 220, SOFT); put(r, p.what, 12, 310, SOFT); put(r, "Paid", 12, 480, GOOD)
+                act(r, "Undo", function() mark(p, false) end, 90)
+            end
+        end
         local months, since = K:Months(6)
         head("Gold in and out")
         if #months == 0 then para("Nothing in the bank's gold log yet. It fills when someone with OutlawOS opens the guild bank.") end
