@@ -1,5 +1,5 @@
 -- UI/PetNews.lua: other people's pets. The showcase each member shares (it travels with their keepsake pins), the pet on a
--- member's card, and the pop-up when somebody's pet evolves.
+-- member's card, and the pop-up when somebody's pet evolves or somebody finds one in a Pet Crate.
 local GuildOS = _G.GuildOS
 local P, B, V = GuildOS and GuildOS.Pets, GuildOS and GuildOS.PetBattle, GuildOS and GuildOS.PetsPage
 if not (P and B and V) then return end
@@ -102,6 +102,50 @@ function N:Tell(id, lv)
     if S then pcall(S.Publish, S, "keepsake", "evo", { k = id, l = lv }, { priority = "NORMAL" }) end
     self:Changed()
 end
+local function busy() return (InCombatLockdown and InCombatLockdown()) or (IsInInstance and IsInInstance()) or B.s ~= nil end
+-- I found a pet in a Pet Crate: the guild hears it once the lid is up here (UI/PetCrate.lua).
+function N:Found(id)
+    local S = GuildOS.SyncService
+    if S then pcall(S.Publish, S, "keepsake", "pcrate", { k = id }, { priority = "NORMAL" }) end
+end
+-- Calm on purpose: one pop-up every CRATE_GAP at most and CRATE_HOUR an hour, whatever the guild opens. Finds in between
+-- share the next one (a legendary is the one named), old ones are dropped, and each guildmate counts once an hour.
+-- Never just after a login, in combat, in an instance or in a pet battle. No sound.
+local CRATE_GAP, CRATE_HOUR, CRATE_KEEP, LOGIN_QUIET = 300, 4, 900, 120
+local finds, shown, started = {}, {}, now()
+local function crateOff() local st = GuildOS.db.settings or {}; return st.petNoEvoNews or st.marksCratesOff or st.quietMode end
+function N:HeardCrate(sender, d)
+    local id = type(d) == "table" and d.k
+    local ok = false
+    for _, k in ipairs(P.CRATE_PETS) do ok = ok or k == id end
+    local who, t = tostring(sender):match("^([^-]+)"), now()
+    if not ok or not who or crateOff() or t - started < LOGIN_QUIET then return end
+    local key = "crate:" .. who
+    local lg = P.SPECIES[id][7] == "legendary"
+    if from[key] and t - from[key] < PER and not (lg and not from[key .. "!"]) then return end
+    from[key] = t
+    if lg then from[key .. "!"] = true end
+    if #finds < 40 then finds[#finds + 1] = { who = who, id = id, lv = 1, at = t, crate = true, lg = lg } end
+    self:NextFind()
+end
+function N:NextFind()
+    if self.findDue then return end
+    local t = now()
+    for i = #finds, 1, -1 do if t - finds[i].at > CRATE_KEEP then table.remove(finds, i) end end
+    for i = #shown, 1, -1 do if t - shown[i] >= 3600 then table.remove(shown, i) end end
+    if #finds == 0 or crateOff() then finds = {}; return end
+    local d = shown[1] and shown[1] + CRATE_GAP - t or 0
+    if #shown >= CRATE_HOUR then d = max(d, shown[#shown] + 3600 - t) end
+    d = max(d, last + GAP - t)
+    if busy() then d = max(d, 30) end
+    if d > 0.2 then self.findDue = true; GuildOS.Compat.After(d, function() self.findDue = nil; self:NextFind() end); return end
+    local e = finds[1]
+    for _, x in ipairs(finds) do if x.lg then e = x break end end
+    local more = #finds - 1
+    finds = {}
+    table.insert(shown, 1, t); last = t
+    self:Pop(e, more)
+end
 function N:Heard(sender, d)
     if type(d) ~= "table" or not P.SPECIES[d.k] or type(d.l) ~= "number" or d.l > P.MAX_LEVEL or P.Stage(d.k, d.l) < 2 then return end
     if (GuildOS.db.settings or {}).petNoEvoNews then return end
@@ -111,7 +155,6 @@ function N:Heard(sender, d)
     if #wait < 20 then wait[#wait + 1] = { who = who, id = d.k, lv = d.l, at = t } end
     self:Next()
 end
-local function busy() return (InCombatLockdown and InCombatLockdown()) or (IsInInstance and IsInInstance()) or B.s ~= nil end
 function N:Next()
     if self.due or #wait == 0 then return end
     local t = now()
@@ -146,8 +189,11 @@ function N:Pop(e, more)
     local new = P.SPECIES[e.id][2][st]
     local own = e.mine and { "A new pet has joined you!", P.NameOf(e.id, 1) }
     V.Face(f.face, e.id .. st, f.round and 86 or 58)
-    if own then f.t:SetText(own[1]); f.s:SetText(own[2]) else f.t:SetText(e.who .. "'s " .. P.SPECIES[e.id][2][st - 1]) end
-    if not own then f.s:SetText("is evolving into " .. new .. "!" .. (more > 0 and ("  (and " .. more .. " more)") or "")) end
+    if e.crate then
+        f.t:SetText(e.who .. " opened a Pet Crate")
+        f.s:SetText("and found the " .. (e.lg and more == 0 and "legendary " or "") .. P.NameOf(e.id, 1) .. "!" .. (more > 0 and ("  (+" .. more .. " more)") or ""))
+    elseif own then f.t:SetText(own[1]); f.s:SetText(own[2]) else f.t:SetText(e.who .. "'s " .. P.SPECIES[e.id][2][st - 1]) end
+    if not own and not e.crate then f.s:SetText("is evolving into " .. new .. "!" .. (more > 0 and ("  (and " .. more .. " more)") or "")) end
     local t = 0
     f:SetAlpha(0); f:Show()
     f:SetScript("OnUpdate", function(_, el)

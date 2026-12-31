@@ -1,5 +1,5 @@
 -- UI/PetPreview.lua: /petpreview opens a small menu to look at the pet pop-ups and screens without owning, changing or
--- sending anything (the practice battle is the real one, and earns its usual practice experience). /petpreview starter|evolve|news|pal|page|
+-- sending anything (the practice battle is the real one, and earns its usual practice experience). /petpreview starter|evolve|news|crate|pal|page|
 -- battle plays one straight away.
 local GuildOS = _G.GuildOS
 if not GuildOS then return end
@@ -27,6 +27,14 @@ PV.LIST = {
         local N, P = GuildOS.PetNews, GuildOS.Pets
         if not (N and P) then return end
         N:Pop({ who = UnitName("player") or "Someone", id = pick(), lv = P.EVOLVE[2], at = 0 }, 0)
+    end },
+    { "crate", "Guildmate found a pet pop-up", "The banner shown when somebody else finds a pet in a Pet Crate. Click again for a legendary, then for several finds at once.", function()
+        local N, P = GuildOS.PetNews, GuildOS.Pets
+        if not (N and P) then return end
+        PV.nth = (PV.nth or 0) % 3 + 1
+        local l = {}
+        for _, id in ipairs(P.CRATE_PETS) do if (P.SPECIES[id][7] == "legendary") == (PV.nth > 1) then l[#l + 1] = id end end
+        N:Pop({ who = UnitName("player") or "Someone", id = l[math.random(1, #l)], lv = 1, crate = true, lg = PV.nth > 1, at = 0 }, PV.nth == 3 and 4 or 0)
     end },
     { "pal", "Companion pet greeting", "A pet comes by on the OutlawOS window for 12 seconds and greets you. Click it to pet it.", function()
         local C = GuildOS.PetPal

@@ -134,7 +134,11 @@ function C:Buy()
         self.r, self.op, self.shook, self.popped, self.told = r, 0, nil, nil, nil
         local f = self.f
         f.pet:Hide(); f.rays:Hide()
-        if r.pet then f.pet:SetTexture(MEDIA .. "pet_" .. r.pet .. "1") end
+        if r.pet then
+            f.pet:SetTexture(MEDIA .. "pet_" .. r.pet .. "1")
+            local id = r.pet
+            GuildOS.Compat.After(OUT + 1, function() if GuildOS.PetNews then GuildOS.PetNews:Found(id) end end)
+        end
         for i, t in ipairs(f.treat) do B.Item(t, "treats_" .. r.treats[i], 62); t:Hide() end
         sound("start")
     end

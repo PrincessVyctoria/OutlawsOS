@@ -43,7 +43,7 @@ local OPTIONS = {
     { "petNoAmb", "Arena sounds", true }, { "petNoMusic", "Battle music", true },
     { "petCalm", "Moving backgrounds", true }, { "petColor", "Colorblind health bars" },
     { "petNoEmotes", "Emotes", true }, { "petNoKeys", "Keys 1 to 5 for moves", true },
-    { "petNoEvoNews", "Evolution news", true }, { "petNoHint", "Warn when their special is ready", true },
+    { "petNoEvoNews", "Guildmates' pet news", true }, { "petNoHint", "Warn when their special is ready", true },
     { "petNoWatch", "Guildmates can watch", true }, { "petNoCheer", "Companion cheers for you", true }, { "petNoVisit", "Guildmates' pets visit", true },
 }
 local HELP = {

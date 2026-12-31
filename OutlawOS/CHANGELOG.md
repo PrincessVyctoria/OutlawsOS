@@ -1,3 +1,10 @@
+## 3.00.01 (30 Dec 2026) — [Feature] See what guildmates find in Pet Crates
+
+- **When a guildmate finds a pet in a Pet Crate,** a small banner shows who and which pet. It has no sound, click it to close it.
+- **It stays calm:** at least five minutes apart and four an hour at most. Finds in between share one banner, and a legendary is the one named. Never in combat, a dungeon, a raid or a pet battle, or in the first two minutes after logging in.
+- **Turn it off:** Guildmates' pet news in the pet battle Options. Quiet mode and Guild crate openings in Settings stop it too.
+- **`/pp`** has a preview of it: click again for a legendary, then for several finds at once.
+
 ## 3.00.00 (30 Dec 2026) — [Feature] Outlaw Pets
 
 - **Do this:** close WoW fully, update, and start it again (new files). If you download the zip yourself, delete the old `OutlawOS` folder first. Your settings and pets are kept.

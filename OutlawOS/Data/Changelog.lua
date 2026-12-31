@@ -5,7 +5,7 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "3.00.00",
+    version = "3.00.01",
     text = [[- New: donor badges and the Donor Wall. Gold you put in the guild bank counts, past gold too. /donors
 - New: raids made with /createraid in Discord join the calendar, and the reactions fill the sign-up.
 - New: Outlaw Pets. Pick your free first pet: compare them, try their special move and name it. /pets
