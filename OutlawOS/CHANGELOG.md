@@ -1,3 +1,7 @@
+## 3.00.09 (31 Dec 2026) — [Fix] A smaller download
+
+- Seven old pictures that nothing used are gone.
+
 ## 3.00.08 (30 Dec 2026) — [Feature] New art for the Founder's crow and turtle
 
 - **Do this:** close WoW fully, update, and start it again (new pictures).
