@@ -24,16 +24,19 @@ local function me() return GuildOS.Compat.PlayerName() end
 local function send(msg) pcall(GuildOS.Compat.SendAddonMessage, PREFIX, msg, "GUILD", nil, "NORMAL") end
 
 -- No colours, links or pictures in what is typed, and never half a letter at the end.
+function T.Send(kind, rest) if B.s then send(kind .. "|" .. B.s.id .. "|" .. rest) end end
+T.on = {}                    -- more kinds of message: [letter] = function(battle, who, rest), UI/PetCrowd.lua
 function T.Clean(s)
     s = tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h(.-)|h", "%1"):gsub("|", ""):gsub("[%c]", " "):gsub("%s+", " "):match("^%s*(.-)%s*$")
     if #s > LONG * 1.5 then s = s:sub(1, floor(LONG * 1.5)):gsub("[\194-\244][\128-\191]*$", "") end
     return s
 end
-local function open(s) return s and not s.practice and not s.mode and s.phase ~= "setup" and s.phase ~= "asked" and s.phase ~= "wait" and not settings().petNoTalk end
+local function open(s) return s and not s.practice and not s.replay and not s.mode and s.phase ~= "setup" and s.phase ~= "asked" and s.phase ~= "wait" and not settings().petNoTalk end
 
 ----------------------------------------------------------------------
 -- The panel
 ----------------------------------------------------------------------
+T.QUICK = { "Good luck!", "Nice hit!", "Ouch!", "So close!", "One more?", "Good game!" }
 local function build(f)
     local txt = GuildOS.MarksPanel.txt
     local p = CreateFrame("Frame", nil, f); f.talk = p
@@ -43,7 +46,7 @@ local function build(f)
     p.head = txt(p, 17, GOLD, "LEFT", true); p.head:SetPoint("TOPLEFT", 12, -10); p.head:SetText("Battle Chat")
     p.who = txt(p, 12, SOFT, "LEFT"); p.who:SetPoint("TOPLEFT", 12, -32); p.who:SetWidth(W - 24)
     local rule = p:CreateTexture(nil, "ARTWORK"); rule:SetPoint("TOPLEFT", 10, -52); rule:SetPoint("TOPRIGHT", -10, -52); rule:SetHeight(1); rule:SetColorTexture(0.80, 0.62, 0.28, 0.6)
-    p.clip = CreateFrame("Frame", nil, p); p.clip:SetPoint("TOPLEFT", 12, -58); p.clip:SetPoint("BOTTOMRIGHT", -10, 52)
+    p.clip = CreateFrame("Frame", nil, p); p.clip:SetPoint("TOPLEFT", 12, -58); p.clip:SetPoint("BOTTOMRIGHT", -10, 100)
     if p.clip.SetClipsChildren then p.clip:SetClipsChildren(true) end
     local inner = CreateFrame("Frame", nil, p.clip); inner:SetPoint("BOTTOMLEFT"); inner:SetSize(W - 22, 10); p.inner = inner
     p.body = txt(inner, 14, IVORY, "LEFT"); p.body:SetPoint("BOTTOMLEFT"); p.body:SetWidth(W - 24); p.body:SetWordWrap(true)
@@ -65,6 +68,10 @@ local function build(f)
     eb:SetScript("OnEscapePressed", function() eb:ClearFocus() end)
     eb:SetScript("OnEnterPressed", function() if T:Say(eb:GetText()) then eb:SetText("") end end)
     p:SetScript("OnHide", function() eb:ClearFocus() end)
+    for i, t in ipairs(T.QUICK) do
+        local q = GuildOS.MarksPanel.mkBtn(p, t, 74, 22, "dark", 11); q:SetPoint("BOTTOMLEFT", 11 + (i - 1) % 3 * 77, 72 - floor((i - 1) / 3) * 25)
+        q:SetScript("OnClick", function() T:Say(t) end)
+    end
     -- shows and hides it, beside the sound button
     local c = GuildOS.MarksPanel.mkBtn(f.hud, "Chat", 84, 24, "dark", 12); f.bTalk = c; c:SetPoint("RIGHT", f.dnd or f.mute, "LEFT", -8, 0)
     c:SetScript("OnClick", function() local st = settings(); st.petTalkShut = not st.petTalkShut or nil; T:Paint() end)
@@ -154,6 +161,7 @@ function T:Heard(msg, sender)
         if who == s.foe then if not s.reads and s.talkId == id then send("O|" .. id) end; s.reads = true end
         return
     end
+    if T.on[kind] then T.on[kind](s, who, rest); return end
     if kind == "E" then heardEmote(s, who, tonumber(rest)); return end
     if kind == "V" or kind == "N" then
         if not (s.watch and who == s.foe) then return end

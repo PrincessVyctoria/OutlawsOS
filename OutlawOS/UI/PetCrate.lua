@@ -145,9 +145,10 @@ function C:Paint()
                 or r.look and (r.look:match("^[dg]:") and "For your pets' home" or "For your pets to wear, under Dress Up") or r.dye and "A rare dye, under Dress Up" or r.more and "Extra snacks this time" or "No new friend this time"
             f.sub:SetText(say .. ", with treats: " .. table.concat(names, ", ") .. "." .. (r.pet and new[1] and "  Also: " .. table.concat(new, " and ") .. "!" or new[2] and "  Also: " .. new[2] .. "!" or ""))
         elseif gift then f.title:SetText("Pet Crate"); f.sub:SetText("A gift from " .. GuildOS.Marks:Proper(gift.from) .. (gift.note and (": " .. gift.note) or "."))
+        elseif free == "u" then f.title:SetText("A thank-you gift!"); f.sub:SetText("Five Pet Crates on the house for keeping OutlawOS up to date. Open them by January 31.")
         else f.title:SetText("Pet Crate"); f.sub:SetText("Treats, and maybe a new friend, an outfit or something for their home.") end
     end
-    f.yes.label:SetText(not any and "All found" or gift and "Open your gift" or free and "Open your free crate" or bal < price and ("Needs " .. price .. " Marks") or (self.r and "Open another for " or "Open for ") .. price .. " Marks")
+    f.yes.label:SetText(not any and "All found" or gift and "Open your gift" or free == "u" and "Open a free crate (" .. GuildOS.Marks:PetCrateFree("u") .. " left)" or free and "Open your free crate" or bal < price and ("Needs " .. price .. " Marks") or (self.r and "Open another for " or "Open for ") .. price .. " Marks")
     f.yes:SetEnabled(not busy and any and bal >= price)
     f.my.label:SetText(self.r and self.r.pet and not busy and "Say hello" or "My Pets"); f.my:SetEnabled(not busy)
 end

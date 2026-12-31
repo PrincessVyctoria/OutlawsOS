@@ -1,3 +1,14 @@
+## 3.00.31 (31 Dec 2026) — [Feature] Free Pet Crates, replays, cheers and more for pet battles
+
+- **5 free Pet Crates** for everybody who has this version. They wait in the Pet Crate window (Shop > Crates, or `/petcrate`). Open them by January 31.
+- **Pick a winner:** when you watch a pet battle, say who wins before turn 3. A right pick is worth 2 treats, 5 times a day.
+- **Cheer:** watchers can cheer for a side. Hearts, stars and paw prints drift over the arena for everybody. Off under Options: Cheers from the crowd.
+- **Quick chat:** six ready-made lines in the Battle Chat, one click each.
+- **Replays:** your last 10 battles against guildmates, and the ones you watched, are kept on Pet Arena > Watch. Share one and the whole guild can see it.
+- **Find a Battle** in the Pet Arena tells the guild you're looking. Guildmates get a banner, and one click takes the challenge. It stands for 10 minutes.
+- **Battle recap:** after a battle, Recap shows your damage, your best hit, what to work on, and a tip. In practice too.
+- **Mastery badges:** win 25, 50 or 100 battles against guildmates with one pet for a Bronze, Silver or Gold badge on its picture. Wins you have already count.
+
 ## 3.00.30 (31 Dec 2026) — [Fix] Watchers see emotes in pet battles
 
 - **Emotes for everybody:** guildmates who watch a pet battle see the fighters' emotes over their pets. Emote from your seat and it shows in the Battle Chat, for example "Somebody laughs".

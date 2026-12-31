@@ -34,6 +34,8 @@ function A:Build()
         q.bg = q:CreateTexture(nil, "ARTWORK"); q.bg:SetAllPoints(); q.t = txt(q, 15, IVORY); q.t:SetPoint("CENTER"); q.t:SetText(d[2])
         q:SetScript("OnClick", function() A.tab, A.last = d[1], d[1]; A:Paint() end)
     end
+    f.find = button(f, "Find a Battle", 190, 34, "gold", 15); f.find:SetPoint("RIGHT", x, "LEFT", -12, 0)
+    f.find:SetScript("OnClick", function() local N = GuildOS.PetNews; N:Look(not N:LookLeft()); if not B.s then A:Paint() else f:Hide() end end)
     f.p = CreateFrame("Frame", nil, f); f.p:SetPoint("TOPLEFT", 26, -102); f.p:SetSize(W - 52, H - 118)
     f.txt, f.bar, f.ic, f.btn = {}, {}, {}, {}
     f.box = CreateFrame("Frame", nil, f.p); f.box:SetSize(260, 240); f.pet = f.box:CreateTexture(nil, "ARTWORK")
@@ -146,15 +148,32 @@ function PAGE.boss(f, r)
     T("You have " .. R.BOSS_TURNS .. " turns to hit it as hard as you can. Everybody's damage counts together, all week. Who helped gets the treats.", 300, 290, 540, 14, IVORY)
     T("New boss in " .. left((S.Week() + 1) * 604800 - 3 * 86400 - now()) .. ".", 300, 344, 540, 13, SOFT)
 end
+local function ago(at) local m = floor((now() - at) / 60); return m < 60 and max(1, m) .. " min ago" or m < 1440 and floor(m / 60) .. " h ago" or floor(m / 1440) .. " days ago" end
 function PAGE.live(f, r)
-    T("Battles right now", 0, 0, 500, 22, GOLD, "LEFT", true)
-    T("Take a seat and watch guildmates battle. You can turn off being watched in a battle, under Options.", 0, 30, 848, 13, SOFT)
-    local l = R:LiveNow()
-    if #l == 0 then T("Nobody is battling at the moment.", 0, 74, 500, 15) end
-    for i = 1, min(8, #l) do
+    T("Battles right now", 0, 0, 400, 20, GOLD, "LEFT", true)
+    local l, y = R:LiveNow(), 34
+    if #l == 0 then T("Nobody is battling at the moment.", 0, y, 400, 14, SOFT); y = y + 34 end
+    for i = 1, min(5, #l) do
         local e = l[i]
-        T(R.Name(e.who) .. "  against  " .. R.Name(e.foe), 0, 80 + (i - 1) * 46, 480, 17, IVORY, "LEFT", true); T("Started " .. max(1, floor((now() - e.at) / 60)) .. " min ago", 0, 102 + (i - 1) * 46, 300, 12, SOFT)
-        Go("Watch", 520, 78 + (i - 1) * 46, 120, function() A.f:Hide(); B:Watch(R.Name(e.who), e.id) end)
+        T(R.Name(e.who) .. "  against  " .. R.Name(e.foe), 0, y, 300, 14, IVORY, "LEFT", true); T("Started " .. ago(e.at), 0, y + 18, 290, 12, SOFT)
+        Go("Watch", 306, y, 96, function() A.f:Hide(); B:Watch(R.Name(e.who), e.id) end); y = y + 44
+    end
+    y = max(y + 14, 150)
+    T("Looking for a battle", 0, y, 400, 20, GOLD, "LEFT", true); y = y + 34
+    local lk = GuildOS.PetNews:Looking()
+    if #lk == 0 then T("Nobody yet. Press Find a Battle and the guild gets a banner.", 0, y, 400, 14, SOFT) end
+    for i = 1, min(5, #lk) do T(lk[i], 0, y + 8, 290, 16, IVORY, "LEFT", true); Go("Battle", 306, y, 96, function() A.f:Hide(); GuildOS.PetNews:Challenge(lk[i]) end); y = y + 44 end
+    local Q = GuildOS.PetReplay
+    T("Replays", 446, 0, 400, 20, GOLD, "LEFT", true); y = 34
+    local list = Q:List()
+    if #list == 0 then T("Your last 10 battles against guildmates are kept here, and what guildmates share.", 446, y, 390, 14, SOFT) end
+    for i = 1, min(10, #list) do
+        local e = list[i]
+        T(e.w == "a" and e.a .. "  beat  " .. e.b or e.w == "b" and e.b .. "  beat  " .. e.a or e.a .. "  and  " .. e.b .. ", a draw", 446, y, 226, 14, IVORY, "LEFT", true)
+        T((e.from and "Shared by " .. e.from .. ", " or "") .. ago(e.at) .. (Q:Plays(e) and "" or ". From an older version"), 446, y + 18, 226, 12, SOFT)
+        if Q:Plays(e) then Go("Watch", e.from and 756 or 680, y, 84, function() A.f:Hide(); B:Film(e) end) end
+        if not e.from and Q:Plays(e) then Go(e.sent and "Shared" or "Share", 770, y, 78, function() Q:Share(e); A:Paint() end, not e.sent) end
+        y = y + 44
     end
 end
 function PAGE.troph(f, r)
@@ -194,6 +213,7 @@ function A:Paint()
     for _, i in ipairs(f.ic) do i:Hide() end
     for _, b in ipairs(f.bar) do b.bg:Hide(); b.fl:Hide() end
     for _, b in ipairs(f.btn) do b:Hide() end
+    f.find:SetShown(not solo); local lk = GuildOS.PetNews:LookLeft(); f.find.label:SetText(lk and "Looking... (" .. lk .. " min)" or "Find a Battle")
     f.box:Hide(); f.key = nil; f.pet:SetTexture(nil)
     PAGE[self.tab](f, r)
 end

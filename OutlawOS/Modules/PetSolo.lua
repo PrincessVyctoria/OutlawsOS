@@ -92,6 +92,7 @@ function S:FreeCrate(only)
     if not (M and M.PetCrateFree) then return false end
     if only ~= "p" and self:GoalsDone() >= 3 and M:PetCrateFree("w") then return "w" end
     if only ~= "w" and self:PuzzlesDone() == 3 and M:PetCrateFree("p") then return "p" end
+    if not only and M:PetCrateFree("u") then return "u" end
     return false
 end
 function S:Note(ev, n)

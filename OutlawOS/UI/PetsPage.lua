@@ -496,6 +496,8 @@ function V:Paint()
             local fr = own and P:Outfit(id); fr = fr and fr.r or own and own.f and "founder" or own and id == "phoenix" and "phoenix"
             if not b.badge then b.badge = b:CreateTexture(nil, "OVERLAY", nil, 5); b.badge:SetPoint("TOPLEFT", -3, 5) end
             Item(b.badge, own and own.f and "ui_founder" or nil, 34)
+            if not b.mast then b.mast = b:CreateTexture(nil, "OVERLAY", nil, 5); b.mast:SetPoint("TOPRIGHT", 2, 4) end
+            local ms = own and P.MASTERY[P:Mastery(id)]; Item(b.mast, ms and ms[3] or nil, 32)
             if fr then Item(b.frame, "frames_" .. fr, fr == "phoenix" and 140 or fr == "founder" and 116 or 112) end
             b.frame:SetAlpha(own and 1 or 0.6)
             b.back:SetColorTexture(lg and own and 0.16 or 0.05, 0.10, lg and own and 0.14 or 0.17, 1)
@@ -548,7 +550,8 @@ function V:Paint()
     end
     local q = P.Facts(id, lv, P:Fit(id))
     for i, v in ipairs({ q.hp, q.pow, q.grd, q.spd }) do r.stat[i]:Set(v / TOP[i]); r.stat[i].v:SetText(floor(v + 0.5)) end
-    r.rec:SetText((own.w or 0) .. " wins, " .. (own.l or 0) .. " losses")
+    local nextM = P.MASTERY[P:Mastery(id) + 1]
+    r.rec:SetText((own.w or 0) .. " wins, " .. (own.l or 0) .. " losses" .. (nextM and ".  " .. nextM[2] .. " badge at " .. nextM[1] .. " wins" or ".  Gold Mastery!"))
     for i, k in ipairs(MOVE_KEYS) do r.mv[i].d:SetText(V.MoveLine(q, k)) end
     r.mv[5].n:SetText(P.ULT[sp[1]])
     r.mv[4].n:SetText(P.SpecialOf(id, P:Fit(id).alt)); Item(r.mv[4].ic, "ui_" .. SPECIAL_ICON[sp[1]], 26)

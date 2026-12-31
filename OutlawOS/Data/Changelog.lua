@@ -5,14 +5,13 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "3.00.30",
-    text = [[- New pet: the Cinder Whelp, a fire dragon in Pet Crates.
+    version = "3.00.31",
+    text = [[- 5 free Pet Crates for updating! /petcrate
+- New: pet battle replays, cheers, pick a winner, Find a Battle, recaps and Mastery badges.
+- New pet: the Cinder Whelp, a fire dragon in Pet Crates.
 - New: chat in pet battles, and a banner to watch guildmates fight.
-- New: solve all 3 weekly pet puzzles for a free Pet Crate.
-- New: pets off switch in Settings.
 - New: Pet Crates also hold outfits and home items. Legendary pets are rarer.
 - New: Visit Home on a member's card.
-- New: Pet Crates can be gifts. Yours wait in Shop > Inventory.
 - The Donor Wall has a button on Bank.
 - New: donor badges and the Donor Wall. Past gold counts too. /donors
 - New: raids made with /createraid in Discord join the calendar, and the reactions fill the sign-up.
@@ -23,7 +22,7 @@ GuildOS.RELEASE_NOTES = {
 - New: pet homes to decorate and visit, diaries, treats for guildmates' pets, and trading.
 - New: deeper pet battles: Ultimates, combos, second specials and perks. Both players need this version.
 - Fixed: Marks from an officer took minutes to show up. Guild sync loses far fewer messages.
-- Need staff? Type !officer or !recruiter and what you need in guild chat. It pings them on Discord.
+- Staff: type !officer or !recruiter and what you need in guild chat. It pings them on Discord.
 - New for leadership: Staff Kit (/outlawos staff). How-tos, a first-week checklist, event numbers, gold and member history.
 - Discord names and rank roles can now follow your main and your rank in game.]],
 }

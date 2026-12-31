@@ -44,7 +44,7 @@ local OPTIONS = {
     { "petCalm", "Moving backgrounds", true }, { "petColor", "Colorblind health bars" },
     { "petNoEmotes", "Emotes", true }, { "petNoKeys", "Keys 1 to 5 for moves", true },
     { "petNoEvoNews", "Guildmates' pet news", true }, { "petNoHint", "Warn when their special is ready", true },
-    { "petNoWatch", "Guildmates can watch", true }, { "petNoTalk", "Battle chat", true }, { "petNoFightNews", "Pop-up: battles to watch", true }, { "petNoCheer", "Companion cheers for you", true }, { "petNoVisit", "Guildmates' pets visit", true },
+    { "petNoWatch", "Guildmates can watch", true }, { "petNoTalk", "Battle chat", true }, { "petNoCrowd", "Cheers from the crowd", true }, { "petNoFightNews", "Pop-up: battles to watch", true }, { "petNoCheer", "Companion cheers for you", true }, { "petNoVisit", "Guildmates' pets visit", true },
 }
 local HELP = {
     "|cffffd678Taking turns|r\nYou both pick a move at the same time. You can change it until the other player locks in. After 30 seconds your pet uses Strike.",
@@ -98,6 +98,7 @@ function B:Panel(kind)
     local p = panel(f)
     if p.kind == kind then p.kind = nil; p:Hide(); self:PaintExtras(); return end
     p.kind, p.off = kind, 0
+    p:SetHeight(kind == "opt" and 484 or 448)
     if f.emo then for _, b in ipairs(f.emo) do b:Hide() end end
     p.title:SetText(kind == "help" and "How it works" or kind == "log" and "Battle log" or "Options")
     p.body:SetText(kind == "help" and table.concat(HELP, "\n") or "")

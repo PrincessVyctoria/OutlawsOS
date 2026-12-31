@@ -68,6 +68,7 @@ P.WILD = 16                                          -- how many of them, from t
 --   (Modules/PetWear.lua), 35 once every pet is found.
 ----------------------------------------------------------------------
 P.CRATE = { price = 150, chance = 35, sure = 4, legend = 20, treats = 3, dye = 12, hard = 25, dry = 5, look = 25 }
+P.THANKS = { n = 5, till = 1801457999 }      -- free crates for whoever has 3.00.31 or later, to open by Jan 31 2027
 P.CRATE_RULE = "3"      -- "3" (3.00.28): the Cinder Whelp is in them too
 P.CRATE_PETS = { "fox", "owl", "hog", "wolf", "gryphon", "drake", "toad", "whelp" }
 local BEFORE = { "fox", "owl", "hog", "wolf", "gryphon", "drake", "toad" }      -- what was in the crates of rule "2" and older; never changed
@@ -643,6 +644,9 @@ function P.RandomFit(level) return P.CleanOpt(level, math.random() < 0.5, P.PERK
 -- Experience, for whatever reason. After level 30 it turns into stars, up to five. A pet that is behind all the others
 -- learns a quarter faster. Returns what it got, and the level before and after.
 P.STAR_XP, P.STARS, P.CATCHUP = 300, 5, 1.25
+-- Mastery: battles won against guildmates with one pet.
+P.MASTERY = { { 25, "Bronze", "trophies_bronze" }, { 50, "Silver", "trophies_silver" }, { 100, "Gold", "trophies_gold" } }
+function P:Mastery(id) local o, n = self:Own(id), 0; for i, m in ipairs(P.MASTERY) do if o and (o.w or 0) >= m[1] then n = i end end return n end
 function P:Stars(id) local o = self:Own(id); return o and min(P.STARS, floor((o.sx or 0) / P.STAR_XP)) or 0 end
 function P:Behind(id)
     local d, lv, more = self:DB(), self:Level(id), false

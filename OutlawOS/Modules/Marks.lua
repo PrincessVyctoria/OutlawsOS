@@ -1292,6 +1292,8 @@ function M:_Build(sliced)
                         local pet, treats, dye, look, more
                         -- two free ones a week: "w" for the weekly pet goals, "p" for all three puzzles (3.00.20)
                         local fk = tostring(e.arg) == "w" .. w and w or tostring(e.arg) == "p" .. w and "p" .. w or nil
+                        -- five for whoever updates, "u1" to "u5", once each (3.00.31)
+                        if not fk and Pt and e.at <= Pt.THANKS.till and tostring(e.arg):match("^u[1-" .. Pt.THANKS.n .. "]$") then fk = e.arg end
                         local free = Pt and e.amt == 0 and fk and not (a.petFree and a.petFree[fk])
                         if free then a.petFree = a.petFree or {}; a.petFree[fk] = true end
                         -- one that was sent as a gift, each once
@@ -2235,6 +2237,11 @@ function M:PetCrateFree(kind)
     local Pt, f = GuildOS.Pets, self:MyFam()
     if not (Pt and f) or Pt:CrateEmpty() then return false end
     local a = self:Calc().fam[f]
+    if kind == "u" then      -- how many of the thank-you ones are left, or false
+        local n = 0
+        for i = 1, Pt.THANKS.n do if not (a and a.petFree and a.petFree["u" .. i]) then n = n + 1 end end
+        return n > 0 and now() <= Pt.THANKS.till and n or false
+    end
     return not (a and a.petFree and a.petFree[kind == "p" and "p" .. wk(now()) or wk(now())])
 end
 -- Pet Crates sent to me that I have not opened, oldest first. None once there is nothing left to find: they could not be opened.
@@ -2259,8 +2266,9 @@ function M:BuyPetCrate(free, gift)   -- `free`: "w" or "p" (PetCrateFree). `gift
         if not here then return nil, "That crate is already open." end
         done, res = self:Append({ k = "buy", it = "petcrate", amt = 0, c = "g:" .. gift, b = Pt.CRATE_RULE })
     elseif free then
-        if not self:PetCrateFree(free) then return nil, "You already opened this week's free crate." end
-        done, res = self:Append({ k = "buy", it = "petcrate", arg = (free == "p" and "p" or "w") .. wk(now()), amt = 0, b = Pt.CRATE_RULE })
+        if not self:PetCrateFree(free) then return nil, "You already opened that free crate." end
+        local u = free == "u" and "u" .. (Pt.THANKS.n + 1 - self:PetCrateFree("u"))
+        done, res = self:Append({ k = "buy", it = "petcrate", arg = u or (free == "p" and "p" or "w") .. wk(now()), amt = 0, b = Pt.CRATE_RULE })
     else done, res = self:BuyItem("petcrate") end
     if not done then return nil, res end
     local r = Pt:Crates().last

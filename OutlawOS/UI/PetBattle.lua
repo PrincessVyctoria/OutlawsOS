@@ -495,7 +495,7 @@ local bot
 local lock
 local function raw(msg)
     local s = B.s
-    if not s then return end
+    if not s or s.replay then return end
     if s.practice then bot(msg) return end
     local C = GuildOS.Compat
     local target = T.Names.whisperTo(s.foe)
@@ -728,6 +728,7 @@ function B:Step(n)
         local stir = det and det + s.b.turn * 7717 or ((tonumber(mine[2]) or 0) + (tonumber(theirs[2]) or 0)) % 2147483647
         P.Stir(s.b, stir)
         if s.host and not s.practice then self:Tape("T|" .. mine[1] .. "|" .. mv .. "|" .. stir) end
+        if s.rec then s.rec[#s.rec + 1] = "T|" .. (s.host and mine[1] or mv) .. "|" .. (s.host and mv or mine[1]) .. "|" .. stir end
         local log
         if s.me == "a" then log = P.Turn(s.b, mine[1], mv) else log = P.Turn(s.b, mv, mine[1]) end
         self:Play(log)
@@ -1029,6 +1030,15 @@ function B:Watch(host, id)
     self.s.watch, self.s.reel, self.s.next = true, {}, 1
     self:Show(); self:Backdrop("hideout")
     reply(host, "W|" .. id .. "|2")
+end
+function B:Film(rec)      -- an old battle, from UI/PetReplay.lua: watched like any other, without a word to anybody
+    if self.s then say("Close your pet battle first."); return end
+    self.s = newBattle(newId(), true, rec.a, "watch")
+    local s = self.s
+    s.watch, s.replay, s.reel, s.next, s.film, s.fi = true, rec, {}, 1, {}, 1
+    for l in rec.l:gmatch("[^\n]+") do s.film[#s.film + 1] = l end
+    self:Show(); self:Backdrop("hideout")
+    return true
 end
 local function readPet(t)
     local q = cut(t)
@@ -1428,6 +1438,7 @@ function B:Asked()
     end
     local more = #P:Playable() > 1
     if s.practice then two(f, "Rematch", function() B:Rematch() end, "New opponent", function() B:Close(false); B:Practice() end, more and "Another pet" or nil, function() B:Another() end); return end
+    if s.replay then two(f, "Watch again", function() local r = s.replay; B:Close(false); B:Film(r) end, "Close", function() B:Close(false) end); return end
     if s.watch then two(f, "Close", function() B:Close(false) end); return end
     if s.gone then f.status:SetText(s.foe .. " left."); two(f, "Close", function() B:Close(false) end); return end
     if s.again then f.status:SetText("Waiting for " .. s.foe .. " to say yes..."); two(f, "Close", function() B:Close(true) end); return end
@@ -1559,7 +1570,7 @@ function B:Tick(el)
         if wait > 12 and not s.slow then s.slow = true; self:Paint() end
         if wait > ASK_SEC then say(s.foe .. " did not answer."); self:Close(true); return end
     elseif (s.phase == "pick" or s.phase == "ready") and not s.practice and wait > GONE_SEC * 1.5 then say(s.foe .. " is gone."); self:Close(true); return end
-    if s.watch and s.phase ~= "over" and wait > (s.b and GONE_SEC * 1.5 or 12) then say("Nothing more to see there."); self:Close(true); return end
+    if s.watch and not s.replay and s.phase ~= "over" and wait > (s.b and GONE_SEC * 1.5 or 12) then say("Nothing more to see there."); self:Close(true); return end
     self:Nudge()
     if not s.b then return end
     if s.evo then self:EvoTick(el) return end

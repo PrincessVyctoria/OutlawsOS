@@ -213,6 +213,40 @@ function N:HeardFight(a, b, id, pet)
     self:Pop({ fight = true, id = pet or "cat", lv = 1, who = a, foe = b, at = t, go = function() B:Watch(a, id) end }, 0)
     return true
 end
+-- Somebody wants a battle, whoever comes (Pet Arena > Find a Battle). It stands for LOOK seconds, or until they are in one.
+local LOOK, LOOK_GAP = 600, 90
+local looking, lookPop, askedAt, mineTill = {}, -999, {}, nil
+function N:Looking()
+    local out, t = {}, now()
+    for who, at in pairs(looking) do if t - at < LOOK then out[#out + 1] = who else looking[who] = nil end end
+    table.sort(out)
+    return out
+end
+function N:LookLeft() return mineTill and mineTill > now() and math.ceil((mineTill - now()) / 60) or nil end
+function N:Look(on)
+    if (self:LookLeft() ~= nil) == on then return end
+    mineTill = on and now() + LOOK or nil
+    local d = P:DB()
+    if GuildOS.SyncService then pcall(GuildOS.SyncService.Publish, GuildOS.SyncService, "keepsake", "plfg", { o = on and 1 or 0, p = d and d.pal, t = floor(now()) }, { priority = "NORMAL" }) end
+    if on then
+        GuildOS:Print("Your guild knows you're looking for a pet battle. It stands for 10 minutes.")
+        local l = self:Looking(); if l[1] then self:Challenge(l[1]) end      -- somebody is waiting already
+    end
+end
+function N:Challenge(who) if B.s then return end; B:Invite(who); if B.s and B.s.phase == "setup" then B:SendInvite() end end
+function N:HeardLook(sender, d)
+    local who, t = tostring(sender):match("^([^-]+)"), now()
+    if not who or type(d) ~= "table" or who == GuildOS.Compat.PlayerName() then return end
+    looking[who] = d.o == 1 and t or nil
+    if GuildOS.PetRank and GuildOS.PetRank.onNews then pcall(GuildOS.PetRank.onNews) end
+    if d.o ~= 1 or P.Off("petNoFightNews") or P.Off("petNoInvites") or (GuildOS.db.settings or {}).quietMode or busy() or t - started < 20 then return end
+    if t - lookPop < LOOK_GAP or (askedAt[who] and t - askedAt[who] < LOOK) then return end
+    lookPop, askedAt[who], last = t, t, t
+    self:Pop({ fight = true, look = true, id = P.SPECIES[d.p] and d.p or "cat", lv = 1, who = who, foe = "", at = t, go = function() N:Challenge(who) end }, 0)
+    return true
+end
+local begin = B.Begin
+function B:Begin(...) local s = self.s; if s and not s.practice and not s.watch and N:LookLeft() then N:Look(false) end; return begin(self, ...) end
 -- A pet I earned (Modules/PetWear.lua).
 function N:Joined(id) self:Pop({ mine = true, id = id, lv = 1, at = now() }, 0) end
 function N:Pop(e, more)
@@ -241,6 +275,7 @@ function N:Pop(e, more)
     if not own and not e.crate and not e.fight then f.s:SetText("is evolving into " .. new .. "!" .. (more > 0 and ("  (and " .. more .. " more)") or "")) end
     if e.trial then f.t:SetText("The Matriarch's Trial is open!"); f.s:SetText(e.go and "Click to challenge her phoenix and win a title." or "Your guild sees this banner now.") end
     if e.fight then f.t:SetText(e.who .. " and " .. e.foe); f.s:SetText("are having a pet battle! Click here to watch.") end
+    if e.look then f.t:SetText(e.who .. " wants a pet battle!"); f.s:SetText("Click here to take the challenge.") end
     f.go = e.go
     local t, STAY = 0, e.trial and 15 or e.fight and 12 or STAY
     f:SetAlpha(0); f:Show()
