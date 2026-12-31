@@ -1,3 +1,10 @@
+## 3.00.32 (31 Dec 2026) — [Fix] Pet trades, treats and watching battles
+
+- **Fixed: pet trades and treats for guildmates' pets** never arrived, because the game writes our names with a last name. Both players need this version.
+- **Fixed: "Finding a seat..."** when you watched a battle that was already over. Battles leave the Watch page as soon as they end. If one can't be reached, you hear why and it goes off the list.
+- **Watching is more reliable:** if the seat takes too long, your game asks a second way.
+- Your own entry in the pet rankings and the champion's belt use your full name.
+
 ## 3.00.31 (31 Dec 2026) — [Feature] Free Pet Crates, replays, cheers and more for pet battles
 
 - **5 free Pet Crates** for everybody who has this version. They wait in the Pet Crate window (Shop > Crates, or `/petcrate`). Open them by January 31.

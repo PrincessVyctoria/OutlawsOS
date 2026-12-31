@@ -288,7 +288,7 @@ function S:Heard(sender, d)
 end
 function S:Board()
     local s, out = self:DB(), {}
-    local me = UnitName and UnitName("player") or "You"
+    local me = GuildOS.Compat.PlayerName() or "You"
     for who, v in pairs(s.day.board or {}) do if who ~= me then out[#out + 1] = { who, v } end end
     if s.day.try > 0 then out[#out + 1] = { me, s.day.best, true } end
     table.sort(out, function(x, y) if x[2] ~= y[2] then return x[2] > y[2] end return x[1] < y[1] end)

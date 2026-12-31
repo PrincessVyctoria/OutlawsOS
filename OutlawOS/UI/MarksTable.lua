@@ -1187,7 +1187,7 @@ end
 ----------------------------------------------------------------------
 do
     local C = GuildOS.Compat
-    if C and C.RegisterAddonMessagePrefix then pcall(C.RegisterAddonMessagePrefix, PREFIX) end
+    if C and C.RegisterAddonPrefix then pcall(C.RegisterAddonPrefix, PREFIX) end
     local ev = CreateFrame("Frame")
     if C and C.RegisterEvent then C.RegisterEvent(ev, "CHAT_MSG_ADDON") end
     ev:SetScript("OnEvent", function(_, _, prefix, msg, channel, sender)

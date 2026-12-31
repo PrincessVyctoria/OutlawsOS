@@ -13,7 +13,7 @@ local floor, max, min = math.floor, math.max, math.min
 local function now() return (GetServerTime and GetServerTime()) or time() end
 local function say(t) if GuildOS.Print then GuildOS:Print(t) end end
 local function low(n) n = type(n) == "string" and n:match("^([^-]+)") or nil; return n and n:lower() or nil end
-local function me() return low(UnitName and UnitName("player") or nil) or "" end
+local function me() return low(GuildOS.Compat.PlayerName()) or "" end
 local function send(op, to, x) x.op, x.to = op, to; local S = GuildOS.SyncService; if S then pcall(S.Publish, S, "keepsake", "ptrade", x, { priority = "ALERT" }) end end
 X.REST, X.ASK = 3 * 86400, 60
 local TOP = 0; for i = 1, P.MAX_LEVEL - 1 do TOP = TOP + P.Need(i) end

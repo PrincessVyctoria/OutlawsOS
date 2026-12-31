@@ -12,7 +12,7 @@ local function now() return (GetServerTime and GetServerTime()) or time() end
 local function today() return floor(now() / 86400) end
 local function say(t) if GuildOS.Print then GuildOS:Print(t) end end
 local function low(n) n = type(n) == "string" and n:match("^([^-]+)") or nil; return n and n:lower() or nil end
-local function me() return low(UnitName and UnitName("player") or nil) or "" end
+local function me() return low(GuildOS.Compat.PlayerName()) or "" end
 local function proper(n) local M = GuildOS.Marks; local m = M and M.Member and M:Member(n); return m and m.name or (n and n:gsub("^%l", string.upper)) or "?" end
 L.Proper = proper
 

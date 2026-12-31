@@ -546,6 +546,7 @@ end
 function B:Close(tell)
     local s = self.s
     self.s = nil
+    if s and s.tape and s.host and not s.watch and GuildOS.PetRank and GuildOS.PetRank.Off then GuildOS.PetRank:Off(s) end
     if s and s.eyes and s.phase ~= "over" then 
         local crowd
         for who, how in pairs(s.eyes) do if how == true then reply(who, "N|" .. s.id) else crowd = true end end
@@ -769,7 +770,7 @@ function B:OnMessage(text, sender)
             return
         end
         local n = 0; for _, how in pairs(s.eyes) do if how == true then n = n + 1 end end
-        if n >= B.WATCHERS or s.eyes[who] then return end
+        if n >= B.WATCHERS or s.eyes[who] == true then return end      -- "g" asking again without the 2: the guild channel did not reach them
         s.eyes[who] = true
         for i, l in ipairs(s.tape or {}) do reply(who, "V|" .. id .. "|" .. i .. "|" .. l) end
         self:PaintHud()
@@ -783,7 +784,7 @@ function B:OnMessage(text, sender)
             local i, line = rest:match("^(%d+)|(.*)$")
             i = tonumber(i)
             if i and i <= 400 then s.reel[i] = line; s.at = tnow(); if not s.b then self:Reel() end end
-        elseif kind == "N" and s.phase ~= "over" then say("That battle is over."); self:Close(false) end
+        elseif kind == "N" and s.phase ~= "over" then say("That battle is over."); if GuildOS.PetRank and GuildOS.PetRank.Ended then GuildOS.PetRank:Ended(s.foe, s.id) end; self:Close(false) end
         return
     end
     if kind == "E" then self:Emote(tonumber(rest), true); return end
@@ -1570,7 +1571,14 @@ function B:Tick(el)
         if wait > 12 and not s.slow then s.slow = true; self:Paint() end
         if wait > ASK_SEC then say(s.foe .. " did not answer."); self:Close(true); return end
     elseif (s.phase == "pick" or s.phase == "ready") and not s.practice and wait > GONE_SEC * 1.5 then say(s.foe .. " is gone."); self:Close(true); return end
-    if s.watch and not s.replay and s.phase ~= "over" and wait > (s.b and GONE_SEC * 1.5 or 12) then say("Nothing more to see there."); self:Close(true); return end
+    if s.watch and not s.replay and not s.b then
+        if wait > 5 and not s.knock then s.knock = true; reply(s.foe, "W|" .. s.id); f.sub:SetText("Still looking for a seat...") end
+        if wait > 14 then
+            say(s.foe .. "'s battle isn't on any more, or they are busy. It's off the list.")
+            if GuildOS.PetRank and GuildOS.PetRank.Ended then GuildOS.PetRank:Ended(s.foe, s.id) end
+            self:Close(true); return
+        end
+    elseif s.watch and not s.replay and s.phase ~= "over" and wait > GONE_SEC * 1.5 then say("Nothing more to see there."); self:Close(true); return end
     self:Nudge()
     if not s.b then return end
     if s.evo then self:EvoTick(el) return end
@@ -1605,7 +1613,7 @@ end
 
 do
     local C = GuildOS.Compat
-    if C and C.RegisterAddonMessagePrefix then pcall(C.RegisterAddonMessagePrefix, PREFIX) end
+    if C and C.RegisterAddonPrefix then pcall(C.RegisterAddonPrefix, PREFIX) end
     local ev = CreateFrame("Frame")
     if C and C.RegisterEvent then C.RegisterEvent(ev, "CHAT_MSG_ADDON") end
     ev:SetScript("OnEvent", function(_, _, prefix, msg, channel, sender)

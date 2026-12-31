@@ -13,7 +13,7 @@ local floor, max, min = math.floor, math.max, math.min
 local function now() return (GetServerTime and GetServerTime()) or time() end
 local function say(t) if GuildOS.Print then GuildOS:Print(t) end end
 local function low(n) n = type(n) == "string" and n:match("^([^-]+)") or nil; return n and n:lower() or nil end
-local function me() return low(UnitName and UnitName("player") or nil) or "" end
+local function me() return low(GuildOS.Compat.PlayerName()) or "" end
 local function int(v, lo, hi) v = tonumber(v); if not v or v ~= v then return nil end return max(lo, min(hi, floor(v))) end
 local function member(n) local M = GuildOS.Marks; return not M or not M.Member or M:Member(n) ~= nil end
 local function name(n) return GuildOS.PetLife and GuildOS.PetLife.Proper(n) or n end
@@ -38,6 +38,7 @@ function R:DB()
     r.board = type(r.board) == "table" and r.board or {}
     r.troph = type(r.troph) == "table" and r.troph or {}
     r.belt = type(r.belt) == "table" and r.belt or { n = 0 }
+    if r.belt.h and r.belt.h ~= me() and r.belt.h == low(UnitName and UnitName("player") or nil) then r.belt.h = me() end      -- it was kept under the first name only
     r.bal = type(r.bal) == "table" and r.bal or {}
     local s, wk, dy = R.Season(), S.Week(), S.Day()
     if type(r.wk) ~= "table" then r.wk = { w = wk, p = 0 } end
@@ -165,6 +166,12 @@ function R:Heard(act, sender, x)
     if R.onNews then pcall(R.onNews) end
 end
 function R:Live(id, foe, pet) if GuildOS.SyncService then pcall(GuildOS.SyncService.Publish, GuildOS.SyncService, "keepsake", "plive", { id = id, f = low(foe), p = pet }, { priority = "NORMAL" }) end end
+-- It is over: off everybody's list at once (3.00.32). Said once, by the one who announced it.
+function R:Off(s) if not s.offAir then s.offAir = true; if GuildOS.SyncService then pcall(GuildOS.SyncService.Publish, GuildOS.SyncService, "keepsake", "pover", { id = s.id }, { priority = "NORMAL" }) end end end
+function R:Ended(who, id)
+    local r, w = self:DB(), low(who)
+    if r and w and r.live and r.live[w] and r.live[w].id == id then r.live[w] = nil; if R.onNews then pcall(R.onNews) end end
+end
 function R:LiveNow()
     local r, out = self:DB(), {}
     for who, e in pairs(r.live or {}) do if now() - e.at < 600 then out[#out + 1] = { who = who, foe = e.foe, id = e.id, at = e.at } else r.live[who] = nil end end

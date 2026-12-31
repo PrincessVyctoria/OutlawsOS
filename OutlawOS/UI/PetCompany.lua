@@ -127,9 +127,9 @@ end
 local LOOT = 90
 function G:Loot(msg, who)
     if type(msg) ~= "string" or settings().petNoCheer or (self.lootAt and clock() - self.lootAt < LOOT) then return end
-    local mine = UnitName and UnitName("player")
+    local mine = GuildOS.Compat.PlayerName()
     who = type(who) == "string" and who:match("^([^-]+)") or ""
-    if not mine or who ~= mine then return end
+    if not mine or (who ~= mine and who ~= (UnitName and UnitName("player"))) then return end
     local epic = msg:find("a335ee", 1, true) or msg:find("cnIQ4", 1, true)
     if not (epic or msg:find("ff8000", 1, true) or msg:find("cnIQ5", 1, true)) then return end
     self.lootAt = clock()

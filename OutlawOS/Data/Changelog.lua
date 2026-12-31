@@ -5,9 +5,10 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "3.00.31",
+    version = "3.00.32",
     text = [[- 5 free Pet Crates for updating! /petcrate
 - New: pet battle replays, cheers, pick a winner, Find a Battle, recaps and Mastery badges.
+- Fixed: pet trades never arrived.
 - New pet: the Cinder Whelp, a fire dragon in Pet Crates.
 - New: chat in pet battles, and a banner to watch guildmates fight.
 - New: Pet Crates also hold outfits and home items. Legendary pets are rarer.

@@ -56,7 +56,7 @@ end
 -- who: nil for my own.
 function H:Open(who)
     if not self.f then self:Build() end
-    local me = UnitName and UnitName("player") or ""
+    local me = GuildOS.Compat.PlayerName() or ""
     if who and who:match("^([^-]+)"):lower() == me:lower() then who = nil end
     self.who, self.mode, self.page, self.sel, self.swap = who, nil, 1, nil, nil
     self.home = who and L:HomeOf(who) or L:Home()
