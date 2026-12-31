@@ -1,3 +1,8 @@
+## 2.53.01 (30 Dec 2026) — [Fix] The Matriarch's login is announced again
+
+- **When the Guild Master logs in, the guild sees her banner again,** at most once an hour. Anyone can turn it off under Settings > Notices.
+- The update notice stays off in this test build: nobody is told about the new version yet.
+
 ## 2.53.00 (30 Dec 2026) — [Feature] The Pet Arena, team battles and trading
 
 - **Do this:** restart WoW fully after updating (new files). Both players need this version to battle each other. Then My Pets > **Pet Arena**, or `/petarena`.

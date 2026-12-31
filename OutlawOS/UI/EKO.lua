@@ -420,7 +420,7 @@ end
 local MATRIARCH_LINE = "The Matriarch has arrived."
 -- TESTING switch: true keeps the Guild Master's login from being sent to the guild, so nobody sees the banner while
 -- the addon is being tested. Her own client still shows it. Ship false (the login goes out to the guild).
-EKO.QUIET_MATRIARCH = true   -- ON again (Dec 15) at the Guild Master's request; set true to hold it back (that wins over /eko matriarch on). /eko matriarch off holds it back on her client
+EKO.QUIET_MATRIARCH = false   -- the login goes out to the guild (Dec 30, at the Guild Master's request). true holds it back and wins over /eko matriarch on
 EKO.MATRIARCH_COOLDOWN = 3600 -- seconds: nobody is sent, or shown, her login again within this long (a disconnect must not spam the guild)
 -- Is her login announcement held back? /eko matriarch (saved on this client) wins over the switch above.
 function EKO:MatriarchQuiet()
