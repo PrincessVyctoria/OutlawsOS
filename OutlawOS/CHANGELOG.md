@@ -1,3 +1,8 @@
+## 3.00.17 (31 Dec 2026) — [Fix] Bigger previews in crates
+
+- **Crate prizes are easier to see:** collection stands, profile banners, Showcase and Collection backdrops and shelf lighting fill the card now. A stand shows with three of your keepsakes on it.
+- Long titles are no longer cut off.
+
 ## 3.00.16 (31 Dec 2026) — [Feature] Mix your own crate gifts
 
 - **For the Guild Master and officers:** sending free crates opens a picker with a number for each kind: Plain to Kingpin, the festival crate and Pet Crates. Mix them as you like, up to 50 at once. Officers can send what is left of their weekly gifts.

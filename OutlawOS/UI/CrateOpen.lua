@@ -84,7 +84,7 @@ function CO.Visual(prize)
         if sd then
             v.rar = M.KeyRarity and M.KeyRarity(p1 .. ":" .. p2) or "common"
             v.sub = sd.label
-            if PAINTED[o.slot] then v.tex = MEDIA .. "mk_" .. o.slot .. "_" .. p2; v.wide = WIDE[o.slot] or 1
+            if PAINTED[o.slot] then v.tex = MEDIA .. "mk_" .. o.slot .. "_" .. p2; v.wide = WIDE[o.slot] or 1; v.slot, v.id = o.slot, p2
             elseif o.slot == "fo" then v.txt = "Aa"; v.fontPath = type(o.c) == "string" and o.c or nil
             elseif o.slot == "ti" then v.txt = o.name
             elseif o.slot == "sn" then v.txt = "Sound"
@@ -107,6 +107,16 @@ function CO.Visual(prize)
     return v
 end
 
+-- Three of my own Showcase pieces to stand on a prize plate; three known ones when I have fewer.
+local function standOn()
+    local K, out, had = GuildOS.Keepsakes, {}, {}
+    if not (K and K.BY_ID and K.IconTex) then return out end
+    local ok, mine = pcall(function() return K:Pins() end)
+    for _, l in ipairs({ ok and mine or {}, { "spyglass", "globe", "seal", "passport" } }) do
+        for _, id in ipairs(l) do if #out < 3 and K.BY_ID[id] and not had[id] then had[id] = true; out[#out + 1] = K.IconTex(K.BY_ID[id]) end end
+    end
+    return out
+end
 -- paint a prize into a small holder: { tex, glow, txt } textures/fontstring made by CO.Holder
 function CO.Holder(parent, size)
     local h = { size = size }
@@ -114,11 +124,16 @@ function CO.Holder(parent, size)
     h.tex = parent:CreateTexture(nil, "ARTWORK", nil, 2)
     h.txt = text(parent, 16, { 1, 0.95, 0.8 }, "CENTER")
     h.fill = parent:CreateTexture(nil, "ARTWORK", nil, 1)
+    -- long plates and banners are drawn as their two ends side by side: twice as high, and nothing but plain middle is left out
+    h.tex2 = parent:CreateTexture(nil, "ARTWORK", nil, 2)
+    h.on = {}
+    for i = 1, 3 do h.on[i] = parent:CreateTexture(nil, "ARTWORK", nil, 4) end
     h.edge = {}
     for i = 1, 4 do h.edge[i] = parent:CreateTexture(nil, "ARTWORK", nil, 3) end
     function h:Set(v, cx, cy, s)
         s = s or self.size
-        self.glow:Hide(); self.tex:Hide(); self.txt:SetText(""); self.fill:Hide()
+        self.glow:Hide(); self.tex:Hide(); self.txt:SetText(""); self.fill:Hide(); self.tex2:Hide()
+        for i = 1, 3 do self.on[i]:Hide() end
         for i = 1, 4 do self.edge[i]:Hide() end
         local r = RAR[v.rar] or RAR.common
         if v.frameRgb then
@@ -139,10 +154,30 @@ function CO.Holder(parent, size)
             self.glow:SetSize(s * 1.2, s * 1.2); self.glow:SetVertexColor(c[1], c[2], c[3], 0.6); self.glow:Show()
         end
         if v.tex then
-            local w, hh = s, s
-            if (v.wide or 1) > 1 then w = s; hh = max(8, s / v.wide) end
-            self.tex:ClearAllPoints(); self.tex:SetPoint("CENTER", parent, "CENTER", cx or 0, cy or 0)
-            self.tex:SetTexture(v.tex); self.tex:SetTexCoord(0, 1, 0, 1); self.tex:SetSize(w, hh); self.tex:Show()
+            local w, hh, x, y = s, s, cx or 0, cy or 0
+            local big, room = s >= 90, max(s, parent:GetWidth() or 0)      -- the card that is turned over, or a tile on the band
+            local l, rr = 0, 1
+            if v.slot == "st" or v.slot == "bn" then
+                w = big and room or s + 10; hh = w / 4
+                if v.slot == "st" and big then
+                    y = y - s * 0.26
+                    local k = w * 0.29
+                    for i, tx in ipairs(standOn()) do
+                        local t = self.on[i]
+                        t:SetTexture(tx); t:SetSize(k, k); t:ClearAllPoints(); t:SetPoint("BOTTOM", parent, "CENTER", x + (i - 2) * w * 0.31, y + hh * 0.36); t:Show()
+                    end
+                end
+                self.tex2:ClearAllPoints(); self.tex2:SetPoint("LEFT", parent, "CENTER", x, y); self.tex2:SetSize(w / 2, hh)
+                self.tex2:SetTexture(v.tex); self.tex2:SetTexCoord(0.75, 1, 0, 1); self.tex2:Show()
+                x, w, rr = x - w / 4, w / 2, 0.25
+            elseif v.slot == "sb" or v.slot == "kb" then
+                -- a scene: a piece of it, filling the window
+                w = big and room or s; hh = big and s * 0.92 or s * 0.72
+                local part = min(1, (w / hh) / (v.slot == "sb" and 8 or 4)); l, rr = 0.5 - part / 2, 0.5 + part / 2
+                if v.slot == "sb" then l, rr = 0, part end      -- its middle is left empty for the keepsakes; the scene is at the ends
+            elseif v.slot == "sl" then w = big and room or s; hh = w / 2 end
+            self.tex:ClearAllPoints(); self.tex:SetPoint("CENTER", parent, "CENTER", x, y)
+            self.tex:SetTexture(v.tex); self.tex:SetTexCoord(l, rr, 0, 1); self.tex:SetSize(w, hh); self.tex:Show()
             if GuildOS.FrameAnim then GuildOS.FrameAnim.Reg(self.tex, v.frameId) end   -- a frame moves like in the Shop; anything else stops it
         elseif v.rgb then
             self.glow:ClearAllPoints(); self.glow:SetPoint("CENTER", parent, "CENTER", cx or 0, cy or 0)
@@ -150,8 +185,12 @@ function CO.Holder(parent, size)
         end
         if v.txt then
             self.txt:ClearAllPoints(); self.txt:SetPoint("CENTER", parent, "CENTER", cx or 0, cy or 0)
-            self.txt:SetWidth(s + 20); self.txt:SetText(v.txt)
-            font(self.txt, max(11, floor(s / 3.2)))
+            local room = s >= 90 and max(s + 20, parent:GetWidth() or 0) or s + 20
+            self.txt:SetWidth(room); self.txt:SetText(v.txt)
+            -- the longest word has to fit on a line, or the game cuts it off ("the Pathfin...")
+            local long = 1
+            for word in tostring(v.txt):gmatch("%S+") do long = max(long, #word) end
+            font(self.txt, max(9, min(floor(s / 3.2), floor(room / (long * 0.60)))))
             if v.fontPath then pcall(self.txt.SetFont, self.txt, v.fontPath, max(14, floor(s / 2.6)), "") end
         end
         return r
