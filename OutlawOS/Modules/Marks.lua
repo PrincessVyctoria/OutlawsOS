@@ -245,6 +245,9 @@ M.CRATES = {
 -- free per festival. It is looked up like the others (M.CRATES[6]) but kept out of the five-crate lists and loops (ipairs and # ignore
 -- it), so the Shop adds its card only while it is on sale. The GM sets the price and odds here and in M.CRATE_ODDS[6].
 M.NTIERS = 6
+-- In the Guild Master's and officers' gifts, 7 is a Pet Crate (3.00.14). It is no Marks crate: it has its own list (PetInbox) and window.
+M.PET_TIER = 7
+function M.GiftName(t) return t == M.PET_TIER and "Pet Crate" or M.CRATES[t] and M.CRATES[t].name or nil end
 -- The Festival crate cost 250 until this moment (17 Dec 21:55 ET); crates bought at 250 before then stay valid in the ledger.
 M.FEST_PRICE_FROM = 1797562500
 -- Before 3.00.05 (Dec 31 2026) the crates cost this. A crate paid at the old price stays good, also one bought later from an
@@ -843,7 +846,7 @@ function M:OldLedgers()
 end
 -- What one account owns, added to another. Nothing the other one has changes, and nobody's Marks go down: Marks left over
 -- come along, a debt does not (the Notoriety that paid it counts for the new main already).
-local FOLD_SETS = { "boughtItems", "frames", "opts", "keep", "gotKeep", "pass", "passGot", "passUnlock", "earned", "xBuyDay", "cinUsed", "wear", "petFree", "bbc" }
+local FOLD_SETS = { "boughtItems", "frames", "opts", "keep", "gotKeep", "pass", "passGot", "passUnlock", "earned", "xBuyDay", "cinUsed", "wear", "petFree", "petGot", "bbc" }
 local FOLD_SUMS = { "boost", "xTok", "xUsed", "shards", "shardSpent" }
 local function fold(from, to, shared)   -- `shared`: some of it is counted there already, so only what is owned comes along
     local left = from.claims + from.gifts + from.bonus + (from.granted or 0) - from.spent
@@ -990,7 +993,7 @@ function M:_Build(sliced)
     end
     A.staffSets = staffSets
     A.cin, A.pgifts, A.pmeta, A.pdel, A.wcan, A.drops, A.pending = {}, {}, {}, {}, {}, {}, {}
-    A.cdropUse, A.cdropOk = {}, {}
+    A.cdropUse, A.cdropOk, A.petDrops = {}, {}, {}
 
     -- a Style item or frame bought (or taken with Shards) can be undone for a minute: the undo entry names the purchase,
     -- and the purchase is then read as if it had never been made
@@ -1060,7 +1063,10 @@ function M:_Build(sliced)
                     local list = tostring(e.arg or "")
                     for i = 1, math.min(#list, nOff or 10) do
                         local tier = tonumber(list:sub(i, i))
-                        if tier and M.CRATES[tier] then
+                        if tier == M.PET_TIER then
+                            local key = "drop:" .. f .. ":" .. e.id .. ":" .. i
+                            A.petDrops[key] = { key = key, from = f, tier = tier, pet = true, at = e.at, note = e.note, to = rf }
+                        elseif tier and M.CRATES[tier] then
                             local key = "drop:" .. f .. ":" .. e.id .. ":" .. i
                             A.drops[key] = { key = key, from = f, tier = tier, at = e.at, note = e.note, to = rf }
                         end
@@ -1251,6 +1257,12 @@ function M:_Build(sliced)
                         local pet, treats, dye
                         local free = Pt and e.amt == 0 and tostring(e.arg) == "w" .. w and not (a.petFree and a.petFree[w])      -- the weekly pet goals
                         if free then a.petFree = a.petFree or {}; a.petFree[w] = true end
+                        -- one that was sent as a gift, each once
+                        local gk = Pt and e.amt == 0 and tostring(e.c or ""):match("^g:(.+)$")
+                        local gd = gk and A.petDrops[gk]
+                        if gd and (gd.to == "*" or gd.to == f or gd.to == main) and not (a.petGot and a.petGot[gk]) then
+                            a.petGot = a.petGot or {}; a.petGot[gk] = true; free = true
+                        end
                         if Pt and (free or e.amt == M.ITEMS.petcrate.price) then pet, treats, dye = Pt.CrateRoll(e.id, e.at, pc.got, pc.miss, a.wear) end
                         if treats then
                             a.petc = pc
@@ -2173,12 +2185,28 @@ function M:PetCrateFree()
     local a = self:Calc().fam[f]
     return not (a and a.petFree and a.petFree[wk(now())])
 end
-function M:BuyPetCrate(free)
+-- Pet Crates sent to me that I have not opened, oldest first. None once there is nothing left to find: they could not be opened.
+function M:PetInbox()
+    local Pt, f, out = GuildOS.Pets, self:MyFam(), {}
+    if not (Pt and f) or (Pt:CrateLeft() == 0 and Pt:DyesLeft() == 0) then return out end
+    local A = self:Calc()
+    local got = A.fam[f] and A.fam[f].petGot or {}
+    for key, g in pairs(A.petDrops or {}) do if (g.to == "*" or g.to == f) and not got[key] then out[#out + 1] = g end end
+    table.sort(out, function(x, y) if x.at ~= y.at then return x.at < y.at end return x.key < y.key end)
+    return out
+end
+function M:Waiting() return #self:CrateInbox() + #self:PetInbox() end
+function M:BuyPetCrate(free, gift)   -- `gift`: the key of one in PetInbox
     local Pt = GuildOS.Pets
     if not Pt then return nil, "Pets are not loaded." end
     if Pt:CrateLeft() == 0 and Pt:DyesLeft() == 0 then return nil, "You have found everything the crates hold." end
     local done, res
-    if free then
+    if gift then
+        local here = false
+        for _, g in ipairs(self:PetInbox()) do if g.key == gift then here = true end end
+        if not here then return nil, "That crate is already open." end
+        done, res = self:Append({ k = "buy", it = "petcrate", amt = 0, c = "g:" .. gift })
+    elseif free then
         if not self:PetCrateFree() then return nil, "You already opened this week's free crate." end
         done, res = self:Append({ k = "buy", it = "petcrate", arg = "w" .. wk(now()), amt = 0 })
     else done, res = self:BuyItem("petcrate") end
@@ -3463,7 +3491,8 @@ function M:GrantCrate(key)
     return { key = key, from = "the Guildmaster", tier = t, at = M.GRANT_AT + t, note = "Thank you for playing. Enjoy the new shop!" }
 end
 
--- Guildmaster only: free crates for everyone (to = nil or "*") or for one member. tiers = { 1, 2, ... } (1 Plain to 5 Kingpin).
+-- Guildmaster only: free crates for everyone (to = nil or "*") or for one member. tiers = { 1, 2, ... } (1 Plain to 5 Kingpin,
+-- 6 the Festival crate, 7 a Pet Crate).
 function M:SendCrates(to, tiers, note, at)
     local gm = self:IsGM()
     if not gm then
@@ -3481,7 +3510,7 @@ function M:SendCrates(to, tiers, note, at)
     end
     if at and not (at > now() and at <= now() + 60 * DAY) then return false, "Pick a date between now and 60 days ahead." end
     local s = ""
-    for _, t in ipairs(tiers or {}) do t = tonumber(t); if t and M.CRATES[t] and #s < 10 then s = s .. t end end
+    for _, t in ipairs(tiers or {}) do t = tonumber(t); if t and M.GiftName(t) and #s < 10 then s = s .. t end end
     if s == "" then return false, "Pick a crate." end
     local who = "*"
     if to and to ~= "" and to ~= "*" then
@@ -3561,7 +3590,7 @@ function M:Inventory()
     local vs = {}
     for _, v in ipairs(self:Vouchers(true)) do if not v.paid then vs[#vs + 1] = v end end
     return {
-        crates = self:CrateInbox(),
+        crates = self:CrateInbox(), petCrates = self:PetInbox(),
         disc = a.crateDisc and true or false,
         boost = a.boost or 0,
         rollsLeft = math.max(0, M.ROLL_BASE + (a.rollUp or 0) - roll),
@@ -3730,7 +3759,7 @@ end
 
 -- One line when free crates are waiting in Inventory, at login and again when more arrive.
 function M:CrateRemind()
-    local n = #self:CrateInbox()
+    local n = self:Waiting()
     if n <= 0 then self._remindedN = 0; return end
     if n > (self._remindedN or 0) then
         self._remindedN = n

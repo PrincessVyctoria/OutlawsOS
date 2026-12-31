@@ -1,3 +1,9 @@
+## 3.00.14 (31 Dec 2026) — [Feature] Pet Crates and festival crates as gifts
+
+- **For the Guild Master and officers:** free Pet Crates and festival crates can be sent from the Shop's Admin page, to one member or, by the Guild Master, to everyone or on a date.
+- A Pet Crate you were given waits in **Shop > Inventory**, and in the Pet Crate window. You need this version to see it.
+- **Your free first pet comes first:** if you have not picked it yet, opening a Pet Crate lets you pick it before the crate.
+
 ## 3.00.13 (31 Dec 2026) — [Fix] Guild bank requests always answer
 
 - **Asking for an item from the bank:** the form now tells you right there whether your request was sent, or what is missing. Before, that was only in the chat window behind it.

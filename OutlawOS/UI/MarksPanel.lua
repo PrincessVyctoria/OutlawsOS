@@ -2599,7 +2599,7 @@ local function buildInventory(f)
     v.lrule:SetPoint("TOPLEFT", 16, -46); v.lrule:SetPoint("TOPRIGHT", -16, -46)
     v.empty = txt(v.left, 15, SOFT, "LEFT"); v.empty:SetPoint("TOPLEFT", 22, -64); v.empty:SetWordWrap(true)
     v.openAll = mkBtn(v.left, "Open all", 130, 30, "gold", 14); v.openAll:SetPoint("TOPRIGHT", -16, -10)
-    tip(v.openAll, function(t) t:AddLine("Open all", 1, 0.85, 0.4); t:AddLine("Opens every crate waiting here in one go, without the show, and lists what you got.", 1, 1, 1, true) end)
+    tip(v.openAll, function(t) t:AddLine("Open all", 1, 0.85, 0.4); t:AddLine("Opens every Marks crate waiting here in one go, without the show, and lists what you got. Pet Crates are opened one at a time.", 1, 1, 1, true) end)
     v.openAll:SetScript("OnClick", function()
         local list = M:CrateInbox()
         if #list == 0 then return end
@@ -2657,7 +2657,9 @@ local function paintInventory(f)
     v.left:ClearAllPoints(); v.left:SetPoint("TOPLEFT", 30, -top); v.left:SetSize(lw, bh - top - 24)
     v.right:ClearAllPoints(); v.right:SetPoint("TOPLEFT", 30 + lw + 16, -top); v.right:SetSize(bw - 60 - lw - 16, bh - top - 24)
     -- crates
-    local list = inv.crates
+    local list = {}
+    for _, g in ipairs(inv.petCrates) do list[#list + 1] = g end
+    for _, g in ipairs(inv.crates) do list[#list + 1] = g end
     local fit = math.max(1, math.min(INVROWS, math.floor((bh - top - 24 - 70) / 74)))
     v.empty:SetWidth(lw - 44)
     if v.openAll then v.openAll:SetShown(#M:CrateInbox() > 1) end
@@ -2667,12 +2669,15 @@ local function paintInventory(f)
         if not g or i > fit then r:Hide() else
             r:Show(); r:ClearAllPoints(); r:SetPoint("TOPLEFT", 14, -58 - (i - 1) * 74); r:SetPoint("TOPRIGHT", -14, -58 - (i - 1) * 74); r:SetHeight(68)
             local cr = M.CRATES[g.tier]
-            r.ic:SetTexture(MEDIA .. M:CrateIcon(g.tier))
-            if GuildOS.IconAnim then if g.tier <= 5 then GuildOS.IconAnim.Reg(r.ic, "crate" .. g.tier) else GuildOS.IconAnim.Clear(r.ic) end end
-            r.t:SetText((cr and cr.name or "Crate") .. " from " .. M:Proper(g.from))
+            if g.pet then r.ic:SetTexture(MEDIA .. "Pets\\fx_petcrate"); r.ic:SetTexCoord(0, 159 / 512, 365 / 512, 507 / 512)
+            else r.ic:SetTexture(MEDIA .. M:CrateIcon(g.tier)); r.ic:SetTexCoord(0, 1, 0, 1) end
+            if g.pet then if GuildOS.IconAnim then GuildOS.IconAnim.Clear(r.ic) end
+            elseif GuildOS.IconAnim then if g.tier <= 5 then GuildOS.IconAnim.Reg(r.ic, "crate" .. g.tier) else GuildOS.IconAnim.Clear(r.ic) end end
+            r.t:SetText((M.GiftName(g.tier) or "Crate") .. " from " .. M:Proper(g.from))
             r.s:SetWidth(lw - 74 - 150); r.s:SetText(date("%d %b", g.at) .. (g.note and ("  -  " .. g.note) or ""))
             r.btn:SetStyle("gold"); r.btn:SetEnabled(true)
-            r.btn:SetScript("OnClick", function() P:Choose((cr and cr.name or "Crate") .. " from " .. M:Proper(g.from), { { "go", "Open it now" } }, function() openCrate(g.tier, g.key) end) end)
+            if g.pet then r.btn:SetScript("OnClick", function() if GuildOS.PetCrate then GuildOS.PetCrate:Open(g.key) end end)
+            else r.btn:SetScript("OnClick", function() P:Choose((cr and cr.name or "Crate") .. " from " .. M:Proper(g.from), { { "go", "Open it now" } }, function() openCrate(g.tier, g.key) end) end) end
         end
     end
     v.more:ClearAllPoints(); v.more:SetPoint("TOPLEFT", 22, -58 - fit * 74)
@@ -2891,10 +2896,12 @@ local function staffRole() local gm = M:IsGM(); return gm, gm or GuildOS:IsOffic
 
 -- Choose the crates, add a note, confirm, send. to = nil sends to everyone.
 function P:SendCrateFlow(to, at)
-    local opts = { { "all", "One of every kind (5 crates)" } }
+    local opts = { { "every", "One of everything (7 crates)" }, { "all", "One of every Marks crate (5 crates)" } }
     for i, cr in ipairs(M.CRATES) do opts[#opts + 1] = { tostring(i), "1 " .. cr.name } end
+    opts[#opts + 1] = { "6", "1 " .. M.GiftName(6) .. " (festival)" }
+    opts[#opts + 1] = { tostring(M.PET_TIER), "1 " .. M.GiftName(M.PET_TIER) }
     P:Choose((to and ("Crates for " .. to) or "Crates for everyone") .. (at and (" on " .. date("%d %b", at)) or ""), opts, function(pick)
-        local tiers = (pick == "all") and { 1, 2, 3, 4, 5 } or { tonumber(pick) }
+        local tiers = (pick == "every") and { 1, 2, 3, 4, 5, 6, M.PET_TIER } or (pick == "all") and { 1, 2, 3, 4, 5 } or { tonumber(pick) }
         P:Ask("A note", "Shown with the crates. Optional.", "Note", M.NOTE_MAX, function(note)
             local target = to and to or "everyone"
             local function go()
@@ -2914,7 +2921,7 @@ function P:SendCrateFlow(to, at)
 end
 
 local ADMIN_ROWS = {
-    { id = "drop", gm = true, style = "gold", label = "Crates for everyone", desc = "Free crates for every member. They wait in Inventory and nothing comes off your Marks." },
+    { id = "drop", gm = true, style = "gold", label = "Crates for everyone", desc = "Free crates for every member. They wait in Inventory and nothing comes off your Marks. Festival and Pet Crates too." },
     { id = "sched", gm = true, style = "gold", label = "Schedule crates", desc = "Crates for everyone that arrive on a date you pick, so they go out while you are away." },
     { id = "pending", gm = true, style = "dark", label = "Scheduled drops", desc = "What is scheduled, and cancel one." },
     { id = "dropone", style = "gold", label = "Crates for one member", desc = "Free crates for one guildmate: a prize, a thank-you, a make-good. Officers: up to 10 a week in all, 3 to any one member." },
@@ -3288,7 +3295,7 @@ function P:Paint()
         end
         f.bal:SetWidth(800); f.bal:SetWordWrap(false)
     end
-    local waiting = #M:CrateInbox()
+    local waiting = M:Waiting()
     for id, t in pairs(f.tabs) do
         local on = id == pg
         if id == "inv" then t.label:SetText(TABNAME.inv .. (waiting > 0 and ("  (" .. waiting .. ")") or "")) end

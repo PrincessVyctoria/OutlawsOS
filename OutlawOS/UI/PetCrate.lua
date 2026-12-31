@@ -74,12 +74,20 @@ function C:Build()
     f:SetScript("OnHide", function() C:Close() end)      -- after the Hide above, or it would close what is just being opened
 end
 
-function C:Open()
+-- The gift to open: the one picked in the Shop's Inventory, else the oldest waiting.
+function C:Gift()
+    local l = GuildOS.Marks:PetInbox()
+    for _, g in ipairs(l) do if g.key == self.key then return g end end
+    return l[1], #l
+end
+function C:Open(key)   -- `key`: a gift from the Inventory
     local M = GuildOS.Marks
     if not (M and M.MyFam and M:MyFam()) then if GuildOS.Print then GuildOS:Print("Your Marks are still loading. Try again in a moment.") end return end
+    -- the free first pet comes before any crate: a pet out of a crate would take its place
+    if GuildOS.PetStarter and GuildOS.PetStarter:Open(function() C:Open(key) end) then return end
     if not self.f then self:Build() end
     local f = self.f
-    self.t, self.acc, self.r, self.op = 0, 1, nil, nil
+    self.t, self.acc, self.r, self.op, self.key = 0, 1, nil, nil, type(key) == "string" and key or nil
     f.bg:SetTexture(MEDIA .. "pg_stage"); f.crate:SetTexture(MEDIA .. "fx_petcrate"); bit(f.shadow, 6); bit(f.rays, 5)
     f:Show(); f:Raise()
     self:Paint()
@@ -93,7 +101,8 @@ function C:Paint()
     local busy = self.op ~= nil and self.op < OUT
     local price, bal = P.CRATE.price, balance()
     local free = any and GuildOS.PetSolo and GuildOS.PetSolo:FreeCrate()
-    if free then price = 0 end
+    local gift = any and (self.key or not free) and self:Gift() or nil
+    if free or gift then price = 0 end
     for _, c in ipairs(f.faces) do
         -- the new one stays a secret until it is out
         local got = own.got[c.id] and not (busy and self.r and self.r.pet == c.id)
@@ -119,16 +128,20 @@ function C:Paint()
             for i, t in ipairs(r.treats) do names[i] = P.TREAT_NAME[t]:lower() end
             f.title:SetText(r.pet and P.NameOf(r.pet, 1) .. "!" or "Snack time!")
             f.sub:SetText((r.pet and (P.SPECIES[r.pet][7] == "legendary" and "A legendary friend joins you" or "A new friend joins you") or "No new friend this time") .. ", with treats: " .. table.concat(names, ", ") .. "." .. (r.dye and "  And a rare " .. P.WEAR_BY["c:" .. r.dye].name .. "!" or ""))
+        elseif gift then f.title:SetText("Pet Crate"); f.sub:SetText("A gift from " .. GuildOS.Marks:Proper(gift.from) .. (gift.note and (": " .. gift.note) or "."))
         else f.title:SetText("Pet Crate"); f.sub:SetText("Treats for your pets, and maybe a new friend.") end
     end
-    f.yes.label:SetText(not any and "All found" or free and "Open your free crate" or bal < price and ("Needs " .. price .. " Marks") or (self.r and "Open another for " or "Open for ") .. price .. " Marks")
+    f.yes.label:SetText(not any and "All found" or gift and "Open your gift" or free and "Open your free crate" or bal < price and ("Needs " .. price .. " Marks") or (self.r and "Open another for " or "Open for ") .. price .. " Marks")
     f.yes:SetEnabled(not busy and any and bal >= price)
     f.my.label:SetText(self.r and self.r.pet and not busy and "Say hello" or "My Pets"); f.my:SetEnabled(not busy)
 end
 
 function C:Buy()
     if self.op and self.op < OUT then return end
-    local r, why = GuildOS.Marks:BuyPetCrate(GuildOS.PetSolo and GuildOS.PetSolo:FreeCrate() or nil)
+    local free = GuildOS.PetSolo and GuildOS.PetSolo:FreeCrate() or nil
+    local gift = (self.key or not free) and self:Gift() or nil
+    local r, why = GuildOS.Marks:BuyPetCrate(free, gift and gift.key)
+    if r and gift then self.key = nil; if GuildOS.Marks.onChange then pcall(GuildOS.Marks.onChange) end end
     self.err = not r and why or nil
     if r then
         self.r, self.op, self.shook, self.popped, self.told = r, 0, nil, nil, nil
