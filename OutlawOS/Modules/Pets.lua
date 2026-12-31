@@ -486,7 +486,7 @@ end
 
 
 P.XP = { win = 30, loss = 15, pwin = 10, ploss = 5, practiceDay = 100 }
-P.FOUNDER_UNTIL = 2000000000
+P.FOUNDER_UNTIL = 1798696800      -- mascots bought before the end of Dec 30, 2026 (server time) came along as Founder's pets
 P.STARTERS = { "cat", "crow", "turtle" }
 function P:DB()
     local db = GuildOS.db
@@ -506,10 +506,12 @@ function P:Sync()
     end
     for _, id in ipairs(P.STARTERS) do
         local at = a.opts["mc:" .. id]
-        if at and not d.own[id] then d.own[id] = { x = 0, w = 0, l = 0, at = now(), f = (tonumber(at) or 0) < P.FOUNDER_UNTIL or nil } end
+        if at and not d.own[id] then d.own[id] = { x = 0, w = 0, l = 0, at = now() } end
+        if at and (tonumber(at) or P.FOUNDER_UNTIL) < P.FOUNDER_UNTIL then d.own[id].f = true end      -- also when the pet was picked before the purchase was known here
     end
 end
 function P:Own(id) local d = self:DB(); return d and d.own[id] or nil end
+function P:Founder(id) local o = self:Own(id); return o and o.f and true or nil end
 function P:Give(id)
     local d = self:DB()
     if not (d and P.SPECIES[id]) or d.own[id] then return false end

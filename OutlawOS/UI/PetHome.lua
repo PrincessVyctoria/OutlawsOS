@@ -100,7 +100,7 @@ function H:Settle()
         local d = self.list[i]
         if d then
             local p = petFrame(f, i)
-            p.d, p.key = d, B.Sheet(d.id, d.lv)
+            p.d, p.key = d, B.Sheet(d.id, d.lv, d.f)
             p.tex:SetTexture(MEDIA .. "pet_" .. p.key); p.tex.outfit = d.w
             p.x, p.y = RW * (i - 0.5) / n + random(-20, 20), random(TOP + 50, LOW - 10)
             p.tx, p.ty, p.wait, p.face, p.joy = p.x, p.y, random() * 4, random() < 0.5, nil
@@ -254,7 +254,7 @@ function H:Offers()
         local c, id = cell(f, i), i < PER and own[(self.page - 1) * (PER - 1) + i] or nil
         c:SetShown(id ~= nil or i == PER and pages > 1)
         if id then
-            B.Item(c.ic, nil); V.Face(c.ic, B.Sheet(id, P:Level(id)), 46); c.ic:SetTexture(MEDIA .. "pet_" .. B.Sheet(id, P:Level(id))); c.ic:SetAlpha(1)
+            B.Item(c.ic, nil); V.Face(c.ic, B.Sheet(id, P:Level(id), P:Founder(id)), 46); c.ic:SetTexture(MEDIA .. "pet_" .. B.Sheet(id, P:Level(id), P:Founder(id))); c.ic:SetAlpha(1)
             c.t:SetText("Level " .. P:Level(id)); c.t:SetTextColor(IVORY[1], IVORY[2], IVORY[3]); c.edge:SetColorTexture(0.30, 0.34, 0.42, 1); c.tip = { P:Called(id), "Click twice to offer it." }
             c.go = function()
                 if self.ask ~= id .. d.id then self.ask = id .. d.id; self:Say("Offer " .. P:Called(id) .. " for " .. d.name .. "? Click it again to send. Its clothes stay with you."); return end

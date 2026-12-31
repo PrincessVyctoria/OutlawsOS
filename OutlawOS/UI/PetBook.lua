@@ -116,7 +116,7 @@ function K:Paint()
         for _, e in ipairs(L:Diary(id)) do list[#list + 1] = "|cff9a3318" .. date("%d %b", e[1]) .. "|r  " .. e[2] end
         if #list == 0 then list[1] = "Nothing written yet. Let's go on an adventure!" end
         f.title:SetText("Diary of " .. P:Called(id))
-        f.key = B.Sheet(id, P:Level(id)); f.tex:SetTexture(MEDIA .. "pet_" .. f.key); f.tex.outfit = P:Outfit(id)
+        f.key = B.Sheet(id, P:Level(id), P:Founder(id)); f.tex:SetTexture(MEDIA .. "pet_" .. f.key); f.tex.outfit = P:Outfit(id)
         local _, _, nm = P.BondOf(o.b)
         f.n:SetText(P:Called(id))
         f.s:SetText(P.NameOf(id, P:Level(id)) .. ", level " .. P:Level(id) .. "\n" .. nm .. "\n" .. (o.w or 0) .. " wins, " .. (o.l or 0) .. " losses\nLoves " .. P.TREAT_NAME[P.FAV[id]]:lower())

@@ -58,7 +58,10 @@ B.VOICE = VOICE
 
 
 
-local function sheet(id, level) return id .. P.Stage(id, level) end
+-- A Founder's pet (f) has its own pictures: the same poses, in gold. Only the first three pets have them.
+local GILDED = { cat = 3, crow = 3, turtle = 3 }
+for id, n in pairs(GILDED) do for i = 1, n do for _, t in ipairs({ ART.pets, ART.head or {}, ART.ears or {} }) do t[id .. i .. "f"] = t[id .. i] end end end
+local function sheet(id, level, f) return id .. P.Stage(id, level) .. (f and GILDED[id] and "f" or "") end
 B.Sheet = sheet
 
 function B.Item(tex, key, h)
@@ -239,6 +242,7 @@ local function plate(f, right)
     o.fill = o:CreateTexture(nil, "ARTWORK", nil, 1); o.fill:SetPoint(right and "RIGHT" or "LEFT", bg); o.fill:SetHeight(15)
     o.mark = o:CreateTexture(nil, "OVERLAY"); o.mark:SetPoint(right and "TOPRIGHT" or "TOPLEFT", o, right and "BOTTOMRIGHT" or "BOTTOMLEFT", right and -4 or 4, -6)
     o.hp = GuildOS.MarksPanel.txt(o, 12, IVORY, "CENTER"); o.hp:SetPoint("CENTER", bg, 0, 0)
+    o.fb = o:CreateTexture(nil, "OVERLAY", nil, 2); o.fb:SetPoint(right and "TOPLEFT" or "TOPRIGHT", o, right and "TOPLEFT" or "TOPRIGHT", right and 8 or -8, 9)
     function o:Set(hp, mx)
         local k = max(0, min(1, hp / mx))
         self.fill:SetShown(k > 0); self.fill:SetWidth(max(1, 260 * k))
@@ -426,7 +430,7 @@ function B:Paint()
             local inRow = min(per, #list - row * per)
             c:ClearAllPoints(); c:SetPoint("CENTER", f.hud, "CENTER", (col - (inRow - 1) / 2) * 150, -10 + ((rows - 1) / 2 - row) * 156)
             local lv = P:Level(id)
-            c.id = id; c.tex.outfit = P:Outfit(id); c.tex:SetTexture(MEDIA .. "pet_" .. sheet(id, lv)); B.Put(c.tex, c, sheet(id, lv), 1, 70, 88, 92)
+            c.id = id; c.tex.outfit = P:Outfit(id); c.tex:SetTexture(MEDIA .. "pet_" .. sheet(id, lv, P:Founder(id))); B.Put(c.tex, c, sheet(id, lv, P:Founder(id)), 1, 70, 88, 92)
             local nth; for k, v in ipairs(s.picks or {}) do if v == id then nth = k end end
             c.name:SetText((nth and nth .. ". " or "") .. P:Called(id)); c.lv:SetText("Level " .. lv .. ", " .. P.TYPE_NAME[P.SPECIES[id][1]])
             local ty = P.SPECIES[id][1]
@@ -911,13 +915,14 @@ end
 -- The pet in front, on one side of the screen.
 function B:Front(w, d)
     local s, o = self.s, self.f.side[w]
-    o.key = sheet(d.id, d.lv); o.id = d.id
+    o.key = sheet(d.id, d.lv, d.f); o.id = d.id
     o.tex:SetTexture(MEDIA .. "pet_" .. o.key)
     o.tex.outfit = not s.preview and d.w or nil
     if d.gold then o.tex:SetVertexColor(1, 0.84, 0.42) else o.tex:SetVertexColor(1, 1, 1) end
     o.plate.name:SetText((d.gold and "Golden " or "") .. B.FullName(d) .. "  Lv " .. d.lv)
     if d.f then o.plate.name:SetTextColor(GOLD[1], GOLD[2], GOLD[3]) else o.plate.name:SetTextColor(IVORY[1], IVORY[2], IVORY[3]) end
     o.plate.n = nil
+    B.Item(o.plate.fb, d.f and "ui_founder" or nil, 38)
 end
 -- The numbers of the pet that is seen in front: a turn is worked out before it is shown, so the next one may be in already.
 local function seen(s, w) return s.b.team and s.b.team[w][s.vis[w]] or s.b[w] end
@@ -1350,7 +1355,7 @@ local TINT = { cat = { 1, 0.78, 0.47 }, fox = { 1, 0.55, 0.20 }, hog = { 0.51, 0
 function B:Evolve(id, from, to)
     local s, f = self.s, self.f
     if not s.loan and GuildOS.PetNews then GuildOS.PetNews:Tell(id, to) end
-    s.evo = { t = 0, id = id, name = s.mine.name, a = sheet(id, from), b = sheet(id, to), lv = to, old = P.NameOf(id, from), new = P.NameOf(id, to), fx = P.SPECIAL_FX[id] }
+    s.evo = { t = 0, id = id, name = s.mine.name, a = sheet(id, from, s.mine.f), b = sheet(id, to, s.mine.f), lv = to, old = P.NameOf(id, from), new = P.NameOf(id, to), fx = P.SPECIAL_FX[id] }
     f.side.L.tex.outfit = nil      -- it changes shape: the hat waits outside
     f.side.L.tex:SetAlpha(1)
     local c = TINT[id]

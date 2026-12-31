@@ -433,6 +433,18 @@ function V.Sorted(all)
     for i, e in ipairs(out) do out[i] = e.id end
     return out
 end
+-- The Founder's medal on the stage of the pet that is picked.
+function V:Founder(on)
+    local r = self.r
+    if not r.fm then
+        if not on then return end
+        local m = CreateFrame("Frame", nil, r.mid); r.fm = m; m:SetSize(54, 66); m:SetPoint("TOPLEFT", 18, -62); m:SetFrameLevel(r.mid:GetFrameLevel() + 6); m:EnableMouse(true)
+        m.t = m:CreateTexture(nil, "OVERLAY"); m.t:SetPoint("CENTER"); Item(m.t, "ui_founder", 66)
+        m:SetScript("OnEnter", function() if GameTooltip then GameTooltip:SetOwner(m, "ANCHOR_RIGHT"); GameTooltip:SetText("Founder's pet", 1, 0.84, 0.47); GameTooltip:AddLine("For Outlaws who had this mascot before Outlaw Pets arrived. Gold scarf, own frame and this medal. It cannot be bought any more.", 1, 1, 1, true); GameTooltip:Show() end end)
+        m:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    end
+    r.fm:SetShown(on and true or false)
+end
 function V:Paint()
     local r = self.r
     if not (r and r:IsShown()) then return end
@@ -451,10 +463,12 @@ function V:Paint()
         if id then
             local own, sel, lg = d.own[id], id == self.sel, P.SPECIES[id][7] == "legendary"
             local lv = P:Level(id)
-            V.Face(b.face, B.Sheet(id, lv), 92)
+            V.Face(b.face, B.Sheet(id, lv, own and own.f), 92)
             if own then b.face:SetVertexColor(1, 1, 1); b.face:SetAlpha(1) else b.face:SetVertexColor(0, 0, 0); b.face:SetAlpha(0.55) end
             Item(b.frame, own and (sel and "ui_sq_gold" or lg and "ui_sq_legend" or "ui_sq_plain") or "ui_sq_lock", 108); b.frame:SetSize(102, 110)
-            local fr = own and P:Outfit(id); fr = fr and fr.r
+            local fr = own and P:Outfit(id); fr = fr and fr.r or own and own.f and "founder"
+            if not b.badge then b.badge = b:CreateTexture(nil, "OVERLAY", nil, 5); b.badge:SetPoint("TOPLEFT", -3, 5) end
+            Item(b.badge, own and own.f and "ui_founder" or nil, 34)
             if fr then Item(b.frame, "frames_" .. fr, 112) end
             b.frame:SetAlpha(own and 1 or 0.6)
             b.back:SetColorTexture(lg and own and 0.16 or 0.05, 0.10, lg and own and 0.14 or 0.17, 1)
@@ -471,9 +485,11 @@ function V:Paint()
     local Wd = GuildOS.PetWardrobe
     if Wd then Wd:Dress(); Wd:Paint() end
     if GuildOS.PetTrail then GuildOS.PetTrail:Star(r) end
+    if not own and r.fm then r.fm:Hide() end
     if not own then r.name:SetText("No pet yet"); r.name:Show(); r.kind:SetText("Your first one is free."); for _, e in ipairs(r.evo) do e:Hide(); if e.arr then e.arr:Hide() end end return end
     local lv, into, need = P.LevelOf(own.x)
-    local sp, key = P.SPECIES[id], B.Sheet(id, lv)
+    local sp, key = P.SPECIES[id], B.Sheet(id, lv, own.f)
+    V:Founder(own.f)
     if self.key ~= key then self.key = key; r.pet:SetTexture(MEDIA .. "pet_" .. key) end
     r.name:SetText(P:Called(id)); r.name:SetShown(not (r.edit and r.edit:IsShown())); r.pen:SetShown(r.name:IsShown())
     r.kind:SetText((own.f and "Founder's " or "") .. P.NameOf(id, lv) .. ", Level " .. lv .. ", " .. P.TYPE_NAME[sp[1]] .. (P:Behind(id) and "|cff9fe09f  +25% XP to catch up|r" or ""))
@@ -487,7 +503,7 @@ function V:Paint()
         if i <= forms then
             e:ClearAllPoints(); e:SetPoint("CENTER", r.mid, "TOPLEFT", 252 + (i - (forms + 1) / 2) * 141, -426)
             local got = i <= at
-            V.Face(e.face, id .. i, e.round and 64 or 48); e.face:SetVertexColor(got and 1 or 0.22, got and 1 or 0.24, got and 1 or 0.30)
+            V.Face(e.face, id .. i .. (B.Sheet(id, lv, own.f):match("f$") or ""), e.round and 64 or 48); e.face:SetVertexColor(got and 1 or 0.22, got and 1 or 0.24, got and 1 or 0.30)
             Item(e.ring, i == at and "ui_ci_gold" or got and "ui_ci_plain" or "ui_ci_lock", i == at and 80 or 76)
             e.lock:SetShown(not got); e.t:SetText("Level " .. when[i]); e.tip = got and sp[2][i] or (sp[2][i] .. " at level " .. when[i])
             local c = got and IVORY or SOFT; e.t:SetTextColor(c[1], c[2], c[3])
@@ -651,12 +667,12 @@ function V:PaintStrip()
     for i, b in ipairs(s.cells) do
         local k = l[i + 1]
         b.id = k; b:SetShown(k ~= nil and i <= (s.fit or 0))
-        if k then local lv = P:Level(k); V.Face(b.face, B.Sheet(k, lv), 56); Item(b.frame, P.SPECIES[k][7] == "legendary" and "ui_sq_legend" or "ui_sq_plain", 68); b.lv:SetText("Lvl " .. lv) end
+        if k then local lv = P:Level(k); V.Face(b.face, B.Sheet(k, lv, P:Founder(k)), 56); Item(b.frame, P:Founder(k) and "frames_founder" or P.SPECIES[k][7] == "legendary" and "ui_sq_legend" or "ui_sq_plain", 68); b.lv:SetText("Lvl " .. lv) end
     end
     if not id then s.name:SetText(""); s.kind:SetText(""); s.rec:SetText(""); s.key = nil; s.tex:SetTexture(nil); return end
     local o = d.own[id]
     local lv, into, need = P.LevelOf(o.x)
-    s.tex.outfit = P:Outfit(id); s.key = B.Sheet(id, lv); s.tex:SetTexture(MEDIA .. "pet_" .. s.key)
+    s.tex.outfit = P:Outfit(id); s.key = B.Sheet(id, lv, o.f); s.tex:SetTexture(MEDIA .. "pet_" .. s.key)
     s.name:SetText(P:Called(id)); s.kind:SetText(P.NameOf(id, lv) .. ", Level " .. lv); s.bar:Set(need > 0 and into / need or 1); s.rec:SetText((o.w or 0) .. " wins, " .. (o.l or 0) .. " losses")
 end
 function V:StripTick(el)

@@ -95,7 +95,7 @@ function C:Paint()
     local sx, sy = P.Stats(x.id, x.lv), P.Stats(y.id, y.lv)
     for i, d in ipairs({ x, y }) do
         local o = f.side[i]
-        o.key = B.Sheet(d.id, d.lv); o.tex:SetTexture(MEDIA .. "pet_" .. o.key); o.tex.outfit = d.own and P:Outfit(d.id) or nil
+        o.key = B.Sheet(d.id, d.lv, d.own and P:Founder(d.id)); o.tex:SetTexture(MEDIA .. "pet_" .. o.key); o.tex.outfit = d.own and P:Outfit(d.id) or nil
         o.n:SetText(d.own and P:Called(d.id) or P.NameOf(d.id, d.lv))
         o.k:SetText(P.TYPE_NAME[P.SPECIES[d.id][1]] .. ", level " .. d.lv .. (d.own and "" or " (not yours yet)") .. "  \194\183  " .. P.SpecialOf(d.id, d.fit.alt) .. (d.fit.perk and ("  \194\183  " .. P.PERK_BY[d.fit.perk][2]) or ""))
     end

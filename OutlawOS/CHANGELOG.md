@@ -1,3 +1,10 @@
+## 3.00.04 (30 Dec 2026) — [Feature] Founder's pets get their own look
+
+- **Do this:** close WoW fully, update, and start it again (new pictures).
+- **Founder's pets:** if you bought the cat, crow or turtle mascot by the end of December 30 (server time), yours is a Founder's pet. It wears a gold scarf in every pose and evolution, and has its own gold and navy frame and a Founder's medal.
+- **Guildmates see it too:** in battles, on your member card, in your pet home and next to your companion.
+- A frame you put on yourself with Dress Up still shows instead. A mascot bought later comes as a normal pet.
+
 ## 3.00.03 (30 Dec 2026) — [Feature] Guild Boss and Quests buttons, and what stats and moves do
 
 - **Guild Boss** and **Quests** have their own buttons at the top of My Pets, next to Pet Arena and Pet Adventures.

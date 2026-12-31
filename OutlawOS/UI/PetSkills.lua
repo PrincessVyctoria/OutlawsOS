@@ -158,7 +158,7 @@ function B:PaintHud()
             b:SetShown(out or false)
             if out then
                 b:ClearAllPoints(); b:SetPoint(w == "L" and "TOPLEFT" or "TOPRIGHT", o.plate, w == "L" and "BOTTOMLEFT" or "BOTTOMRIGHT", (w == "L" and 1 or -1) * (4 + at * 46), -64); at = at + 1
-                V.Face(b.face, B.Sheet(specs[i].id, specs[i].lv), 36)
+                V.Face(b.face, B.Sheet(specs[i].id, specs[i].lv, specs[i].f), 36)
                 local dead = d.hp <= 0
                 b.can = w == "L" and free and P.CanUse(s.b, s.me, "to" .. i)
                 b.face:SetDesaturated(dead); b:SetAlpha(dead and 0.45 or 1); b.edge:SetColorTexture(b.can and 0.45 or 0.55, b.can and 0.85 or 0.45, b.can and 0.5 or 0.28, 1)

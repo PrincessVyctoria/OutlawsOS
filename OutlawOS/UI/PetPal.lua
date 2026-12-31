@@ -81,7 +81,7 @@ function C:Refresh()
     if not self.f then build() end
     self.id = id
     self.f.tex.outfit = not self.guest and P:Outfit(id) or nil
-    local key = B.Sheet(id, P:Level(id))
+    local key = B.Sheet(id, P:Level(id), not self.guest and P:Founder(id))
     if key ~= self.key then self.key = key; self.f.tex:SetTexture(MEDIA .. "pet_" .. key) end
     place(); self.f:Show()
     self.busy = nil

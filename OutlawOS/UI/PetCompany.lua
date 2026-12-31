@@ -66,7 +66,7 @@ function G:Stand()
     self.left = x > W / 2
     if both then x = x + (self.left and -88 or 88) end
     f:ClearAllPoints(); f:SetPoint("CENTER", w, "BOTTOMLEFT", max(SIZE / 2, min(W - SIZE / 2, x)), max(SIZE / 2, min(H - SIZE / 2, y - 4)))
-    f.key = B.Sheet(f.info.e.id, f.info.e.lv); f.tex:SetTexture(MEDIA .. "pet_" .. f.key); f.tex.outfit = f.info.e.w
+    f.key = B.Sheet(f.info.e.id, f.info.e.lv, f.info.e.f); f.tex:SetTexture(MEDIA .. "pet_" .. f.key); f.tex.outfit = f.info.e.w
     C.left = both and not self.left or nil      -- they look at each other
 end
 function G:GuestTick(el)
@@ -111,7 +111,7 @@ function G:Cheer(text, id)
         f:Hide()
     end
     self.ct, self.cid = 0, id
-    f.t:SetText(text); f.key = B.Sheet(id, P:Level(id)); f.tex:SetTexture(MEDIA .. "pet_" .. f.key); f.tex.outfit = P:Outfit(id)
+    f.t:SetText(text); f.key = B.Sheet(id, P:Level(id), P:Founder(id)); f.tex:SetTexture(MEDIA .. "pet_" .. f.key); f.tex.outfit = P:Outfit(id)
     f:SetAlpha(0); f:Show(); voice(id)
     f:SetScript("OnUpdate", function(_, el) G:CheerTick(el) end)
     return true
@@ -184,7 +184,7 @@ function G:Bed()
     end
     f:ClearAllPoints(); f:SetPoint("BOTTOM", host_, "BOTTOMRIGHT", -290, (A.frame.art and 80 + 510 or 46 + 400) - 4)
     f:Show()
-    f.key = B.Sheet(id, P:Level(id)); f.tex:SetTexture(MEDIA .. "pet_" .. f.key); f.tex.outfit = P:Outfit(id)
+    f.key = B.Sheet(id, P:Level(id), P:Founder(id)); f.tex:SetTexture(MEDIA .. "pet_" .. f.key); f.tex.outfit = P:Outfit(id)
     B.Item(f.bed, "props_cushion", 132); B.Item(f.z, "emotes_sleep", 40)
     f.n:SetText(P:Called(id) .. " is having a nap")
 end
@@ -233,7 +233,7 @@ function G:Show(id, lv, name, who)
     end
     f.n:SetText(name ~= "" and name or P.NameOf(id, lv)); f.k:SetText(P.NameOf(id, lv) .. ", level " .. lv .. ", " .. P.TYPE_NAME[P.SPECIES[id][1]]); f.o:SetText(who and (L.Proper(who) .. "'s pet") or "")
     f.key = B.Sheet(id, lv); f.tex:SetTexture(MEDIA .. "pet_" .. f.key); f.tex.outfit = nil
-    for _, e in ipairs(who and GuildOS.PetNews and GuildOS.PetNews:Of(who) or {}) do if e.id == id then f.tex.outfit = e.w end end
+    for _, e in ipairs(who and GuildOS.PetNews and GuildOS.PetNews:Of(who) or {}) do if e.id == id then f.tex.outfit = e.w; if e.f then f.key = B.Sheet(id, lv, true); f.tex:SetTexture(MEDIA .. "pet_" .. f.key) end end end
     f.b1:SetShown(who ~= nil and GuildOS.PetHome ~= nil); f.b1:SetScript("OnClick", function() f:Hide(); GuildOS.PetHome:Open(who) end)
     f:Show(); f:Raise(); voice(id)
 end

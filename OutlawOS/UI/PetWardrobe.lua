@@ -101,7 +101,7 @@ function W:Paint()
         if w then
             local own = P:HasWear(self.slot .. ":" .. w[1])
             if self.slot == "c" then
-                B.Item(c.ic, nil); c.ic:SetTexture(MEDIA .. "pet_" .. B.Sheet(id, P:Level(id))); V.Face(c.ic, B.Sheet(id, P:Level(id)), 46); c.ic:SetVertexColor(w[4][1], w[4][2], w[4][3]); c.ic.item = "dye"
+                B.Item(c.ic, nil); c.ic:SetTexture(MEDIA .. "pet_" .. B.Sheet(id, P:Level(id), P:Founder(id))); V.Face(c.ic, B.Sheet(id, P:Level(id), P:Founder(id)), 46); c.ic:SetVertexColor(w[4][1], w[4][2], w[4][3]); c.ic.item = "dye"
             else c.ic:SetVertexColor(1, 1, 1); B.Item(c.ic, w[4], 46) end
             c.ic:SetAlpha(own and 1 or 0.75)
             local wear, sel = on[self.slot] == w[1] and own, self.pick == w[1]
