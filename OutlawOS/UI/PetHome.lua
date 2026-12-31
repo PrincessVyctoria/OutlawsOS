@@ -65,7 +65,7 @@ function H:Open(who)
     else
         local d, had = P:DB(), {}
         local function add(id) if id and d.own[id] and not had[id] and #list < 6 then had[id] = true; list[#list + 1] = { id = id, lv = P:Level(id), name = P:Called(id), w = P:Outfit(id) } end end
-        add(d.pal); for _, id in ipairs(type(d.show) == "table" and d.show or {}) do add(id) end
+        add(d.pal); for _, id in ipairs(P:Shown()) do add(id) end
         local rest = {}; for id in pairs(d.own) do rest[#rest + 1] = id end
         table.sort(rest, function(a, b) local x, y = P:Level(a), P:Level(b); if x ~= y then return x > y end return a < b end)
         for _, id in ipairs(rest) do add(id) end

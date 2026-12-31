@@ -1,3 +1,9 @@
+## 3.00.15 (31 Dec 2026) — [Fix] Every pet home can be visited
+
+- **Visit Home:** a member's card has a button for it, under their pet.
+- **Your pets show on your card by themselves:** your companion first, then your highest level ones. Before, nobody could visit you until you pressed Add to Showcase on My Pets. Your own choice there still counts.
+- Members show up once they have this version too.
+
 ## 3.00.14 (31 Dec 2026) — [Feature] Pet Crates as gifts, and pet battles that no longer get stuck
 
 - **For the Guild Master and officers:** free Pet Crates and festival crates can be sent from the Shop's Admin page, to one member or, by the Guild Master, to everyone or on a date.

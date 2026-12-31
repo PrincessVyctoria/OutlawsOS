@@ -19,7 +19,7 @@ local function txt(...) return GuildOS.MarksPanel.txt(...) end
 function N:Mine()
     local d, out = P:DB(), {}
     if not d then return out end
-    for _, id in ipairs(type(d.show) == "table" and d.show or {}) do
+    for _, id in ipairs(P:Shown()) do
         local o = d.own[id]
         if o and #out < MAX then out[#out + 1] = table.concat({ id, P.LevelOf(o.x), o.f and 1 or 0, P.OutfitCode(P:Outfit(id)), o.n or "" }, ":") end
     end
@@ -92,6 +92,10 @@ function N:Card(f, name)
     if not b.badge then b.badge = b:CreateTexture(nil, "OVERLAY", nil, 3); b.badge:SetPoint("TOPLEFT", -14, 14) end
     B.Item(b.badge, list[1].f and "ui_founder" or nil, 38)
     B.Item(b.frame, fr and "frames_" .. fr or nil, fr == "phoenix" and 158 or 128); b.frame:SetShown(fr ~= nil)
+    if not b.go and GuildOS.PetHome then
+        b.go = GuildOS.MarksPanel.mkBtn(b, "Visit Home", 112, 26, "gold", 12); b.go:SetPoint("TOP", b, "BOTTOM", 0, 6); b.go:SetFrameLevel(b:GetFrameLevel() + 3)
+        b.go:SetScript("OnClick", function() GuildOS.PetHome:Open(b.who) end)
+    end
     b:Show(); b.tex:SetTexture(MEDIA .. "pet_" .. b.key); B.Put(b.tex, b, b.key, 1, 52, 97, 104, false)
 end
 

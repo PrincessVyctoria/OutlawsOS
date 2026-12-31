@@ -373,13 +373,13 @@ end
 P.SHOW_MAX = 4
 function V:Show_(id)
     local d = P:DB()
-    local l = type(d.show) == "table" and d.show or {}
+    local l = P:Shown()
     for i, k in ipairs(l) do if k == id then table.remove(l, i); d.show = l; self:Paint(); GuildOS.PetNews:Changed(); return end end
     if #l >= P.SHOW_MAX then say("Your showcase holds " .. P.SHOW_MAX .. " pets. Take one out first."); return end
     l[#l + 1] = id; d.show = l
     self:Paint(); GuildOS.PetNews:Changed()
 end
-local function inShow(id) for _, k in ipairs(P:DB().show or {}) do if k == id then return true end end return false end
+local function inShow(id) for _, k in ipairs(P:Shown()) do if k == id then return true end end return false end
 
 function V:Rename()
     local r, o = self.r, P:Own(self.sel or "")
@@ -698,7 +698,7 @@ function V:PaintStrip()
     if not (s and d and s:IsShown()) then return end
     P:Sync()
     local l = {}
-    for _, id in ipairs(type(d.show) == "table" and d.show or {}) do if d.own[id] then l[#l + 1] = id end end
+    for _, id in ipairs(P:Shown()) do if d.own[id] then l[#l + 1] = id end end
     local id = l[1] or (d.pal and d.own[d.pal] and d.pal) or nil
     if not id then for _, k in ipairs(P.ORDER) do if d.own[k] then id = k break end end end
     s.pal:SetShown(id ~= nil); s.bar:SetShown(id ~= nil)

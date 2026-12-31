@@ -284,6 +284,7 @@ function S:Take()
         if not P:Give(c.id) then return end
         P:DB().starter = c.id
         P:Own(c.id).n = n
+        if GuildOS.PetNews then GuildOS.PetNews:Changed() end      -- on my card and in my home from now on
     end
     self.name = n
     f.edit:ClearFocus()

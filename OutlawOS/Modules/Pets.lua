@@ -513,6 +513,23 @@ function P:Sync()
         if at and (tonumber(at) or P.FOUNDER_UNTIL) < P.FOUNDER_UNTIL then d.own[id].f = true end      -- also when the pet was picked before the purchase was known here
     end
 end
+-- The pets guildmates see on my card and in my home. Until somebody picks their own on My Pets: the companion, then the
+-- highest level ones (3.00.15). Before, nobody could be visited who had not found that button.
+function P:Shown()
+    local d = self:DB()
+    if not d then return {} end
+    if type(d.show) == "table" then return d.show end
+    local l = {}
+    for id in pairs(d.own) do if P.SPECIES[id] then l[#l + 1] = id end end
+    table.sort(l, function(a, b)
+        if (a == d.pal) ~= (b == d.pal) then return a == d.pal end
+        local x, y = P:Level(a), P:Level(b)
+        if x ~= y then return x > y end
+        return a < b
+    end)
+    while #l > P.SHOW_MAX do l[#l] = nil end
+    return l
+end
 function P:Own(id) local d = self:DB(); return d and d.own[id] or nil end
 function P:Founder(id) local o = self:Own(id); return o and o.f and true or nil end
 function P:Give(id)
