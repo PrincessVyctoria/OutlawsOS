@@ -1195,7 +1195,7 @@ function B:DrawPet(w, t)
                     dx = prev + (ACROSS[i] - prev) * smooth((u - at) / d); break end
                 at, prev = at + d, ACROSS[i]
             end
-            dx = dx * (e.log.move == "special" and seen(s, w).type == "shell" and 0.8 or 1) * (K and K[e.log.move] and LONG_WAY[e.log.move] or 1) * 236
+            dx = dx * (e.log.move == "special" and seen(s, w).type == "shell" and 0.8 or 1) * (K and K[e.log.move] and (K.way or LONG_WAY)[e.log.move] or 1) * 236
         elseif e.on == w and u >= e.hit and u < e.hit + 0.6 and not e.log.miss then
             if not s.guard[w] then fr = 5 end
             dx = -10 * (1 - (u - e.hit) / 0.6) * (s.guard[w] and 0.5 or 1)

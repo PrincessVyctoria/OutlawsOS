@@ -1,3 +1,9 @@
+## 3.00.35 (31 Dec 2026) — [Feature] New attacks for the Dreadfire Dragon
+
+- The **Dreadfire Dragon** has attacks of its own now. Its **Strike** leaves fiery claw marks, **Dragonfire** is a real stream of fire, and with **Inferno**, its Ultimate, it rises in a ring of fire, dives and explodes.
+- Hats and glasses stay on its head through all of it.
+- Guild boss Dreadfire uses them too, from Monday.
+
 ## 3.00.34 (31 Dec 2026) — [Feature] Four new pets from eggs
 
 - **Alley Raccoon, Dock Duck and Dust Armadillo** hatch from eggs only. Half of all dungeon eggs hold one of them. They grow up to be the Heist Master, Captain Quackbeard and the Desert Marshal.
