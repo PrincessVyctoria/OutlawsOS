@@ -198,7 +198,11 @@ boot:RegisterEvent("PLAYER_LOGIN")
 boot:SetScript("OnEvent", function()
     if not C_Timer then return end
     C_Timer.After(45, function()
-        pcall(KU.Check, KU)
-        if C_Timer.NewTicker then GuildOS.Compat.NewIdleTicker(180, function() pcall(KU.Check, KU) end) end
+        local function check()
+            local M = GuildOS.Marks
+            if M and M.WhenReady then M:WhenReady(function() pcall(KU.Check, KU) end) else KU:Check() end
+        end
+        pcall(check)
+        if C_Timer.NewTicker then GuildOS.Compat.NewIdleTicker(180, function() pcall(check) end) end
     end)
 end)

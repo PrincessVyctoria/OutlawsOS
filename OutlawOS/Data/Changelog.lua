@@ -5,8 +5,9 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "3.00.17",
-    text = [[- Fixed: pet battles that got stuck on picking a pet.
+    version = "3.00.18",
+    text = [[- Smoother: no more hitch after login.
+- Fixed: pet battles that got stuck on picking a pet.
 - New: Visit Home on a member's card.
 - New: Pet Crates can be gifts. Yours wait in Shop > Inventory.
 - Fixed: the guild bank request form. The Donor Wall has a button on Bank.

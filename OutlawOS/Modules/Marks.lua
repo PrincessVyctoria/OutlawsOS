@@ -889,6 +889,7 @@ end
 -- guildmate's entries, figures a minute and a half old) is worked out in the background, a few milliseconds a frame,
 -- and the last figures stand until it is done. Long ledgers would otherwise stop the game for a moment each time.
 M.SLICE_MS = 3
+local POOL_KINDS = { "opts", "frames", "keep" }
 function M:Calc()
     if self._calc and not self._dirty then
         if now() - (self._calcAt or 0) >= 90 and not self._job then self:Rebuild() end
@@ -909,6 +910,13 @@ function M:_RebuildDone()
     if C_Timer and C_Timer.After then
         C_Timer.After(0, function() for _, cb in ipairs(cbs) do pcall(cb) end end)
     else for _, cb in ipairs(cbs) do pcall(cb) end end
+end
+
+-- `cb` once the figures are up to date: at once when they are, else after a background pass. For the checks on a timer, which
+-- would otherwise stop the game for the whole of a direct pass.
+function M:WhenReady(cb)
+    if self._calc and not self._dirty then return cb() end
+    self:Rebuild(cb)
 end
 
 -- Works the figures out again in the background; `cb` runs once figures that include everything held right now stand.
@@ -955,7 +963,7 @@ function M:_Build(sliced)
     -- the families as they stand now: a new one can appear while this rests
     local fams = {}
     for f, map in pairs(d and d.led or {}) do fams[#fams + 1] = { f, map } end
-    self._poolBase, self._rarMemo, self._rankMemo = nil, nil, nil   -- the crate pools and prize ratings are rebuilt once per rebuild
+    self:PoolCheck()
     local A = { fam = {}, pools = {}, bounties = {}, feed = {}, vraw = {}, vouchers = {} }
     local voids = self:Voids()
     local function get(f) local a = A.fam[f]; if not a then a = blank(); A.fam[f] = a end return a end
@@ -1108,9 +1116,19 @@ function M:_Build(sliced)
         local function hasOld(k, id)
             for _, b in ipairs(was or {}) do if b[k][id] then return true end end
         end
+        -- `trail`: a number made of what the family owned beforehand and of every entry so far, in order (see `hit` below)
+        local trail = 0
+        for _, kind in ipairs(POOL_KINDS) do
+            for id, at in pairs(a[kind]) do
+                local x = tonumber(at) or 1
+                for i = 1, #id do x = (x * 31 + id:byte(i)) % 2147483647 end
+                trail = (trail + x) % 2147483647
+            end
+        end
         for _, e in ipairs(sorted(f, map)) do
             rest()
             if not voids[f .. ":" .. e.id] and not A.undone[f .. ":" .. e.id] then
+                trail = (trail * 48271 + (tonumber(e.id) or 0) * 16807 + (e.at or 0) + (e.amt or 0) * 7919) % 2147483647
                 local w, day = wk(e.at), dy(e.at)
                 local ok, kind = true, e.k
                 if kind == "buy" then
@@ -1163,7 +1181,13 @@ function M:_Build(sliced)
                             local v2 = e.at >= M.ODDS2_FROM
                             -- 2.12.06: under the current rules only the number of items left and those of the rolled rarity matter,
                             -- so the whole list (several hundred items, gone through four times) is not made for every crate
-                            local pool = v2 and M:PoolView(a) or nil
+                            -- A crate's prize follows from everything this family did before it. The same place in the same
+                            -- history as last time: the same prize, and it need not be rolled again.
+                            local was2 = self._opened[e]
+                            local hit = v2 and was2 and was2.trail == trail and was2.hist == #a.history and was2.spent == a.spent and was2.shards == (a.shards or 0)
+                                and was2.pity == ((a.pityT or {})[tier] or 0) and was2 or nil
+                            local key0 = v2 and not hit and { trail = trail, hist = #a.history, spent = a.spent, shards = a.shards or 0, pity = (a.pityT or {})[tier] or 0 } or nil
+                            local pool = v2 and not hit and M:PoolView(a) or nil
                             local list = not v2 and M:CratePool(tier, a, e.at) or nil
                             if v2 or #list > 0 then
                                 -- a good result is rare or better, or the best this crate can give (old rules only)
@@ -1174,7 +1198,10 @@ function M:_Build(sliced)
                                     need = math.min(2, top)
                                 end
                                 local prize, h, rar2, pityOn
-                                if v2 then
+                                if hit then
+                                    a.pityT = a.pityT or {}
+                                    prize, rar2, pityOn = hit.prize, hit.rar, hit.pityOn
+                                elseif v2 then
                                     a.pityT = a.pityT or {}
                                     h = (e.id * 48271 + (e.at % 2147483647) * 16807 + pool.n * 7919) % 2147483647
                                     for _ = 1, 3 do h = (h * 48271 + 12345) % 2147483647; h = (h * 16807 + 7) % 2147483647 end   -- mix well: the rarity roll uses the low digits
@@ -1214,8 +1241,14 @@ function M:_Build(sliced)
                                     A.vraw[#A.vraw + 1] = { fam = f, at = e.at, id = e.id, tier = tier, amt = gs, rec = rec }
                                 end
                                 a.crates[#a.crates + 1] = rec
-                                local pc1, pc2, pc3 = M:PrizeChance(tier, list, prize, pityOn, e.at, pool)
-                                A.feed[#A.feed + 1] = { at = e.at, fam = f, text = "opened a " .. cr.name .. " and found " .. M.RarityColored(M:PrizeRarity(prize), M:PrizeNameRaw(prize)) .. M.PctText(pc1, pc2, M:PrizeRarity(prize), pc3), rare = tier >= 2 }
+                                local text
+                                if hit then text = hit.text
+                                else
+                                    local pc1, pc2, pc3 = M:PrizeChance(tier, list, prize, pityOn, e.at, pool)
+                                    text = "opened a " .. cr.name .. " and found " .. M.RarityColored(M:PrizeRarity(prize), M:PrizeNameRaw(prize)) .. M.PctText(pc1, pc2, M:PrizeRarity(prize), pc3)
+                                    if key0 then key0.prize, key0.rar, key0.pityOn, key0.text = prize, rar2, pityOn, text; self._opened[e] = key0 end
+                                end
+                                A.feed[#A.feed + 1] = { at = e.at, fam = f, text = text, rare = tier >= 2 }
                             end
                         end
                     elseif it == "spick" then
@@ -1774,7 +1807,20 @@ function M:SetOf(k)
 end
 function M:Shards() local a = self:Calc().fam[self:MyFam() or ""] or blank(); return (a.shards or 0) - (a.shardSpent or 0) end
 
-function M:Dirty() self._dirty = true; self._rev = (self._rev or 0) + 1; self._bal = nil; self._poolBase, self._rarMemo, self._rankMemo = nil, nil, nil end
+-- What the crates can hold and how rare it is only changes with the catalogue of keepsakes, which fills up while the addon
+-- starts. Until 3.00.18 both were made anew for every rebuild, and every crate ever opened was rolled again in each.
+function M:PoolCheck()
+    local K = GuildOS.Keepsakes
+    local n = K and K.CATALOG and #K.CATALOG or 0
+    if self._poolN == n then return end
+    self._poolN = n
+    self._poolBase, self._rarMemo, self._rankMemo = nil, nil, nil
+    self._opened = setmetatable({}, { __mode = "k" })      -- [entry] = what it held (see _Build)
+end
+-- The figures again soon, in the background; the ones there stay up until then. For a window that opens: nothing has changed
+-- by looking. Whatever writes an entry says so itself (Dirty).
+function M:Freshen() if self._calc then self:DirtyLater(true) else self:Dirty() end end
+function M:Dirty() self._dirty = true; self._rev = (self._rev or 0) + 1; self._bal = nil; self:PoolCheck() end
 -- Marks the figures stale in a few seconds, once, however many entries arrive meanwhile (M.onChange fires then too).
 function M:DirtyLater(notify)
     if notify then self._dlNotify = true end
@@ -3096,7 +3142,6 @@ end
 -- its answer, so a prize handed to the family afterwards still counts as one it could get.
 local PoolView = {}
 PoolView.__index = PoolView
-local POOL_KINDS = { "opts", "frames", "keep" }
 function PoolView:Of(rar)
     local got = self.lists[rar]
     if got then return got end

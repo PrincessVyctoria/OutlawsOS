@@ -410,7 +410,7 @@ local function say(msg, bad)
 end
 local function report(ok, a)
     if ok then say(type(a) == "string" and ("Done: " .. a .. ".") or "Done.") else say(tostring(a or "That did not work."), true) end
-    M:Dirty()
+    M:Freshen()
     P:Paint()
 end
 
@@ -825,7 +825,7 @@ local function buildGifts(f, UI)
     s.go:SetScript("OnClick", function()
         local ok, name, gave, _, free = M:Gift(value(s.name), tonumber(value(s.amt)), value(s.note), nil, s.occ)
         if ok then say("Sent " .. tostring(gave) .. " Marks to " .. tostring(name) .. (free and " (free, Guildmaster gift)." or ".")); s.amt:SetText(""); s.note:SetText(""); s.occ = nil; s.occBtn.label:SetText("No card") else say(tostring(name), true) end
-        M:Dirty(); P:Paint()
+        M:Freshen(); P:Paint()
     end)
     if GuildOS.EKO and GuildOS.EKO.AttachNameSuggest then
         pcall(GuildOS.EKO.AttachNameSuggest, s.name, function()
@@ -3274,7 +3274,7 @@ local function build(parent)
     end
     f.UI = UI
     pcall(addFlames, f)
-    f:SetScript("OnShow", function() P.msgText = nil; pcall(M.AutoClaims, M); M:Dirty(); P:Paint() end)
+    f:SetScript("OnShow", function() P.msgText = nil; pcall(M.AutoClaims, M); M:Freshen(); P:Paint() end)
     f:SetScript("OnHide", function() for _, q in pairs(PAGE) do heavy(f[q[1]], false) end end)   -- showing it paints it
     f:SetScript("OnSizeChanged", function() if P.frame and P.frame:IsVisible() then P:Paint() end end)
     P.frame = f
@@ -3396,7 +3396,7 @@ function P:Open(tab)
     local UI = GuildOS.UI
     if UI and UI.OpenWindow then UI:OpenWindow("shop") end
     pcall(M.AutoClaims, M)
-    M:Dirty()
+    M:Freshen()
     self:Paint()
 end
 -- My Toon > Customize Profile: the Style tab, but only the things you own, ready to wear or take off.

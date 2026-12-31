@@ -1,3 +1,8 @@
+## 3.00.18 (31 Dec 2026) — [Fix] No more hitch after login
+
+- **Smoother after logging in:** checking challenges and new keepsakes could stop the game for about a sixth of a second, half a minute after login and now and then later. That work is spread over many frames now.
+- Working out everyone's Marks takes a little over half the time it did, so buying something and opening crates in the Shop is quicker too.
+
 ## 3.00.17 (31 Dec 2026) — [Fix] Bigger previews in crates
 
 - **Crate prizes are easier to see:** collection stands, profile banners, Showcase and Collection backdrops and shelf lighting fill the card now. A stand shows with three of your keepsakes on it.

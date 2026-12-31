@@ -458,8 +458,9 @@ local started
 function C:Start()
     if started or not C_Timer or not C_Timer.NewTicker then return end
     started = true
-    GuildOS.Compat.NewTicker(120, function() pcall(C.Tick, C) end)
-    C_Timer.After(25, function() pcall(C.Tick, C) end)
+    local function tick() GuildOS.Marks:WhenReady(function() pcall(C.Tick, C) end) end
+    GuildOS.Compat.NewTicker(120, function() pcall(tick) end)
+    C_Timer.After(25, function() pcall(tick) end)
 end
 local ev = CreateFrame and CreateFrame("Frame")
 if ev then
