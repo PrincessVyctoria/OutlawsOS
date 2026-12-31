@@ -260,6 +260,8 @@ function M.CratePriceOk(tier, cr, amt, at)
 end
 -- Officers may give crates to one member at a time: this many in a Marks week in all, and this many to any one member.
 M.OFFICER_DROP_WEEK, M.OFFICER_DROP_PER = 10, 3
+-- The Guild Master sends this many at once at most; one ledger entry holds ten, so more go out as several (3.00.16).
+M.DROP_MAX, M.DROP_ENTRY = 50, 10
 M.FEST_CRATE = { price = 75, fest = true,
     what = "Only while a festival runs. Rare or better only. Everyone gets three free." }
 setmetatable(M.FEST_CRATE, { __index = function(_, k)
@@ -3491,6 +3493,13 @@ function M:GrantCrate(key)
     return { key = key, from = "the Guildmaster", tier = t, at = M.GRANT_AT + t, note = "Thank you for playing. Enjoy the new shop!" }
 end
 
+-- How many crates I may send now: the Guild Master up to DROP_MAX, an officer what is left of the week and of that member.
+function M:DropLeft(to)
+    if self:IsGM() then return M.DROP_MAX end
+    local mf, tf = self:MyFam(), self:Fam(to)
+    local u = mf and self:Calc().cdropUse[mf .. ":" .. wk(now())] or { total = 0, to = {} }
+    return math.max(0, math.min(M.OFFICER_DROP_WEEK - u.total, M.OFFICER_DROP_PER - (u.to[tf or ""] or 0)))
+end
 -- Guildmaster only: free crates for everyone (to = nil or "*") or for one member. tiers = { 1, 2, ... } (1 Plain to 5 Kingpin,
 -- 6 the Festival crate, 7 a Pet Crate).
 function M:SendCrates(to, tiers, note, at)
@@ -3510,7 +3519,7 @@ function M:SendCrates(to, tiers, note, at)
     end
     if at and not (at > now() and at <= now() + 60 * DAY) then return false, "Pick a date between now and 60 days ahead." end
     local s = ""
-    for _, t in ipairs(tiers or {}) do t = tonumber(t); if t and M.GiftName(t) and #s < 10 then s = s .. t end end
+    for _, t in ipairs(tiers or {}) do t = tonumber(t); if t and M.GiftName(t) and #s < M.DROP_MAX then s = s .. t end end
     if s == "" then return false, "Pick a crate." end
     local who = "*"
     if to and to ~= "" and to ~= "*" then
@@ -3518,8 +3527,17 @@ function M:SendCrates(to, tiers, note, at)
         if not m then return false, "Not on the guild roster." end
         who = m.name
     end
-    local done, res = self:Append({ k = "cdrop", to = who, arg = s, note = note, sched = at })
-    if not done then return false, res end
+    local sent = 0
+    while sent < #s do
+        local part = s:sub(sent + 1, sent + M.DROP_ENTRY)
+        local done, res = self:Append({ k = "cdrop", to = who, arg = part, note = note, sched = at })
+        if not done then
+            if sent == 0 then return false, res end
+            s = s:sub(1, sent)      -- the ledger is full: say what did go out
+            break
+        end
+        sent = sent + #part
+    end
     self:AdminLog((at and "Scheduled " or "Sent ") .. #s .. " crate" .. (#s == 1 and "" or "s") .. " (" .. s .. ") to " .. (who == "*" and "everyone" or who) .. (at and (" for " .. date("%Y-%m-%d %H:%M", at)) or "") .. (note and (": " .. note) or ""))
     return true, (who == "*" and "everyone" or who), #s
 end

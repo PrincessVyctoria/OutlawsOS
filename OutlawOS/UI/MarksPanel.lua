@@ -2895,14 +2895,81 @@ end
 local function staffRole() local gm = M:IsGM(); return gm, gm or GuildOS:IsOfficer() end
 
 -- Choose the crates, add a note, confirm, send. to = nil sends to everyone.
+-- How many of each: a row with minus and plus for every kind of crate. cb gets the crates as a list, { 1, 1, 4, 7 }.
+function P:MixCrates(title, most, cb)
+    local d = P.mixDlg
+    local KINDS = { 1, 2, 3, 4, 5, 6, M.PET_TIER }
+    if not d then
+        d = dialog("OutlawOSMarksMix", 400, 100)
+        d.title = txt(d, 18, HEAD, "LEFT", true); d.title:SetPoint("TOPLEFT", 24, -20)
+        d.n, d.rows = {}, {}
+        local function change(t, by)
+            local have = 0
+            for _, k in ipairs(KINDS) do have = have + (d.n[k] or 0) end
+            if by > 0 then by = math.min(by, d.most - have) end
+            d.n[t] = math.max(0, (d.n[t] or 0) + by)
+            d.Paint()
+        end
+        for i, t in ipairs(KINDS) do
+            local y = -54 - (i - 1) * 36
+            local r = { t = t }; d.rows[i] = r
+            r.ic = d:CreateTexture(nil, "ARTWORK"); r.ic:SetSize(30, 30); r.ic:SetPoint("TOPLEFT", 26, y)
+            r.name = txt(d, 15, IVORY, "LEFT", true); r.name:SetPoint("TOPLEFT", 66, y - 7)
+            r.less = mkBtn(d, "-", 34, 28, "dark", 18); r.less:SetPoint("TOPRIGHT", -112, y - 1)
+            r.num = txt(d, 17, HEAD, "CENTER", true); r.num:SetPoint("TOPRIGHT", -64, y - 6); r.num:SetWidth(44)
+            r.more = mkBtn(d, "+", 34, 28, "dark", 18); r.more:SetPoint("TOPRIGHT", -26, y - 1)
+            for b, by in pairs({ [r.less] = -1, [r.more] = 1 }) do
+                b:SetScript("OnClick", function() change(t, by * (IsShiftKeyDown and IsShiftKeyDown() and 5 or 1)) end)
+                tip(b, function(g) g:AddLine(by > 0 and "One more" or "One less", 1, 0.85, 0.4); g:AddLine("Hold Shift for five.", 1, 1, 1) end)
+            end
+        end
+        local y = -54 - #KINDS * 36
+        d.total = txt(d, 15, SOFT, "LEFT", true); d.total:SetPoint("TOPLEFT", 26, y - 8)
+        d.each = mkBtn(d, "One more of each", 170, 28, "dark", 13); d.each:SetPoint("TOPLEFT", 24, y - 34)
+        d.each:SetScript("OnClick", function() for _, t in ipairs(KINDS) do change(t, 1) end end)
+        d.none = mkBtn(d, "Clear", 100, 28, "dark", 13); d.none:SetPoint("LEFT", d.each, "RIGHT", 8, 0)
+        d.none:SetScript("OnClick", function() wipe(d.n); d.Paint() end)
+        d.go = mkBtn(d, "Next", 170, 34, "gold", 15); d.go:SetPoint("BOTTOMLEFT", 24, 18)
+        d.go:SetScript("OnClick", function()
+            local list = {}
+            for _, t in ipairs(KINDS) do for _ = 1, d.n[t] or 0 do list[#list + 1] = t end end
+            if #list == 0 then return end
+            d:Hide(); if d.cb then d.cb(list) end
+        end)
+        d.cancel = mkBtn(d, "Cancel", 110, 30, "dark", 13); d.cancel:SetPoint("BOTTOMRIGHT", -24, 20); d.cancel:SetScript("OnClick", function() d:Hide() end)
+        function d.Paint()
+            local sum = 0
+            for _, r in ipairs(d.rows) do sum = sum + (d.n[r.t] or 0) end
+            for _, r in ipairs(d.rows) do
+                local n = d.n[r.t] or 0
+                r.name:SetText(M.GiftName(r.t) or "")
+                if r.t == M.PET_TIER then r.ic:SetTexture(MEDIA .. "Pets\\fx_petcrate"); r.ic:SetTexCoord(0, 159 / 512, 365 / 512, 507 / 512) else r.ic:SetTexture(MEDIA .. M:CrateIcon(r.t)) end
+                r.num:SetText(n); r.num:SetTextColor(unpack(n > 0 and HEAD or SOFT))
+                r.ic:SetAlpha(n > 0 and 1 or 0.55)
+                r.less:SetEnabled(n > 0); r.more:SetEnabled(sum < d.most)
+            end
+            d.total:SetText("Total: " .. sum .. " of " .. d.most .. " at most")
+            d.each:SetEnabled(sum < d.most); d.none:SetEnabled(sum > 0); d.go:SetEnabled(sum > 0)
+        end
+        d:SetHeight(-y + 34 + 28 + 72)
+        P.mixDlg = d
+    end
+    d.title:SetText(title); d.most, d.cb = most, cb
+    wipe(d.n); d.Paint(); d:Show()
+end
+-- "2 Plain crate, 1 Pet Crate"
+local function mixText(list)
+    local n, out = {}, {}
+    for _, t in ipairs(list) do n[t] = (n[t] or 0) + 1 end
+    for _, t in ipairs({ 1, 2, 3, 4, 5, 6, M.PET_TIER }) do if n[t] then out[#out + 1] = n[t] .. " " .. (M.GiftName(t) or "?"):gsub(" [cC]rate$", "") end end
+    return table.concat(out, ", ")
+end
+
 function P:SendCrateFlow(to, at)
-    local opts = { { "every", "One of everything (7 crates)" }, { "all", "One of every Marks crate (5 crates)" } }
-    for i, cr in ipairs(M.CRATES) do opts[#opts + 1] = { tostring(i), "1 " .. cr.name } end
-    opts[#opts + 1] = { "6", "1 " .. M.GiftName(6) .. " (festival)" }
-    opts[#opts + 1] = { tostring(M.PET_TIER), "1 " .. M.GiftName(M.PET_TIER) }
-    P:Choose((to and ("Crates for " .. to) or "Crates for everyone") .. (at and (" on " .. date("%d %b", at)) or ""), opts, function(pick)
-        local tiers = (pick == "every") and { 1, 2, 3, 4, 5, 6, M.PET_TIER } or (pick == "all") and { 1, 2, 3, 4, 5 } or { tonumber(pick) }
-        P:Ask("A note", "Shown with the crates. Optional.", "Note", M.NOTE_MAX, function(note)
+    local most = M:DropLeft(to)
+    if most <= 0 then report(false, "You have no crate gifts left " .. (to and "for " .. to .. " " or "") .. "this week."); return end
+    P:MixCrates((to and ("Crates for " .. to) or "Crates for everyone") .. (at and (" on " .. date("%d %b", at)) or ""), most, function(tiers)
+        P:Ask("A note", "Sending: " .. mixText(tiers) .. ". The note shows with the crates. Optional.", "Note", M.NOTE_MAX, function(note)
             local target = to and to or "everyone"
             local function go()
                 local ok, a, n = M:SendCrates(to, tiers, note ~= "" and note or nil, at)
@@ -2911,7 +2978,7 @@ function P:SendCrateFlow(to, at)
             P:Confirm((at and "Schedule " or "Send ") .. #tiers .. " crate" .. (#tiers == 1 and "" or "s") .. " to " .. target .. "?", "Yes, " .. (at and "schedule" or "send") .. " them to " .. target, function()
                 -- a drop to the whole guild of a full set (or a scheduled one) asks once more
                 if not to and (#tiers >= 5 or at) then
-                    P:Ask("Type SEND to confirm", "This puts " .. #tiers .. " crate" .. (#tiers == 1 and "" or "s") .. " in every member's Inventory" .. (at and (" on " .. GuildOS:Stamp(at)) or "") .. ".", "SEND", 4, function(v)
+                    P:Ask("Type SEND to confirm", "This puts " .. mixText(tiers) .. " in every member's Inventory" .. (at and (" on " .. GuildOS:Stamp(at)) or "") .. ".", "SEND", 4, function(v)
                         if (v or ""):upper() == "SEND" then go() else say("Cancelled: nothing was sent.", true) end
                     end)
                 else go() end

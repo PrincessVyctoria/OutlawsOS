@@ -1,3 +1,7 @@
+## 3.00.16 (31 Dec 2026) — [Feature] Mix your own crate gifts
+
+- **For the Guild Master and officers:** sending free crates opens a picker with a number for each kind: Plain to Kingpin, the festival crate and Pet Crates. Mix them as you like, up to 50 at once. Officers can send what is left of their weekly gifts.
+
 ## 3.00.15 (31 Dec 2026) — [Fix] Every pet home can be visited
 
 - **Visit Home:** a member's card has a button for it, under their pet.

@@ -5,7 +5,7 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "3.00.15",
+    version = "3.00.16",
     text = [[- Fixed: pet battles that got stuck on picking a pet.
 - New: Visit Home on a member's card.
 - New: Pet Crates can be gifts. Yours wait in Shop > Inventory.
