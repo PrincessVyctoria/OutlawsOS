@@ -1,3 +1,10 @@
+## 3.00.08 (30 Dec 2026) — [Feature] New art for the Founder's crow and turtle
+
+- **Do this:** close WoW fully, update, and start it again (new pictures).
+- **The Founder's crow** is painted anew in every pose and evolution, with a gold scarf, a feather medallion and gilded feathers.
+- **The Founder's turtle** too, with a navy and gold scarf, a gold-trimmed shell and a feather shield. Hats and glasses fit them all.
+- My Pets: the badges no longer cover the line with the level.
+
 ## 3.00.07 (30 Dec 2026) — [Feature] New art for the Founder's cat
 
 - **Do this:** close WoW fully, update, and start it again (new pictures).

@@ -440,7 +440,7 @@ function V:Founder(on)
     local r = self.r
     if not r.fm then
         if not on then return end
-        local m = CreateFrame("Frame", nil, r.mid); r.fm = m; m:SetSize(54, 66); m:SetPoint("TOPLEFT", 18, -62); m:SetFrameLevel(r.mid:GetFrameLevel() + 6); m:EnableMouse(true)
+        local m = CreateFrame("Frame", nil, r.mid); r.fm = m; m:SetSize(54, 66); m:SetPoint("TOPLEFT", 18, -76); m:SetFrameLevel(r.mid:GetFrameLevel() + 6); m:EnableMouse(true)
         m.t = m:CreateTexture(nil, "OVERLAY"); m.t:SetPoint("CENTER"); Item(m.t, "ui_founder", 66)
         m:SetScript("OnEnter", function() if GameTooltip then GameTooltip:SetOwner(m, "ANCHOR_RIGHT"); GameTooltip:SetText("Founder's pet", 1, 0.84, 0.47); GameTooltip:AddLine("For Outlaws who had this mascot before Outlaw Pets arrived. Gold scarf, own frame and this medal. It cannot be bought any more.", 1, 1, 1, true); GameTooltip:Show() end end)
         m:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
@@ -465,7 +465,7 @@ function V:Badge(on)
     local r = self.r
     if not r.tbd then
         if not on then return end
-        local m = CreateFrame("Frame", nil, r.mid); r.tbd = m; m:SetSize(62, 62); m:SetPoint("TOPRIGHT", -18, -62); m:SetFrameLevel(r.mid:GetFrameLevel() + 6); m:EnableMouse(true)
+        local m = CreateFrame("Frame", nil, r.mid); r.tbd = m; m:SetSize(62, 62); m:SetPoint("TOPRIGHT", -18, -76); m:SetFrameLevel(r.mid:GetFrameLevel() + 6); m:EnableMouse(true)
         m.t = m:CreateTexture(nil, "OVERLAY"); m.t:SetPoint("CENTER"); Item(m.t, "ui_trial", 62)
         m:SetScript("OnEnter", function() if GameTooltip then GameTooltip:SetOwner(m, "ANCHOR_LEFT"); GameTooltip:SetText("The Matriarch's Trial", 1, 0.84, 0.47); GameTooltip:AddLine(P.IsMatriarch() and "Whoever beats your phoenix one on one gets this badge." or "You beat the Matriarch's phoenix. Call your pets the Worthy (Pet Adventures, Achievements) and it shows in battles too.", 1, 1, 1, true); GameTooltip:Show() end end)
         m:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
@@ -521,7 +521,7 @@ function V:Paint()
     V:Badge(id == "phoenix" or So and So.ach.trial)
     if self.key ~= key then self.key = key; r.pet:SetTexture(MEDIA .. "pet_" .. key) end
     r.name:SetText(P:Called(id)); r.name:SetShown(not (r.edit and r.edit:IsShown())); r.pen:SetShown(r.name:IsShown())
-    r.kind:SetText((own.f and "Founder's " or "") .. P.NameOf(id, lv) .. ", Level " .. lv .. ", " .. P.TYPE_NAME[sp[1]] .. (P:Behind(id) and "|cff9fe09f  +25% XP to catch up|r" or ""))
+    r.kind:SetText((own.f and "Founder's " or "") .. P.NameOf(id, lv) .. ", Level " .. lv .. ", " .. P.TYPE_NAME[sp[1]] .. (P:Behind(id) and "|cff9fe09f  +25% XP|r" or ""))
     r.xp:Set(need > 0 and into / need or 1); r.xpT:SetText(need > 0 and (into .. " / " .. need .. " XP") or P:Stars(id) >= P.STARS and "Five stars!" or ("Star " .. (P:Stars(id) + 1) .. ": " .. ((own.sx or 0) % P.STAR_XP) .. " / " .. P.STAR_XP))
     if need == 0 then r.xp:Set(P:Stars(id) >= P.STARS and 1 or ((own.sx or 0) % P.STAR_XP) / P.STAR_XP) end
     for i, t in ipairs(r.stars) do t:SetShown(P:Stars(id) >= i) end
