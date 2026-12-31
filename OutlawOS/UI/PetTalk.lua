@@ -91,7 +91,7 @@ function T:Paint()
     f.bTalk.label:SetText(shut and (unread > 0 and "Chat (" .. min(unread, 99) .. ")" or "Chat") or "Hide chat")
     f:SetClampRectInsets(0, shut and 0 or W + 4, 0, 0)
     if shut then return end
-    p.who:SetText(s.watch and "You, " .. s.foe .. (s.other and " and " .. s.other or "") .. ", and who else watches" or "You, " .. s.foe .. " and who is watching")
+    p.who:SetText(s.watch and s.foe .. (s.other and " and " .. s.other or "") or "With " .. s.foe .. " and who is watching")
     if p.count ~= #lines or p.last ~= lines[#lines] then
         p.count, p.last = #lines, lines[#lines]
         p.body:SetText(#lines > 0 and table.concat(lines, "\n") or NOTE .. "Say hi! Only this battle sees what you type here.|r")
