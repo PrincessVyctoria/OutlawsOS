@@ -27,7 +27,7 @@ P.BEATS = { fang = "feather", feather = "shell", shell = "fang" }
 P.TYPE_NAME = { fang = "Fang", feather = "Feather", shell = "Shell" }
 
 P.SPECIAL = { cat = "Ambush", crow = "Gale", turtle = "Bulwark", fox = "Fire Burst", owl = "Lantern Light", hog = "Thorn Burst", wolf = "Ghost Bite", gryphon = "Lightning", drake = "Crystal Burst", hare = "Firework Kick", dove = "Petal Storm", beetle = "Sunburst", bat = "Harvest Glow", golem = "Stone Slam", badger = "Banner Charge", stoat = "Falling Star", toad = "Royal Belly Flop", phoenix = "Royal Gale" }
-P.SPECIAL_FX = { cat = "ambush", crow = "gale", turtle = "bulwark", fox = "fire", owl = "lantern", hog = "thorn", wolf = "bite", gryphon = "lightning", drake = "crystal", hare = "fire", dove = "gale", beetle = "lantern", bat = "fire", golem = "bulwark", badger = "ambush", stoat = "crystal", toad = "bulwark", phoenix = "fire" }
+P.SPECIAL_FX = { cat = "ambush", crow = "gale", turtle = "bulwark", fox = "fire", owl = "lantern", hog = "thorn", wolf = "bite", gryphon = "lightning", drake = "crystal", hare = "fire", dove = "gale", beetle = "lantern", bat = "fire", golem = "bulwark", badger = "ambush", stoat = "crystal", toad = "bulwark", phoenix = "royal" }
 P.SPECIAL_TIP = { fang = "Hits much harder than a Strike.", feather = "Hits, then dodges the next attack this turn.", shell = "Hits, blocks half, and throws some of it back." }
 
 
@@ -187,7 +187,7 @@ end
 
 
 ----------------------------------------------------------------------
--- Rules 4 (2.53.00). Both clients must have the same ones: UI/PetBattle.lua sends P.RULES with every invite and pick.
+-- Rules 5 (3.00.06: her own arena). Both clients must have the same ones: UI/PetBattle.lua sends P.RULES with every invite and pick.
 --   Specials   every pet knows two, one of them picked before the battle. The second (from level 5) hits and leaves something
 --              behind: Fang burns, Feather dizzies, Shell chills.
 --   Burn       4% of its health at the end of a turn. Dizzy: 35% of attacks miss. Chill: a fifth weaker, and slower.
@@ -200,7 +200,7 @@ end
 --   Items      one a battle, instead of a move: a snack heals 22%, a smoke bomb makes their attack miss,
 --              a horn fills the Ultimate and makes the next hit stronger.
 ----------------------------------------------------------------------
-P.RULES = 4
+P.RULES = 5
 P.ALT_AT, P.PERK_AT = 5, 3
 P.ALT = { fang = "Searing Claws", feather = "Dizzying Dive", shell = "Frozen Slam" }
 P.ALT_FX = { fang = "fire", feather = "gale", shell = "crystal" }
@@ -226,6 +226,7 @@ P.ARENA = {
     forge    = { text = "Forge heat: burns last a turn longer.", burn = 1 },
     grave    = { text = "Restless spirits: Ultimates charge faster.", charge = 1.15 },
     vault    = { text = "Gold fever: every hit is 10% harder.", all = 1.10 },
+    throne   = { text = "Before the throne: no tricks, a plain, fair fight." },
 }
 P.CHARGE = { give = 15, take = 11, guard = 10 }
 P.BURN, P.DIZZY, P.CHILL = 0.04, 0.35, 0.80

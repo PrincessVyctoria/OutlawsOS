@@ -88,10 +88,10 @@ function N:Card(f, name)
     b.list, b.key = list, B.Sheet(list[1].id, list[1].lv, list[1].f)
     b.tex.outfit = list[1].w
     if not b.frame then b.frame = b:CreateTexture(nil, "BORDER"); b.frame:SetPoint("CENTER") end
-    local fr = list[1].w and list[1].w.r or list[1].f and "founder"
+    local fr = list[1].w and list[1].w.r or list[1].f and "founder" or list[1].id == "phoenix" and "phoenix"
     if not b.badge then b.badge = b:CreateTexture(nil, "OVERLAY", nil, 3); b.badge:SetPoint("TOPLEFT", -14, 14) end
     B.Item(b.badge, list[1].f and "ui_founder" or nil, 38)
-    B.Item(b.frame, fr and "frames_" .. fr or nil, 128); b.frame:SetShown(fr ~= nil)
+    B.Item(b.frame, fr and "frames_" .. fr or nil, fr == "phoenix" and 158 or 128); b.frame:SetShown(fr ~= nil)
     b:Show(); b.tex:SetTexture(MEDIA .. "pet_" .. b.key); B.Put(b.tex, b, b.key, 1, 52, 97, 104, false)
 end
 

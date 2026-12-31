@@ -44,6 +44,8 @@ local function playAmb(name)
     stopAmb()
     if quiet() or settings().petNoAmb or not PlaySoundFile then return end
     amb.name, amb.t = name, 18.3
+    local A = B.ARENAS[name]
+    name = A and A.amb or name
     local ok, _, h = pcall(PlaySoundFile, MEDIA .. "bg_" .. name .. ".mp3", "Ambience")
     amb.h = ok and h or nil
 end
@@ -97,9 +99,11 @@ local function putFx(tex, area, name, frame, x, y, size, mirror)
     local a = ART.fx[name]
     local o = (frame - 1) * 8
     local l, t, w, h, ox, oy = a[o + 1], a[o + 2], a[o + 3], a[o + 4], a[o + 5], a[o + 6]
-    local L, R = (l + 0.5) / 512, (l + w - 0.5) / 512
+    local z = ART.size["fx_" .. name]
+    local W, H = z and z[1] or 512, z and z[2] or 512
+    local L, R = (l + 0.5) / W, (l + w - 0.5) / W
     if mirror then L, R, ox = R, L, -ox end
-    tex:SetTexCoord(L, R, (t + 0.5) / 512, (t + h - 0.5) / 512)
+    tex:SetTexCoord(L, R, (t + 0.5) / H, (t + h - 0.5) / H)
     tex:SetSize(a[o + 7] * size, a[o + 8] * size)
     tex:ClearAllPoints()
     tex:SetPoint("BOTTOM", area, "TOPLEFT", x + ox * size, -(y + size / 2) + oy * size)
@@ -125,6 +129,7 @@ B.ARENAS = {
     snow     = { name = "Frostbite Pass", lights = { { 820, 244, 90, WARM } }, parts = { { "snow", 62, { 1, 1, 1 }, 9 } }, dim = 0.14 },
     forge    = { name = "The Emberforge", lights = { { 440, 370, 190, FIRE }, { 860, 420, 200, FIRE }, { 800, 360, 170, FIRE } }, parts = { { "ember", 36, { 1.00, 0.62, 0.25 }, 8 } } },
     grave    = { name = "Whispering Graveyard", lights = { { 823, 222, 60, WARM } }, parts = { { "leaf", 10, { 1, 1, 1 }, 20 } }, fog = { 0.72, 0.86, 0.82, 0.42, 235, 26 } },
+    throne   = { name = "The Matriarch's Throne", amb = "canyon", dim = 0.22, lights = { { 292, 320, 190, FIRE }, { 982, 320, 190, FIRE }, { 632, 70, 420, { 1.00, 0.80, 0.45 }, 0.45 } }, parts = { { "glint", 14, { 1.00, 0.88, 0.55 }, 22 }, { "ember", 14, { 1.00, 0.70, 0.30 }, 6 } } },
     vault    = { name = "The Gold Vault", lights = { { 101, 215, 120 }, { 424, 217, 120 }, { 1026, 232, 110 }, { 1149, 215, 120 } }, parts = { { "glint", 18, { 1.00, 0.92, 0.66 }, 26 }, { "dust", 8, WARM, 4 } } },
 }
 B.ARENA_ORDER = { "hideout", "clearing", "deck", "canyon", "snow", "forge", "grave" }
@@ -679,7 +684,7 @@ function B:Step(n)
 
         local a, d = mine[6], theirs[6]
         if not s.host then a, d = d, a end
-        a, d = B.ARENAS[a] and a ~= "vault" and a or nil, B.ARENAS[d] and d ~= "vault" and d or nil
+        a, d = B.ARENAS[a] and a ~= "vault" and a ~= "throne" and a or nil, B.ARENAS[d] and d ~= "vault" and d ~= "throne" and d or nil
         s.vote = a and d and (seed % 2 == 0 and a or d) or a or d
         s.seed0 = seed
         self:Picked()
@@ -888,6 +893,7 @@ function B:Begin(seed)
     local even = s.match and max(A.lv, D.lv)
     if s.mode and s.host then s.vote = s.mode.arena end
     local legend = P.Grand(A.id) or P.Grand(D.id)
+    if (A.id == "phoenix" or D.id == "phoenix") and not s.mode and (s.n or 1) == 1 then s.place = "throne" end      -- the Matriarch receives at home
     s.place = s.place or s.vote or B.PickArena(seed, legend)      -- first: every arena has a rule of its own
     s.b = P.NewBattle(seed, A.id, even or A.lv, D.id, even or D.lv, A, D, s.place)
     if (s.n or 1) > 1 then
@@ -938,7 +944,7 @@ function B:Front(w, d)
     o.plate.name:SetText((d.gold and "Golden " or "") .. B.FullName(d) .. "  Lv " .. d.lv)
     if d.f then o.plate.name:SetTextColor(GOLD[1], GOLD[2], GOLD[3]) else o.plate.name:SetTextColor(IVORY[1], IVORY[2], IVORY[3]) end
     o.plate.n = nil
-    B.Item(o.plate.fb, d.f and "ui_founder" or nil, 38)
+    B.Item(o.plate.fb, d.f and "ui_founder" or d.ti == "trial" and "ui_trial" or nil, 38)
 end
 -- The numbers of the pet that is seen in front: a turn is worked out before it is shown, so the next one may be in already.
 local function seen(s, w) return s.b.team and s.b.team[w][s.vis[w]] or s.b[w] end
@@ -1054,14 +1060,14 @@ function B:Play(log)
             e.slow = (l.move == "heavy" or ult) and HEAVY or 1
             if id == "phoenix" then e.slow = LONG_SLOW[l.move] or e.slow end
             e.hit = (DUR[1] + DUR[2]) * e.slow + DUR[3] + DUR[4]
-            e.fx = ult and "lightning" or l.move == "special" and (l.alt and P.ALT_FX[P.SPECIES[id][1]] or P.SPECIAL_FX[id]) or l.move == "heavy" and "heavy" or "strike"
+            e.fx = ult and (id == "phoenix" and "dawn" or "lightning") or l.move == "special" and (l.alt and P.ALT_FX[P.SPECIES[id][1]] or P.SPECIAL_FX[id]) or l.move == "heavy" and "heavy" or "strike"
             if l.guarded and l.move ~= "special" and not ult then e.fx = "block" elseif l.crit and l.move ~= "special" and not ult then e.fx = "crit" end
             if e.fx == "bulwark" then e.own = true end
             local lead = max(0, (ART.hit[e.fx] or 0) - e.hit)
             e.lead = lead; e.len = lead + e.hit + 1.05
             sound(e, lead, "v_" .. VOICE[id] .. "_a")
             if not l.miss then
-                sound(e, max(0, lead + e.hit - (ART.hit[e.fx] or 0)), e.fx)
+                sound(e, max(0, lead + e.hit - (ART.hit[e.fx] or 0)), e.fx == "royal" and "gale" or e.fx == "dawn" and "lantern" or e.fx)
                 if e.own then sound(e, max(0, lead + e.hit - ART.hit.strike), "strike") end
                 if not l.guarded then sound(e, lead + e.hit + 0.07, "v_" .. VOICE[idOf(e.on)] .. "_h") end
             end
@@ -1200,7 +1206,17 @@ function B:Effects()
         end
         local w = e.own and e.who or e.on
         local o = self.f.side[sideOf(s, w)]
-        if u >= 0 and u < 0.54 and not e.log.miss then
+        if ART.size["fx_" .. e.fx] then
+            -- her own effects have twelve pictures: the feathers cross over and burst, the sun rises round the other pet
+            local fly = e.fx == "royal"
+            local v = fly and u + 0.36 or u + 0.50
+            local n = fly and (v < 0.36 and 5 + floor(v / 0.09) or 9 + floor((v - 0.36) / 0.10)) or 1 + floor(v / 0.075)
+            if v >= 0 and n <= 12 and not e.log.miss then
+                local from, to = e.who == s.me and LX or RX, w == s.me and LX or RX
+                fxFile(o.fx, e.fx); o.fx:Show()
+                putFx(o.fx, self.f.area, e.fx, n, fly and v < 0.36 and from + (to - from) * (0.25 + 0.75 * v / 0.36) or to, FOOT - 125, fly and 300 or 430, sideOf(s, w) == "L")
+            else o.fx:Hide() end
+        elseif u >= 0 and u < 0.54 and not e.log.miss then
             fxFile(o.fx, e.fx); o.fx:Show()
             putFx(o.fx, self.f.area, e.fx, min(6, floor(u / 0.09) + 1), w == s.me and LX or RX, FOOT - 125, e.log.move == "ultimate" and 400 or 288, sideOf(s, w) == "L")
         else o.fx:Hide() end

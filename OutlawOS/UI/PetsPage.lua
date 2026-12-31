@@ -460,6 +460,18 @@ function V:Trial(on)
     end
     r.tb:SetShown(on and true or false)
 end
+-- The badge of the Matriarch's Trial, for whoever beat her, and for herself.
+function V:Badge(on)
+    local r = self.r
+    if not r.tbd then
+        if not on then return end
+        local m = CreateFrame("Frame", nil, r.mid); r.tbd = m; m:SetSize(62, 62); m:SetPoint("TOPRIGHT", -18, -62); m:SetFrameLevel(r.mid:GetFrameLevel() + 6); m:EnableMouse(true)
+        m.t = m:CreateTexture(nil, "OVERLAY"); m.t:SetPoint("CENTER"); Item(m.t, "ui_trial", 62)
+        m:SetScript("OnEnter", function() if GameTooltip then GameTooltip:SetOwner(m, "ANCHOR_LEFT"); GameTooltip:SetText("The Matriarch's Trial", 1, 0.84, 0.47); GameTooltip:AddLine(P.IsMatriarch() and "Whoever beats your phoenix one on one gets this badge." or "You beat the Matriarch's phoenix. Call your pets the Worthy (Pet Adventures, Achievements) and it shows in battles too.", 1, 1, 1, true); GameTooltip:Show() end end)
+        m:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    end
+    r.tbd:SetShown(on and true or false)
+end
 function V:Paint()
     local r = self.r
     if not (r and r:IsShown()) then return end
@@ -481,10 +493,10 @@ function V:Paint()
             V.Face(b.face, B.Sheet(id, lv, own and own.f), 92)
             if own then b.face:SetVertexColor(1, 1, 1); b.face:SetAlpha(1) else b.face:SetVertexColor(0, 0, 0); b.face:SetAlpha(0.55) end
             Item(b.frame, own and (sel and "ui_sq_gold" or lg and "ui_sq_legend" or "ui_sq_plain") or "ui_sq_lock", 108); b.frame:SetSize(102, 110)
-            local fr = own and P:Outfit(id); fr = fr and fr.r or own and own.f and "founder"
+            local fr = own and P:Outfit(id); fr = fr and fr.r or own and own.f and "founder" or own and id == "phoenix" and "phoenix"
             if not b.badge then b.badge = b:CreateTexture(nil, "OVERLAY", nil, 5); b.badge:SetPoint("TOPLEFT", -3, 5) end
             Item(b.badge, own and own.f and "ui_founder" or nil, 34)
-            if fr then Item(b.frame, "frames_" .. fr, 112) end
+            if fr then Item(b.frame, "frames_" .. fr, fr == "phoenix" and 140 or 112) end
             b.frame:SetAlpha(own and 1 or 0.6)
             b.back:SetColorTexture(lg and own and 0.16 or 0.05, 0.10, lg and own and 0.14 or 0.17, 1)
             b.glow:SetShown(own and (sel or lg) or false); b.glow:SetVertexColor(1, sel and 0.80 or 0.45, sel and 0.36 or 0.10); b.glow:SetAlpha(sel and 1 or 0.7)
@@ -500,11 +512,13 @@ function V:Paint()
     local Wd = GuildOS.PetWardrobe
     if Wd then Wd:Dress(); Wd:Paint() end
     if GuildOS.PetTrail then GuildOS.PetTrail:Star(r) end
-    if not own then V:Founder(false); V:Trial(false) end
+    if not own then V:Founder(false); V:Trial(false); V:Badge(false) end
     if not own then r.name:SetText("No pet yet"); r.name:Show(); r.kind:SetText("Your first one is free."); for _, e in ipairs(r.evo) do e:Hide(); if e.arr then e.arr:Hide() end end return end
     local lv, into, need = P.LevelOf(own.x)
     local sp, key = P.SPECIES[id], B.Sheet(id, lv, own.f)
     V:Founder(own.f); V:Trial(id == "phoenix" and P.IsMatriarch())
+    local So = GuildOS.PetSolo and GuildOS.PetSolo:DB()
+    V:Badge(id == "phoenix" or So and So.ach.trial)
     if self.key ~= key then self.key = key; r.pet:SetTexture(MEDIA .. "pet_" .. key) end
     r.name:SetText(P:Called(id)); r.name:SetShown(not (r.edit and r.edit:IsShown())); r.pen:SetShown(r.name:IsShown())
     r.kind:SetText((own.f and "Founder's " or "") .. P.NameOf(id, lv) .. ", Level " .. lv .. ", " .. P.TYPE_NAME[sp[1]] .. (P:Behind(id) and "|cff9fe09f  +25% XP to catch up|r" or ""))
@@ -545,6 +559,16 @@ function V:Tick(el)
     if self.acc < 0.05 or not self.key then return end
     self.acc = 0
     local r, t = self.r, self.t
+    -- gold feathers circle the phoenix
+    local halo = self.key:match("^phoenix") and not self.anim
+    if halo and not r.halo then r.halo = r.mid:CreateTexture(nil, "ARTWORK", nil, 0) end
+    if r.halo then
+        r.halo:SetShown(halo and true or false)
+        if halo then
+            if not r.halo.on then r.halo.on = true; r.halo:SetTexture(MEDIA .. "fx_aura"); r.halo:SetAlpha(0.8) end
+            B.PutFx(r.halo, r.mid, "aura", floor(t / 0.12) % 12 + 1, 252, 178, 330, false)
+        elseif r.halo.on then r.halo.on = nil; r.halo:SetTexture(nil) end
+    end
     local over = r.mid.IsMouseOver and r.mid:IsMouseOver() and r.pet.IsMouseOver and r.pet:IsMouseOver()
     local g = self.glad and t - self.glad
     local joy = g and g >= 0 and g < 1.4
@@ -682,7 +706,7 @@ function V:PaintStrip()
     for i, b in ipairs(s.cells) do
         local k = l[i + 1]
         b.id = k; b:SetShown(k ~= nil and i <= (s.fit or 0))
-        if k then local lv = P:Level(k); V.Face(b.face, B.Sheet(k, lv, P:Founder(k)), 56); Item(b.frame, P:Founder(k) and "frames_founder" or P.Grand(k) and "ui_sq_legend" or "ui_sq_plain", 68); b.lv:SetText("Lvl " .. lv) end
+        if k then local lv = P:Level(k); V.Face(b.face, B.Sheet(k, lv, P:Founder(k)), 56); Item(b.frame, k == "phoenix" and "frames_phoenix" or P:Founder(k) and "frames_founder" or P.Grand(k) and "ui_sq_legend" or "ui_sq_plain", 68); b.lv:SetText("Lvl " .. lv) end
     end
     if not id then s.name:SetText(""); s.kind:SetText(""); s.rec:SetText(""); s.key = nil; s.tex:SetTexture(nil); return end
     local o = d.own[id]
