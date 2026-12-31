@@ -1,3 +1,10 @@
+## 3.00.28 (31 Dec 2026) — [Feature] A new pet: the Cinder Whelp
+
+- **The Cinder Whelp:** a tiny orange dragon that hiccups fire. At level 10 it is an Ashfire Drake, at level 25 a Dreadfire Dragon. It is a Feather pet with a move of its own, Dragonfire, and the first legendary that evolves twice.
+- It is in Pet Crates from now on. Crates you opened before keep what was in them.
+- It wears every hat, and all the glasses too.
+- Both players need this version to battle with it.
+
 ## 3.00.27 (31 Dec 2026) — [Feature] Outfits and home items in Pet Crates, and rarer legendaries
 
 - **Pet Crates hold more.** 1 crate in 4 also has something for your pets to wear (hats, faces, auras, frames, entrances, victory moves) or something for their home (furniture and rooms). Never one you already have. You can still buy them with Marks.

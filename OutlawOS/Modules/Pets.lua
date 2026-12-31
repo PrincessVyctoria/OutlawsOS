@@ -26,8 +26,8 @@ P.SUDDEN = 15
 P.BEATS = { fang = "feather", feather = "shell", shell = "fang" }
 P.TYPE_NAME = { fang = "Fang", feather = "Feather", shell = "Shell" }
 
-P.SPECIAL = { cat = "Ambush", crow = "Gale", turtle = "Bulwark", fox = "Fire Burst", owl = "Lantern Light", hog = "Thorn Burst", wolf = "Ghost Bite", gryphon = "Lightning", drake = "Crystal Burst", hare = "Firework Kick", dove = "Petal Storm", beetle = "Sunburst", bat = "Harvest Glow", golem = "Stone Slam", badger = "Banner Charge", stoat = "Falling Star", toad = "Royal Belly Flop", phoenix = "Royal Gale" }
-P.SPECIAL_FX = { cat = "ambush", crow = "gale", turtle = "bulwark", fox = "fire", owl = "lantern", hog = "thorn", wolf = "bite", gryphon = "lightning", drake = "crystal", hare = "fire", dove = "gale", beetle = "lantern", bat = "fire", golem = "bulwark", badger = "ambush", stoat = "crystal", toad = "bulwark", phoenix = "royal" }
+P.SPECIAL = { cat = "Ambush", crow = "Gale", turtle = "Bulwark", fox = "Fire Burst", owl = "Lantern Light", hog = "Thorn Burst", wolf = "Ghost Bite", gryphon = "Lightning", drake = "Crystal Burst", hare = "Firework Kick", dove = "Petal Storm", beetle = "Sunburst", bat = "Harvest Glow", golem = "Stone Slam", badger = "Banner Charge", stoat = "Falling Star", toad = "Royal Belly Flop", whelp = "Dragonfire", phoenix = "Royal Gale" }
+P.SPECIAL_FX = { cat = "ambush", crow = "gale", turtle = "bulwark", fox = "fire", owl = "lantern", hog = "thorn", wolf = "bite", gryphon = "lightning", drake = "crystal", hare = "fire", dove = "gale", beetle = "lantern", bat = "fire", golem = "bulwark", badger = "ambush", stoat = "crystal", toad = "bulwark", whelp = "fire", phoenix = "royal" }
 P.SPECIAL_TIP = { fang = "Hits much harder than a Strike.", feather = "Hits, then dodges the next attack this turn.", shell = "Hits, blocks half, and throws some of it back." }
 
 
@@ -49,9 +49,10 @@ P.SPECIES = {
     badger  = { "fang",    { "Banner Badger", "Warbanner Badger" },                                103, 22.4, 10.2, 13, "recruit" },
     stoat   = { "fang",    { "Starlit Stoat", "Constellation Stoat" },                             97, 23.2, 9.4, 17, "secret" },
     phoenix = { "feather", { "Phoenix Empress" },                                                  99, 21, 10.4, 15, "matriarch" },
+    whelp   = { "feather", { "Cinder Whelp", "Ashfire Drake", "Dreadfire Dragon" },                  97, 21.2, 10.4, 14.5, "legendary" },
     toad    = { "shell",   { "Toad King" },                                                         112, 19.8, 12, 6,  "legendary" },
 }
-P.ORDER = { "cat", "crow", "turtle", "fox", "owl", "hog", "wolf", "gryphon", "drake", "hare", "dove", "beetle", "bat", "golem", "badger", "toad", "stoat", "phoenix" }
+P.ORDER = { "cat", "crow", "turtle", "fox", "owl", "hog", "wolf", "gryphon", "drake", "hare", "dove", "beetle", "bat", "golem", "badger", "toad", "stoat", "phoenix", "whelp" }      -- new ones at the end: puzzles count from the front
 P.WILD = 16                                          -- how many of them, from the front, turn up as opponents: not the secret one, not the Matriarch's
 
 
@@ -67,8 +68,9 @@ P.WILD = 16                                          -- how many of them, from t
 --   (Modules/PetWear.lua), 35 once every pet is found.
 ----------------------------------------------------------------------
 P.CRATE = { price = 150, chance = 35, sure = 4, legend = 20, treats = 3, dye = 12, hard = 25, dry = 5, look = 25 }
-P.CRATE_RULE = "2"
-P.CRATE_PETS = { "fox", "owl", "hog", "wolf", "gryphon", "drake", "toad" }
+P.CRATE_RULE = "3"      -- "3" (3.00.28): the Cinder Whelp is in them too
+P.CRATE_PETS = { "fox", "owl", "hog", "wolf", "gryphon", "drake", "toad", "whelp" }
+local BEFORE = { "fox", "owl", "hog", "wolf", "gryphon", "drake", "toad" }      -- what was in the crates of rule "2" and older; never changed
 P.TREATS = { "fish", "meat", "cookie", "berries", "cheese", "cupcake" }
 P.TREAT_NAME = { fish = "Fish", meat = "Drumstick", cookie = "Cookie", berries = "Berries", cheese = "Cheese", cupcake = "Cupcake" }
 -- got: { id = when } already from crates; miss: how many in a row had no pet; wear: { ["c:frost"] = when }. Returns the pet
@@ -82,8 +84,8 @@ P.CRATE_LOOKS = {
 -- Returns the pet, the treats, the dye, the look, and whether it was a lucky one without a pet.
 -- `rule`: the entry's; `dry`: how many of those in a row.
 function P.CrateRoll(id, at, got, miss, wear, rule, dry)
-    local rare, legend, new = {}, {}, rule == P.CRATE_RULE
-    for _, k in ipairs(P.CRATE_PETS) do if not got[k] then local l = P.SPECIES[k][7] == "legendary" and legend or rare; l[#l + 1] = k end end
+    local rare, legend, new = {}, {}, rule == "2" or rule == P.CRATE_RULE
+    for _, k in ipairs(rule == P.CRATE_RULE and P.CRATE_PETS or BEFORE) do if not got[k] then local l = P.SPECIES[k][7] == "legendary" and legend or rare; l[#l + 1] = k end end
     local none, dyes, looks = #rare + #legend == 0, {}, {}
     for _, k in ipairs(P.DYES or {}) do if not (wear and wear["c:" .. k]) then dyes[#dyes + 1] = k end end
     if new then
@@ -142,7 +144,7 @@ function P:CrateLeft() local n, got = 0, self:Crates().got; for _, k in ipairs(P
 -- never sad, hungry or less of a friend.
 ----------------------------------------------------------------------
 P.FAV = { cat = "fish", crow = "berries", turtle = "berries", fox = "meat", owl = "cookie", hog = "cheese", wolf = "meat", gryphon = "fish", drake = "cupcake",
-    hare = "berries", dove = "cookie", beetle = "cupcake", bat = "berries", golem = "cheese", badger = "meat", stoat = "cheese", toad = "cupcake", phoenix = "berries" }
+    hare = "berries", dove = "cookie", beetle = "cupcake", bat = "berries", golem = "cheese", badger = "meat", stoat = "cheese", toad = "cupcake", phoenix = "berries", whelp = "meat" }
 P.BOND = { 0, 20, 60, 130, 230, 360 }                -- friendship points for 0 to 5 hearts
 P.BOND_NAME = { "New friend", "Friend", "Good friend", "Close friend", "Best friend", "Inseparable" }
 P.CARE = { treat = 5, fav = 10, pet = 3, full = 5, happy = 86400, xp = 1.10, first = 30 }
@@ -191,7 +193,11 @@ end
 
 function P:Listed()
     local d, out = self:DB(), {}
-    for _, id in ipairs(P.ORDER) do local k = P.SPECIES[id][7]; if (k ~= "secret" and k ~= "matriarch") or (d and d.own[id]) then out[#out + 1] = id end end
+    for _, id in ipairs(P.ORDER) do
+        local k = P.SPECIES[id][7]
+        if ((k ~= "secret" and k ~= "matriarch") or (d and d.own[id])) and id ~= "whelp" then out[#out + 1] = id end
+        if id == "drake" then out[#out + 1] = "whelp" end      -- the two dragons side by side
+    end
     return out
 end
 
@@ -705,15 +711,15 @@ if S and S.Register then
         local got, miss, n = {}, 0, 0
         for i = 1, 40 do
             local pet, tr = P.CrateRoll(i, 1798700000 + i * 977, got, miss)
-            if not tr or n == #P.CRATE_PETS then break end
+            if not tr or n == #BEFORE then break end
             if pet then if got[pet] then return false, "a pet came twice" end; got[pet] = i; n = n + 1; miss = 0 else miss = miss + 1 end
             if miss >= P.CRATE.sure or #tr ~= P.CRATE.treats then return false, "crate" end
         end
-        if n ~= #P.CRATE_PETS then return false, "crates" end
+        if n ~= #BEFORE then return false, "crates" end
         -- the harder rule: still never twice, never endless
         got, miss, n = {}, 0, 0
         local dry, wear = 0, {}
-        for i = 1, P.CRATE.sure * (3 + 4 * P.CRATE.dry) do
+        for i = 1, P.CRATE.sure * (3 + (#P.CRATE_PETS - 3) * P.CRATE.dry) do
             local pet, tr, _, look, more = P.CrateRoll(i, 1798800000 + i * 977, got, miss, wear, P.CRATE_RULE, dry)
             if look then if wear[look] or not (P.WEAR_BY[look] and P.WEAR_BY[look].price) then return false, "look " .. look end; wear[look] = i end
             if not tr then break end

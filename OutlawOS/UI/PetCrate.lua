@@ -51,7 +51,7 @@ function C:Build()
     f.faces = {}
     for i, id in ipairs(P.CRATE_PETS) do
         local c = CreateFrame("Button", nil, a); f.faces[i] = c; c.id = id
-        c:SetSize(84, 84); c:SetPoint("TOPLEFT", W / 2 + (i - 1 - #P.CRATE_PETS / 2) * 94 + 5, -(SCENE + 30))
+        c:SetSize(82, 82); c:SetPoint("TOPLEFT", W / 2 + (i - 1 - #P.CRATE_PETS / 2) * 90 + 4, -(SCENE + 31))
         c.edge = c:CreateTexture(nil, "BACKGROUND"); c.edge:SetAllPoints()
         local bk = c:CreateTexture(nil, "BACKGROUND", nil, 1); bk:SetPoint("TOPLEFT", 2, -2); bk:SetPoint("BOTTOMRIGHT", -2, 2); bk:SetColorTexture(0.07, 0.11, 0.19, 1)
         c.face = c:CreateTexture(nil, "ARTWORK"); c.face:SetPoint("BOTTOM", 0, 4)
