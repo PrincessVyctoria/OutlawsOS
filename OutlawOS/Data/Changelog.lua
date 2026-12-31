@@ -5,8 +5,9 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "3.00.19",
-    text = [[- Smoother: no more hitch after login.
+    version = "3.00.20",
+    text = [[- New: solve all 3 weekly pet puzzles for a free Pet Crate.
+- Smoother: no more hitch after login.
 - Fixed: pet battles that got stuck on picking a pet.
 - New: Visit Home on a member's card.
 - New: Pet Crates can be gifts. Yours wait in Shop > Inventory.

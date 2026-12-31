@@ -1,3 +1,8 @@
+## 3.00.20 (31 Dec 2026) — [Feature] A Pet Crate for the puzzles
+
+- **Solve all three puzzles of the week and get a free Pet Crate.** Open it on the Puzzles page before the new puzzles come. It is on top of the one for the weekly goals, so there are two free crates to earn a week.
+- Already solved all three this week? Your crate is waiting.
+
 ## 3.00.19 (31 Dec 2026) — [Fix] Clearer weekly pet goals
 
 - **The free Pet Crate of the week** comes from finishing all three weekly goals on the Quests page, and solving puzzles is one of them. The page, the Puzzles page and the chat say so now.

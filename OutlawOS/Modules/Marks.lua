@@ -1290,8 +1290,10 @@ function M:_Build(sliced)
                         local Pt = GuildOS.Pets
                         local pc = a.petc or { got = {}, miss = 0, treats = {}, n = 0 }
                         local pet, treats, dye
-                        local free = Pt and e.amt == 0 and tostring(e.arg) == "w" .. w and not (a.petFree and a.petFree[w])      -- the weekly pet goals
-                        if free then a.petFree = a.petFree or {}; a.petFree[w] = true end
+                        -- two free ones a week: "w" for the weekly pet goals, "p" for all three puzzles (3.00.20)
+                        local fk = tostring(e.arg) == "w" .. w and w or tostring(e.arg) == "p" .. w and "p" .. w or nil
+                        local free = Pt and e.amt == 0 and fk and not (a.petFree and a.petFree[fk])
+                        if free then a.petFree = a.petFree or {}; a.petFree[fk] = true end
                         -- one that was sent as a gift, each once
                         local gk = Pt and e.amt == 0 and tostring(e.c or ""):match("^g:(.+)$")
                         local gd = gk and A.petDrops[gk]
@@ -2226,12 +2228,12 @@ function M:BuyPetWear(key)
 end
 
 -- Returns what was inside: { pet = id or nil, treats = { ... } }
--- Is this week's free one still there? (It has to be earned: Modules/PetSolo.lua, FreeCrate.)
-function M:PetCrateFree()
+-- Is this week's free one still there? `kind`: "w" for the weekly goals, "p" for the puzzles. (It has to be earned: Modules/PetSolo.lua, FreeCrate.)
+function M:PetCrateFree(kind)
     local Pt, f = GuildOS.Pets, self:MyFam()
     if not (Pt and f) or (Pt:CrateLeft() == 0 and Pt:DyesLeft() == 0) then return false end
     local a = self:Calc().fam[f]
-    return not (a and a.petFree and a.petFree[wk(now())])
+    return not (a and a.petFree and a.petFree[kind == "p" and "p" .. wk(now()) or wk(now())])
 end
 -- Pet Crates sent to me that I have not opened, oldest first. None once there is nothing left to find: they could not be opened.
 function M:PetInbox()
@@ -2244,7 +2246,7 @@ function M:PetInbox()
     return out
 end
 function M:Waiting() return #self:CrateInbox() + #self:PetInbox() end
-function M:BuyPetCrate(free, gift)   -- `gift`: the key of one in PetInbox
+function M:BuyPetCrate(free, gift)   -- `free`: "w" or "p" (PetCrateFree). `gift`: the key of one in PetInbox
     local Pt = GuildOS.Pets
     if not Pt then return nil, "Pets are not loaded." end
     if Pt:CrateLeft() == 0 and Pt:DyesLeft() == 0 then return nil, "You have found everything the crates hold." end
@@ -2255,8 +2257,8 @@ function M:BuyPetCrate(free, gift)   -- `gift`: the key of one in PetInbox
         if not here then return nil, "That crate is already open." end
         done, res = self:Append({ k = "buy", it = "petcrate", amt = 0, c = "g:" .. gift })
     elseif free then
-        if not self:PetCrateFree() then return nil, "You already opened this week's free crate." end
-        done, res = self:Append({ k = "buy", it = "petcrate", arg = "w" .. wk(now()), amt = 0 })
+        if not self:PetCrateFree(free) then return nil, "You already opened this week's free crate." end
+        done, res = self:Append({ k = "buy", it = "petcrate", arg = (free == "p" and "p" or "w") .. wk(now()), amt = 0 })
     else done, res = self:BuyItem("petcrate") end
     if not done then return nil, res end
     local r = Pt:Crates().last

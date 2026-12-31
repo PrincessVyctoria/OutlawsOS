@@ -84,10 +84,15 @@ function S:Quests()
 end
 function S:Goals() return draw(S.WEEKPOOL, S.Week() * 31 + 5) end
 function S:GoalsDone() local s, n = self:DB(), 0; for _, g in ipairs(self:Goals()) do if (s.week.n[g[1]] or 0) >= g[2] then n = n + 1 end end return n end
-function S:FreeCrate()
+function S:PuzzlesDone() local s, n = self:DB(), 0; for i = 1, 3 do if s and s.week.puz[i] then n = n + 1 end end return n end
+-- The free Pet Crate that is earned and not opened yet: "w" (all three weekly goals), "p" (all three puzzles) or false.
+-- `only`: ask for one of the two.
+function S:FreeCrate(only)
     local M = GuildOS.Marks
-    if not (M and M.PetCrateFree) or self:GoalsDone() < 3 then return false end
-    return M:PetCrateFree()
+    if not (M and M.PetCrateFree) then return false end
+    if only ~= "p" and self:GoalsDone() >= 3 and M:PetCrateFree("w") then return "w" end
+    if only ~= "w" and self:PuzzlesDone() == 3 and M:PetCrateFree("p") then return "p" end
+    return false
 end
 function S:Note(ev, n)
     local s = self:DB()
@@ -391,6 +396,10 @@ function S:Done(b, win)
             s.week.puz[m.at] = true
             self:Note("puzzle")
             out[1] = "Solved! You found " .. self:Treats(m.at)
+            if self:PuzzlesDone() == 3 and self:FreeCrate("p") then
+                out[2] = "All three puzzles! A free Pet Crate is yours"
+                say("All three puzzles of the week are solved! A free Pet Crate waits on the Puzzles page.")
+            end
         elseif not win then out[1] = "Not quite. Try again as often as you like" end
     end
     return out
