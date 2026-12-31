@@ -2282,7 +2282,7 @@ local function paintCrates(f)
         pc.name:ClearAllPoints(); pc.name:SetPoint("TOPLEFT", k * 1.12 + 30, -12)
         pc.what:ClearAllPoints(); pc.what:SetPoint("TOPLEFT", pc.name, "BOTTOMLEFT", 0, -5); pc.what:SetWidth(pc:GetWidth() - k * 1.12 - 48)
         local left = Pt:CrateLeft()
-        pc.what:SetText(left == 0 and "Treats, and rare dyes for your pets. You found every pet in the crates!" or "Three treats, and maybe a new pet: " .. left .. " left for you to find. Never a repeat.")
+        pc.what:SetText((left == 0 and "Three treats, and maybe an outfit piece, home item or dye. You found every pet in the crates!" or "Three treats, and maybe a new pet (" .. left .. " left), an outfit piece or a home item. Never a repeat."))
         pc.btn:ClearAllPoints(); pc.btn:SetPoint("BOTTOMLEFT", k * 1.12 + 28, 12); setLabel(pc.btn, "Look  (" .. Pt.CRATE.price .. " Marks)")
     end
     v.strip:ClearAllPoints(); v.strip:SetPoint("BOTTOMLEFT", pad, 14); v.strip:SetSize(bw - pad * 2, 62)

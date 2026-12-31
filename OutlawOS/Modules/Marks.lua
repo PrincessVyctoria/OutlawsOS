@@ -163,7 +163,7 @@ M.ITEMS.nplate = { name = "Keepsake nameplates", price = 120,  kind = "once", in
 M.ITEMS.cap    = { name = "Showcase caption",    price = 80,   kind = "once", info = "A line of up to 40 characters under your Showcase." }
 M.ITEMS.login  = { name = "Login line",          price = 1000, kind = "once", info = "A line of up to 60 characters every guildmate with OutlawOS sees in chat when you log in." }
 M.ITEMS.shelf2 = { name = "Second shelf", price = 500, kind = "once", info = "A second Showcase shelf with five more pedestals (6 to 10). Needs the 5th slot first. Your profile card and My Toon show the first five." }
-M.ITEMS.petcrate = { name = "Pet Crate", price = 150, kind = "multi", info = "Three treats for your pets, and a chance of a new pet you do not have. The fourth crate without one always has one." }
+M.ITEMS.petcrate = { name = "Pet Crate", price = 150, kind = "multi", info = "Three treats for your pets, and a chance of a new pet, something to wear or something for their home. Never one you have. Once you have the three rare ones, legendaries are harder to find." }
 M.ONCE = { shelf2 = true, pin4 = true, pin5 = true, line = true, tag = true, ctitle = true, nplate = true, cap = true, login = true }
 M.REROLL_PRICE, M.CHEER_PRICE, M.WRAP_FEE = 40, 20, 10   -- REROLL_PRICE is only the old one-a-week price, kept so old entries still count
 -- Shop re-rolls: 4 a week (the 1st is free), each dearer than the last. "Extra re-roll" items add more, up to ROLL_UP_MAX.
@@ -1289,7 +1289,7 @@ function M:_Build(sliced)
                         -- Modules/Pets.lua, CrateRoll: what is inside belongs to the entry
                         local Pt = GuildOS.Pets
                         local pc = a.petc or { got = {}, miss = 0, treats = {}, n = 0 }
-                        local pet, treats, dye
+                        local pet, treats, dye, look, more
                         -- two free ones a week: "w" for the weekly pet goals, "p" for all three puzzles (3.00.20)
                         local fk = tostring(e.arg) == "w" .. w and w or tostring(e.arg) == "p" .. w and "p" .. w or nil
                         local free = Pt and e.amt == 0 and fk and not (a.petFree and a.petFree[fk])
@@ -1300,14 +1300,16 @@ function M:_Build(sliced)
                         if gd and (gd.to == "*" or gd.to == f or gd.to == main) and not (a.petGot and a.petGot[gk]) then
                             a.petGot = a.petGot or {}; a.petGot[gk] = true; free = true
                         end
-                        if Pt and (free or e.amt == M.ITEMS.petcrate.price) then pet, treats, dye = Pt.CrateRoll(e.id, e.at, pc.got, pc.miss, a.wear) end
+                        if Pt and (free or e.amt == M.ITEMS.petcrate.price) then pet, treats, dye, look, more = Pt.CrateRoll(e.id, e.at, pc.got, pc.miss, a.wear, e.b, pc.dry) end
                         if treats then
                             a.petc = pc
                             pc.n = pc.n + 1
-                            if pet then pc.got[pet] = e.at; pc.miss = 0 else pc.miss = pc.miss + 1 end
+                            if pet then pc.got[pet] = e.at; pc.dry = 0 elseif more then pc.dry = (pc.dry or 0) + 1 end
+                            pc.miss = (pet or more) and 0 or pc.miss + 1
                             for _, t in ipairs(treats) do pc.treats[t] = (pc.treats[t] or 0) + 1 end
                             if dye then a.wear = a.wear or {}; a.wear["c:" .. dye] = e.at end
-                            pc.last = { id = e.id, at = e.at, pet = pet, treats = treats, dye = dye }
+                            if look then a.wear = a.wear or {}; a.wear[look] = e.at end
+                            pc.last = { id = e.id, at = e.at, pet = pet, treats = treats, dye = dye, look = look, more = more }
                             a.spent = a.spent + e.amt; a.history[#a.history + 1] = e
                             if pet then A.feed[#A.feed + 1] = { at = e.at, fam = f, text = "opened a Pet Crate and found a " .. Pt.NameOf(pet, 1) .. "!", rare = Pt.SPECIES[pet][7] == "legendary", pet = pet } end
                         end
@@ -2209,7 +2211,7 @@ function M:BuyItem(it, arg)
     if it == "wish" and a.wishSlots >= 2 then return false, "You already have all five wishlist slots." end
     if it == "rollup" and a.rollUp >= M.ROLL_UP_MAX then return false, "You already have all the extra re-rolls." end
     local ok, why = enough(def.price); if not ok then return false, why end
-    local done, res = self:Append({ k = "buy", it = it, arg = arg, amt = def.price })
+    local done, res = self:Append({ k = "buy", it = it, arg = arg, amt = def.price, b = it == "petcrate" and GuildOS.Pets and GuildOS.Pets.CRATE_RULE or nil })
     if not done then return false, res end
     if it == "pin4" or it == "pin5" then
         local K = GuildOS.Keepsakes
@@ -2231,14 +2233,14 @@ end
 -- Is this week's free one still there? `kind`: "w" for the weekly goals, "p" for the puzzles. (It has to be earned: Modules/PetSolo.lua, FreeCrate.)
 function M:PetCrateFree(kind)
     local Pt, f = GuildOS.Pets, self:MyFam()
-    if not (Pt and f) or (Pt:CrateLeft() == 0 and Pt:DyesLeft() == 0) then return false end
+    if not (Pt and f) or Pt:CrateEmpty() then return false end
     local a = self:Calc().fam[f]
     return not (a and a.petFree and a.petFree[kind == "p" and "p" .. wk(now()) or wk(now())])
 end
 -- Pet Crates sent to me that I have not opened, oldest first. None once there is nothing left to find: they could not be opened.
 function M:PetInbox()
     local Pt, f, out = GuildOS.Pets, self:MyFam(), {}
-    if not (Pt and f) or (Pt:CrateLeft() == 0 and Pt:DyesLeft() == 0) then return out end
+    if not (Pt and f) or Pt:CrateEmpty() then return out end
     local A = self:Calc()
     local got = A.fam[f] and A.fam[f].petGot or {}
     for key, g in pairs(A.petDrops or {}) do if (g.to == "*" or g.to == f) and not got[key] then out[#out + 1] = g end end
@@ -2249,16 +2251,16 @@ function M:Waiting() return #self:CrateInbox() + #self:PetInbox() end
 function M:BuyPetCrate(free, gift)   -- `free`: "w" or "p" (PetCrateFree). `gift`: the key of one in PetInbox
     local Pt = GuildOS.Pets
     if not Pt then return nil, "Pets are not loaded." end
-    if Pt:CrateLeft() == 0 and Pt:DyesLeft() == 0 then return nil, "You have found everything the crates hold." end
+    if Pt:CrateEmpty() then return nil, "You have found everything the crates hold." end
     local done, res
     if gift then
         local here = false
         for _, g in ipairs(self:PetInbox()) do if g.key == gift then here = true end end
         if not here then return nil, "That crate is already open." end
-        done, res = self:Append({ k = "buy", it = "petcrate", amt = 0, c = "g:" .. gift })
+        done, res = self:Append({ k = "buy", it = "petcrate", amt = 0, c = "g:" .. gift, b = Pt.CRATE_RULE })
     elseif free then
         if not self:PetCrateFree(free) then return nil, "You already opened this week's free crate." end
-        done, res = self:Append({ k = "buy", it = "petcrate", arg = (free == "p" and "p" or "w") .. wk(now()), amt = 0 })
+        done, res = self:Append({ k = "buy", it = "petcrate", arg = (free == "p" and "p" or "w") .. wk(now()), amt = 0, b = Pt.CRATE_RULE })
     else done, res = self:BuyItem("petcrate") end
     if not done then return nil, res end
     local r = Pt:Crates().last

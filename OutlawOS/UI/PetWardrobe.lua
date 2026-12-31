@@ -114,7 +114,7 @@ function W:Paint()
     f.info:SetTextColor(SOFT[1], SOFT[2], SOFT[3])
     if not w then
         f.name:SetText(P.WEAR[self.slot].label)
-        f.info:SetText(self.slot == "c" and "Dyes are rare finds in Pet Crates." or "Click one to try it on. What you buy fits every pet.")
+        f.info:SetText(self.slot == "c" and "Dyes are rare finds in Pet Crates." or "Click one to try it on. What you buy fits every pet. Some come out of Pet Crates too.")
         f.go.label:SetText("Pick something"); f.go:SetEnabled(false)
         return
     end

@@ -1,3 +1,11 @@
+## 3.00.27 (31 Dec 2026) — [Feature] Outfits and home items in Pet Crates, and rarer legendaries
+
+- **Pet Crates hold more.** 1 crate in 4 also has something for your pets to wear (hats, faces, auras, frames, entrances, victory moves) or something for their home (furniture and rooms). Never one you already have. You can still buy them with Marks.
+- **Legendary pets are harder to find.** Once you have the three rare pets, a lucky Pet Crate has a legendary 1 time in 4, and something else new the other times. The 5th lucky crate in a row always has a legendary.
+- Lucky crates come as often as before: 35%, and always the 4th in a row. Finding the rare pets hasn't changed.
+- With every pet found, crates go on until you have everything else in them.
+- Nobody loses a pet. Crates you opened before keep what was in them.
+
 ## 3.00.26 (31 Dec 2026) — [Fix] Promote adds to the wave everywhere
 
 - **For officers:** every Promote button now adds a Recruit to your promotion wave: the right-click menu on Roster, the member card, Ready for Review and Inner Circle. A line in chat says so, with how many are in it.

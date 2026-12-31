@@ -42,14 +42,16 @@ function C:Build()
     f.crate = a:CreateTexture(nil, "ARTWORK", nil, -1)
     f.pet = a:CreateTexture(nil, "ARTWORK", nil, 2); f.pet:Hide()
     f.treat = {}
-    for i = 1, P.CRATE.treats do f.treat[i] = a:CreateTexture(nil, "ARTWORK", nil, 4); f.treat[i]:Hide() end
+    for i = 1, P.CRATE.treats * 2 do f.treat[i] = a:CreateTexture(nil, "ARTWORK", nil, 4); f.treat[i]:Hide() end
+
+    f.look = a:CreateTexture(nil, "ARTWORK", nil, 3); f.look:Hide()       -- an outfit piece or something for the home
 
     -- who is in there
-    f.left = txt(a, 16, GOLD); f.left:SetPoint("TOP", a, "TOP", 0, -(SCENE + 12))
+    f.left = txt(a, 16, GOLD); f.left:SetPoint("TOP", a, "TOP", 0, -(SCENE + 8))
     f.faces = {}
     for i, id in ipairs(P.CRATE_PETS) do
         local c = CreateFrame("Button", nil, a); f.faces[i] = c; c.id = id
-        c:SetSize(84, 84); c:SetPoint("TOPLEFT", W / 2 + (i - 1 - #P.CRATE_PETS / 2) * 94 + 5, -(SCENE + 38))
+        c:SetSize(84, 84); c:SetPoint("TOPLEFT", W / 2 + (i - 1 - #P.CRATE_PETS / 2) * 94 + 5, -(SCENE + 30))
         c.edge = c:CreateTexture(nil, "BACKGROUND"); c.edge:SetAllPoints()
         local bk = c:CreateTexture(nil, "BACKGROUND", nil, 1); bk:SetPoint("TOPLEFT", 2, -2); bk:SetPoint("BOTTOMRIGHT", -2, 2); bk:SetColorTexture(0.07, 0.11, 0.19, 1)
         c.face = c:CreateTexture(nil, "ARTWORK"); c.face:SetPoint("BOTTOM", 0, 4)
@@ -62,8 +64,8 @@ function C:Build()
         end)
         c:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     end
-    f.odds = txt(a, 13, SOFT); f.odds:SetPoint("TOP", a, "TOP", 0, -(SCENE + 130)); f.odds:SetWidth(W - 40)
-    f.sure = txt(a, 14, IVORY); f.sure:SetPoint("TOP", a, "TOP", 0, -(SCENE + 150)); f.sure:SetWidth(W - 40)
+    f.odds = txt(a, 13, SOFT); f.odds:SetPoint("TOP", a, "TOP", 0, -(SCENE + 118)); f.odds:SetWidth(W - 40)
+    f.sure = txt(a, 14, IVORY); f.sure:SetPoint("TOP", a, "TOP", 0, -(SCENE + 152)); f.sure:SetWidth(W - 40)
 
     local btn = GuildOS.MarksPanel.mkBtn
     f.yes = btn(a, "", 260, 46, "gold", 17); f.yes:SetPoint("BOTTOM", 0, 14); f.yes:SetScript("OnClick", function() C:Buy() end)
@@ -97,7 +99,7 @@ end
 
 function C:Paint()
     local f, own, left = self.f, P:Crates(), P:CrateLeft()
-    local any = left + P:DyesLeft() > 0
+    local any = not P:CrateEmpty()
     local busy = self.op ~= nil and self.op < OUT
     local price, bal = P.CRATE.price, balance()
     local free = any and GuildOS.PetSolo and GuildOS.PetSolo:FreeCrate()
@@ -112,10 +114,21 @@ function C:Paint()
         c.edge:SetColorTexture(lg and 0.95 or 0.55, lg and 0.55 or 0.45, lg and 0.20 or 0.28, got and 1 or 0.55)
     end
     if not busy then
-        f.left:SetText(left == 0 and "You found every pet! " .. P:DyesLeft() .. " dyes left." or (#P.CRATE_PETS - left) .. " of " .. #P.CRATE_PETS .. " crate pets found")
-        f.odds:SetText("Every crate: " .. P.CRATE.treats .. " treats. New pet: " .. P.CRATE.chance .. "%, and " .. P.CRATE.legend .. "% of those are legendary. Dye: " .. (left == 0 and P.CRATE.chance or P.CRATE.dye) .. "%. Never one you already have.")
+        local looks = P:LooksLeft()
+        f.left:SetText((#P.CRATE_PETS - left) .. " of " .. #P.CRATE_PETS .. " crate pets found. Still in the crates: " .. looks .. " outfits and home items, " .. P:DyesLeft() .. " dyes")
         local n = P.CRATE.sure - own.miss
-        f.sure:SetText(left == 0 and "" or n <= 1 and "The next crate has a new pet for certain!" or "A new pet for certain within " .. n .. " crates")
+        local also = "Outfit or home item: " .. P.CRATE.look .. "%. Dye: " .. P.CRATE.dye .. "%."
+        if left == 0 then
+            f.odds:SetText("Every crate: " .. P.CRATE.treats .. " treats. " .. also .. " Never one you already have.")
+            f.sure:SetText(not any and "" or n <= 1 and "The next crate has something new for certain!" or "Something new for certain within " .. n .. " crates")
+        elseif not P:RaresLeft() then
+            f.odds:SetText("Every crate: " .. P.CRATE.treats .. " treats. " .. P.CRATE.chance .. "% are lucky: a legendary pet (" .. P.CRATE.hard .. "%) or something else new. " .. also)
+            n = P.CRATE.dry - (own.dry or 0)
+            f.sure:SetText(n <= 1 and "The next lucky crate has a legendary pet for certain!" or "Every 4th crate is lucky for certain. A legendary for certain within " .. n .. " lucky crates")
+        else
+            f.odds:SetText("Every crate: " .. P.CRATE.treats .. " treats. New pet: " .. P.CRATE.chance .. "%, and " .. P.CRATE.legend .. "% of those are legendary. " .. also)
+            f.sure:SetText(n <= 1 and "The next crate has a new pet for certain!" or "A new pet for certain within " .. n .. " crates")
+        end
         local c = n <= 1 and GREEN or IVORY; f.sure:SetTextColor(c[1], c[2], c[3])
     end
     if self.err then f.title:SetText("Pet Crate"); f.sub:SetText(self.err); f.sub:SetTextColor(RED[1], RED[2], RED[3])
@@ -124,12 +137,15 @@ function C:Paint()
         local r = self.r
         if busy then f.title:SetText("Something is moving in there..."); f.sub:SetText("")
         elseif r then
-            local names = {}
+            local names, new = {}, {}
             for i, t in ipairs(r.treats) do names[i] = P.TREAT_NAME[t]:lower() end
-            f.title:SetText(r.pet and P.NameOf(r.pet, 1) .. "!" or "Snack time!")
-            f.sub:SetText((r.pet and (P.SPECIES[r.pet][7] == "legendary" and "A legendary friend joins you" or "A new friend joins you") or "No new friend this time") .. ", with treats: " .. table.concat(names, ", ") .. "." .. (r.dye and "  And a rare " .. P.WEAR_BY["c:" .. r.dye].name .. "!" or ""))
+            for _, k in ipairs({ r.look or false, r.dye and "c:" .. r.dye or false }) do if k and P.WEAR_BY[k] then new[#new + 1] = P.WEAR_BY[k].name end end
+            f.title:SetText(r.pet and P.NameOf(r.pet, 1) .. "!" or new[1] and new[1] .. "!" or r.more and "A lucky crate!" or "Snack time!")
+            local say = r.pet and (P.SPECIES[r.pet][7] == "legendary" and "A legendary friend joins you" or "A new friend joins you")
+                or r.look and (r.look:match("^[dg]:") and "For your pets' home" or "For your pets to wear, under Dress Up") or r.dye and "A rare dye, under Dress Up" or r.more and "Extra snacks this time" or "No new friend this time"
+            f.sub:SetText(say .. ", with treats: " .. table.concat(names, ", ") .. "." .. (r.pet and new[1] and "  Also: " .. table.concat(new, " and ") .. "!" or new[2] and "  Also: " .. new[2] .. "!" or ""))
         elseif gift then f.title:SetText("Pet Crate"); f.sub:SetText("A gift from " .. GuildOS.Marks:Proper(gift.from) .. (gift.note and (": " .. gift.note) or "."))
-        else f.title:SetText("Pet Crate"); f.sub:SetText("Treats for your pets, and maybe a new friend.") end
+        else f.title:SetText("Pet Crate"); f.sub:SetText("Treats, and maybe a new friend, an outfit or something for their home.") end
     end
     f.yes.label:SetText(not any and "All found" or gift and "Open your gift" or free and "Open your free crate" or bal < price and ("Needs " .. price .. " Marks") or (self.r and "Open another for " or "Open for ") .. price .. " Marks")
     f.yes:SetEnabled(not busy and any and bal >= price)
@@ -152,7 +168,14 @@ function C:Buy()
             local id = r.pet
             GuildOS.Compat.After(OUT + 1, function() if GuildOS.PetNews then GuildOS.PetNews:Found(id) end end)
         end
-        for i, t in ipairs(f.treat) do B.Item(t, "treats_" .. r.treats[i], 62); t:Hide() end
+        for i, t in ipairs(f.treat) do B.Item(t, r.treats[i] and "treats_" .. r.treats[i] or nil, 62); t:Hide() end
+        f.look:Hide(); f.lookW = nil
+        local w = r.look and P.WEAR_BY[r.look]
+        if w then
+            local size = r.pet and 84 or 128
+            if w.slot == "g" then B.Item(f.look, nil); f.look:SetTexture(MEDIA .. w.art); f.look:SetTexCoord(0.15, 0.85, 0.05, 0.95); f.look:SetSize(size * 1.7, size); f.lookW = size * 1.7
+            else B.Item(f.look, w.art, size); f.lookW = f.look:GetWidth() end
+        end
         sound("start")
     end
     self:Paint()
@@ -165,6 +188,7 @@ function C:Close()
     f:SetScript("OnUpdate", nil); f:Hide()
     f.bg:SetTexture(nil); f.crate:SetTexture(nil); f.pet:SetTexture(nil); f.pet:Hide(); f.rays:SetTexture(nil); f.rays:Hide(); f.shadow:SetTexture(nil)
     for _, t in ipairs(f.treat) do B.Item(t, nil); t:Hide() end
+    B.Item(f.look, nil); f.look:SetTexture(nil); f.look:Hide(); f.lookW = nil
     for _, c in ipairs(f.faces) do c.face:SetTexture(nil) end
     self.closing, self.r, self.op, self.err = nil, nil, nil, nil
 end
@@ -205,11 +229,20 @@ function C:Tick(el)
         f.pet:Show()
         B.Put(f.pet, f.area, r.pet .. "1", u < 2.4 and 3 or t % 3.4 < 0.13 and 2 or 1, CX + 50 * k, FOOT - 90 * (1 - k) - max(0, 60 * sin(min(1, u / 0.45) * math.pi)), (60 + 170 * k) + 3 * sin(t * 2.6), false)
     end
+    if f.lookW then
+        local v = smooth(u / 0.5)
+        f.look:SetShown(v > 0); f.look:SetAlpha(v); f.look:ClearAllPoints()
+        f.look:SetPoint("CENTER", f.area, "TOPLEFT", CX + (r.pet and 250 * v or 0), -(222 - (r.pet and 30 or 62) * v + 4 * sin(t * 2.4)))
+        if not r.pet then
+            f.rays:Show(); f.rays:SetAlpha(0.6 * v); f.rays:SetSize(300, 300); f.rays:SetVertexColor(1, 0.85, 0.45); f.rays:ClearAllPoints(); f.rays:SetPoint("CENTER", f.area, "TOPLEFT", CX, -160)
+        end
+    end
     for i, x in ipairs(f.treat) do
         local v = smooth((u - 0.08 * i) / 0.5)
-        x:SetShown(v > 0)
-        if v > 0 then
-            local tx = CX + (r.pet and ({ -290, -215, 280 })[i] or (i - 2) * 190)
+        local on = v > 0 and r.treats[i] ~= nil
+        x:SetShown(on)
+        if on then
+            local tx = CX + (r.pet and ({ -290, -215, 280 })[i] or #r.treats > 3 and (i - (#r.treats + 1) / 2) * 112 or (i - 2) * 190)
             local ty = r.pet and FOOT - 34 or FOOT - 26
             x:ClearAllPoints()
             x:SetPoint("CENTER", f.area, "TOPLEFT", CX + (tx - CX) * v, -(200 + (ty - 200) * v - 90 * sin(v * math.pi)) + 3 * sin(t * 3 + i))
