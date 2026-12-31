@@ -121,7 +121,7 @@ end
 -- Never just after a login, in combat, in an instance or in a pet battle. No sound.
 local CRATE_GAP, CRATE_HOUR, CRATE_KEEP, LOGIN_QUIET = 300, 4, 900, 120
 local finds, shown, started = {}, {}, now()
-local function crateOff() local st = GuildOS.db.settings or {}; return st.petNoEvoNews or st.marksCratesOff or st.quietMode end
+local function crateOff() local st = GuildOS.db.settings or {}; return P.Off("petNoEvoNews") or st.marksCratesOff or st.quietMode end
 function N:HeardCrate(sender, d)
     local id = type(d) == "table" and d.k
     local ok = false
@@ -156,7 +156,7 @@ function N:NextFind()
 end
 function N:Heard(sender, d)
     if type(d) ~= "table" or not P.SPECIES[d.k] or type(d.l) ~= "number" or d.l > P.MAX_LEVEL or P.Stage(d.k, d.l) < 2 then return end
-    if (GuildOS.db.settings or {}).petNoEvoNews then return end
+    if P.Off("petNoEvoNews") then return end
     local who, t = tostring(sender):match("^([^-]+)"), now()
     if not who or (from[who] and t - from[who] < PER) then return end
     from[who] = t
@@ -192,7 +192,7 @@ function N:OpenTrial()
 end
 function N:HeardTrial(sender)
     local who, st = tostring(sender):match("^([^-]+)"), GuildOS.db.settings or {}
-    if not who or not P.IsMatriarch(who) or P.IsMatriarch() or st.petNoInvites or st.quietMode then return end
+    if not who or not P.IsMatriarch(who) or P.IsMatriarch() or P.Off("petNoInvites") or st.quietMode then return end
     if self.trialAt and now() - self.trialAt < N.TRIAL_OPEN then return end
     self.trialAt = now()
     GuildOS:Print("|cffffd070The Matriarch's Trial is open!|r Beat " .. who .. "'s phoenix in a pet battle: right-click her name and pick Invite to Pet Battle.")

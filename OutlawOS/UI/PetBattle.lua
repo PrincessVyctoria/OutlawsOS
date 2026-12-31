@@ -741,12 +741,12 @@ function B:OnMessage(text, sender)
         local inside = not settings().petInDungeon and IsInInstance and IsInInstance()
         if (rest:match("^%d+")) ~= tostring(P.RULES) then
             reply(who, "N|" .. id .. "|old")
-            if not settings().petNoInvites and not s then say(who .. " wanted a pet battle, but one of you needs the newest OutlawOS.") end
+            if not P.Off("petNoInvites") and not s then say(who .. " wanted a pet battle, but one of you needs the newest OutlawOS.") end
             return
         end
         -- another pet against the same guildmate: the old battle makes room
-        if s and s.phase == "over" and not s.evo and not s.practice and who == s.foe and not settings().petNoInvites then self:Close(false); s = nil end
-        if s or fighting() or inside or settings().petNoInvites or not f or f == M:MyFam() then reply(who, "N|" .. id .. "|busy"); return end
+        if s and s.phase == "over" and not s.evo and not s.practice and who == s.foe and not P.Off("petNoInvites") then self:Close(false); s = nil end
+        if s or fighting() or inside or P.Off("petNoInvites") or not f or f == M:MyFam() then reply(who, "N|" .. id .. "|busy"); return end
         self.s = newBattle(id, false, who, "asked")
         local best, even = rest:match("|([13])([m%-])[123]$")
         self.s.need, self.s.match = best == "3" and 2 or 1, even == "m" or nil

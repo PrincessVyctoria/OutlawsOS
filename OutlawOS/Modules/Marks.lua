@@ -1309,7 +1309,7 @@ function M:_Build(sliced)
                             if dye then a.wear = a.wear or {}; a.wear["c:" .. dye] = e.at end
                             pc.last = { id = e.id, at = e.at, pet = pet, treats = treats, dye = dye }
                             a.spent = a.spent + e.amt; a.history[#a.history + 1] = e
-                            if pet then A.feed[#A.feed + 1] = { at = e.at, fam = f, text = "opened a Pet Crate and found a " .. Pt.NameOf(pet, 1) .. "!", rare = Pt.SPECIES[pet][7] == "legendary" } end
+                            if pet then A.feed[#A.feed + 1] = { at = e.at, fam = f, text = "opened a Pet Crate and found a " .. Pt.NameOf(pet, 1) .. "!", rare = Pt.SPECIES[pet][7] == "legendary", pet = pet } end
                         end
                     elseif it == "boost" then
                         if e.amt == M.ITEMS.boost.price then a.boost = a.boost + M.BOOST_GIFTS; a.spent = a.spent + e.amt; a.history[#a.history + 1] = e end

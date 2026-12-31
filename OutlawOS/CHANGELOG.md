@@ -1,3 +1,9 @@
+## 3.00.25 (31 Dec 2026) — [Feature] A switch to turn pets off
+
+- **Not into pets?** Settings > Notices has a **Pets** switch. Off means no offer of a first pet, no battle invites or trades, no pet news and no companion on the window. My Pets stays, and your pets keep everything.
+- The "Choose your first pet" window that opens after logging in has a **Don't ask again** button. (It comes three times at most.)
+- The guild's Discord feed can show new pets and rare, epic and legendary finds from crates. If you opted out of the feed, yours stay out.
+
 ## 3.00.24 (31 Dec 2026) — [Feature] More ways for Discord raids to repeat
 
 - **For raid leaders:** a raid made in Discord can run several nights in a row, and repeat every week, every other week or every month, with an end if you like. The calendar shows all of it.

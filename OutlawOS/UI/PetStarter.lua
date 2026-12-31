@@ -139,7 +139,7 @@ function S:Build()
     local btn = GuildOS.MarksPanel.mkBtn
     f.yes = btn(a, "", 260, 46, "gold", 17); f.yes:SetPoint("BOTTOM", 0, 24); f.yes:SetScript("OnClick", function() if f.yes.go then f.yes.go() end end)
     f.no = btn(a, "", 130, 34, "dark", 13); f.no:SetPoint("BOTTOMRIGHT", -22, 30); f.no:SetScript("OnClick", function() if f.no.go then f.no.go() end end)
-    f.pal = btn(a, "", 200, 38, "dark", 14); f.pal:SetPoint("RIGHT", f.yes, "LEFT", -20, 0); f.pal:SetScript("OnClick", function() S:Befriend() end)
+    f.pal = btn(a, "", 200, 38, "dark", 14); f.pal:SetPoint("RIGHT", f.yes, "LEFT", -20, 0); f.pal:SetScript("OnClick", function() if S.step == "look" then S:Never() else S:Befriend() end end)
     f:Hide()      -- before the script: hiding it would close what is just being opened
     f:SetScript("OnHide", function() S:Close() end)
 end
@@ -244,7 +244,7 @@ function S:Paint()
         local on = i == sel
         c.edge:SetColorTexture(on and 1 or 0.60, on and 0.84 or 0.47, on and 0.47 or 0.22, 1)
     end
-    f.wheel:SetShown(step == "look"); f.namer:SetShown(step == "ask"); f.pal:SetShown(step == "done")
+    f.wheel:SetShown(step == "look"); f.namer:SetShown(step == "ask"); f.pal:SetShown(step == "done" or (step == "look" and self.auto or false))
     f.yes:SetEnabled(true)
     local c = sel and f.cols[sel]
     local kind = c and P.NameOf(c.id, 1)
@@ -255,6 +255,7 @@ function S:Paint()
         f.yes.label:SetText(c and ("Choose the " .. kind) or "Click a pet"); f.yes:SetEnabled(c ~= nil and c ~= false)
         f.yes.go = function() S:Ask() end
         f.no.label:SetText("Decide later"); f.no.go = function() S:Close() end
+        f.pal.label:SetText("Don't ask again"); f.pal:SetEnabled(true)
     elseif step == "ask" then
         f.title:SetText("Take the " .. kind .. " home?")
         f.sub:SetText(pv .. "This is your one free pick, and it can't be swapped later.")
@@ -337,7 +338,7 @@ function S:Close()
         for _, t in ipairs(c.forms) do t:SetTexture(nil) end
     end
     for _, b in ipairs(f.bits) do b:Hide() end
-    self.after, self.closing, self.preview, self.demo, self.step = nil, nil, nil, nil, nil
+    self.after, self.closing, self.preview, self.demo, self.step, self.auto = nil, nil, nil, nil, nil, nil
 end
 
 -- The special move on its table: which picture, and how far it has jumped.
@@ -419,13 +420,20 @@ local function busy()
 end
 function S:Offer(tries)
     local d = P:DB()
-    if not d or (d.offered or 0) >= MAX_OFFERS or not GuildOS:InEKO() then return end
+    if not d or (d.offered or 0) >= MAX_OFFERS or P.Off() or not GuildOS:InEKO() then return end
     if next(d.own) or (self.f and self.f:IsShown()) then return end
     if busy() or not (GuildOS.Marks and GuildOS.Marks:MyFam()) then
         if tries > 0 then GuildOS.Compat.After(20, function() S:Offer(tries - 1) end) end
         return
     end
-    if self:Open() then d.offered = (d.offered or 0) + 1 end
+    if self:Open() then d.offered = (d.offered or 0) + 1; self.auto = true; self:Look() end
+end
+-- "Don't ask again", on the offer that came by itself.
+function S:Never()
+    local d = P:DB()
+    if d then d.offered = MAX_OFFERS end
+    self:Close()
+    if GuildOS.Print then GuildOS:Print("Okie, you won't be asked again. Your free pet waits at My Toon > My Pets. To turn pets off, go to Settings.") end
 end
 local ev = CreateFrame("Frame"); ev:RegisterEvent("PLAYER_LOGIN")
 ev:SetScript("OnEvent", function(e) e:UnregisterAllEvents(); GuildOS.Compat.After(25, function() S:Offer(30) end) end)

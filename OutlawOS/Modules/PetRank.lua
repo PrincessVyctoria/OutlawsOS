@@ -152,7 +152,7 @@ function R:Heard(act, sender, x)
         if not (P.SPECIES[x.w] and P.SPECIES[x.l]) then return end
         self:Tally(r, x)
         if r.live then r.live[who] = nil; if low(x.lo) then r.live[low(x.lo)] = nil end end
-        local quiet = (GuildOS.db.settings or {}).petNoEvoNews
+        local quiet = P.Off("petNoEvoNews")
         if x.bn and belt(r, who, x.bn, now()) and not quiet then say(name(who) .. " took the pet champion's belt from " .. name(low(x.lo) or "?") .. "!") end
         if x.l == "phoenix" and low(x.lo) and P.IsMatriarch(x.lo) and not quiet then say("|cffffd070" .. name(who) .. " beat the Matriarch's phoenix!|r") end
         if STREAK[x.st] and not quiet then say(name(who) .. " is on a " .. x.st .. " win streak in pet battles! Who can stop them?") end

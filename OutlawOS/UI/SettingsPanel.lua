@@ -835,6 +835,12 @@ PAGES.profile = function(F)
         F:Check("Snowball splats", "When a guildmate's snowball hits you, snow splats across your screen for a moment. Never in a dungeon, a raid or combat either way.",
             function() return GuildOS.Ambience:SplatsOn() end,
             function(checked) GuildOS.Ambience:SetSplats(checked) end)
+        F:Check("Pets", "Turn this off if pets aren't for you: no offer of a first pet, no battle invites or trades, no pet news and no companion on the window. My Pets stays, and your pets keep everything. Turn it on again any time.",
+            function() return not (GuildOS.db.settings and GuildOS.db.settings.petsOff) end,
+            function(checked)
+                GuildOS.db.settings.petsOff = (not checked) or nil
+                if GuildOS.PetPal then GuildOS.PetPal:Refresh() end
+            end)
         F:Check("Guild crate openings", "When a guildmate opens a crate and gets a Legendary item or a gold voucher of 10g or more, a small panel shows it (at most one a minute, and never for openings from while you were away). Your own openings always show. Turn this off to stop it for just you. /outlawos marks crates on|off|test does the same ('test' plays a sample).",
             function() return not (GuildOS.db.settings and GuildOS.db.settings.marksCratesOff) end,
             function(checked) GuildOS.db.settings.marksCratesOff = (not checked) or nil end)

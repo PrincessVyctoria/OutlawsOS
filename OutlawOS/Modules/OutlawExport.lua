@@ -515,6 +515,36 @@ function OE:MarksBalances()
     return out
 end
 
+-- What came out of crates in the last days (3.00.25), for OutlawBot's feed: rare or better items, and pets from Pet Crates.
+--   finds = { { at = 1767052800, who = "Main Name", what = "Hall of Legends", slot = "Collection backdrop", r = "legendary", pet = true or nil }, ... }
+OE.FIND_DAYS, OE.FIND_MAX = 4, 600
+function OE:Finds()
+    local M, Pt = GuildOS.Marks, GuildOS.Pets
+    if not (M and M.Calc and M.PrizeNameRaw) then return nil end
+    local A, from, out = M:Calc(), GetServerTime() - OE.FIND_DAYS * 86400, {}
+    local function add(at, fam, what, slot, r, pet)
+        local who = M:Proper(fam)
+        if self:Hidden(who) then return end
+        out[#out + 1] = { at = int(at), who = str(who, 48), what = str(what, 80), slot = str(slot, 40), r = r, pet = pet }
+    end
+    for fam, a in pairs(A.fam) do
+        for _, c in ipairs(a.crates or {}) do
+            local r = c.at >= from and M:PrizeRarity(c.prize)
+            if r and (M.RARITY_RANK[r] or 0) >= 3 and not c.prize:find("^shards") then
+                local name = M:PrizeNameRaw(c.prize)
+                local what, slot = name:match("^(.+) %(([^()]+)%)$")
+                add(c.at, fam, what or name, slot, r)
+            end
+        end
+    end
+    for _, f in ipairs(A.feed) do
+        if f.pet and f.at >= from and Pt and Pt.SPECIES[f.pet] then add(f.at, f.fam, Pt.NameOf(f.pet, 1), nil, Pt.SPECIES[f.pet][7] == "legendary" and "legendary" or "rare", true) end
+    end
+    table.sort(out, function(x, y) if x.at ~= y.at then return x.at > y.at end if x.who ~= y.who then return x.who < y.who end return x.what < y.what end)
+    while #out > OE.FIND_MAX do out[#out] = nil end
+    return out
+end
+
 -- Written only when the whole roster was read: OutlawBot takes somebody missing from it for gone.
 function OE:People()
     if not GuildOS:IsOfficer() or not GuildOS:WholeRoster() then return nil end
@@ -557,9 +587,9 @@ function OE:ProblemReports()
 end
 
 -- Each section is built in its own pcall: one that fails leaves the others, and the error is kept for /outlawos errors.
-OE.SECTIONS = { "roster", "leave", "trials", "rosterlog", "notes", "polls", "bulletin", "gazette", "showcase", "bank", "motd", "marks", "problems", "people" }
+OE.SECTIONS = { "roster", "leave", "trials", "rosterlog", "notes", "polls", "bulletin", "gazette", "showcase", "bank", "motd", "marks", "finds", "problems", "people" }
 OE.BUILDERS = { roster = "Roster", leave = "Leave", trials = "Trials", rosterlog = "RosterLog", notes = "OfficerNotes",
-    polls = "Polls", bulletin = "Bulletin", gazette = "Gazette", showcase = "Showcase", bank = "Bank", motd = "Motd", marks = "MarksBalances", problems = "ProblemReports", people = "People" }
+    polls = "Polls", bulletin = "Bulletin", gazette = "Gazette", showcase = "Showcase", bank = "Bank", motd = "Motd", marks = "MarksBalances", finds = "Finds", problems = "ProblemReports", people = "People" }
 OE.ALWAYS = { roster = true, problems = true, people = true }   -- the ones that decide for themselves
 
 function OE:Build()

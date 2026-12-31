@@ -535,6 +535,12 @@ function P:Shown()
     while #l > P.SHOW_MAX do l[#l] = nil end
     return l
 end
+-- Settings > Pets off (3.00.25): no offer of a first pet, no invites, trades, pet news or companion. My Pets stays, and nothing is lost.
+-- `also`: a setting that switches just this one thing off.
+function P.Off(also)
+    local st = GuildOS.db and GuildOS.db.settings or {}
+    return (st.petsOff or (also and st[also])) and true or false
+end
 function P:Own(id) local d = self:DB(); return d and d.own[id] or nil end
 function P:Founder(id) local o = self:Own(id); return o and o.f and true or nil end
 function P:Give(id)

@@ -110,7 +110,7 @@ function X:Heard(sender, x)
     local w = d.trade.wait[x.t]
     if x.op == "ask" then
         local pet, st = unpack_(x.g), GuildOS.db.settings or {}
-        local busy = st.petNoInvites or (InCombatLockdown and InCombatLockdown()) or (GuildOS.PetBattle and GuildOS.PetBattle.s) or X.open
+        local busy = P.Off("petNoInvites") or (InCombatLockdown and InCombatLockdown()) or (GuildOS.PetBattle and GuildOS.PetBattle.s) or X.open
         if not pet or not P:Own(x.w) or P:Own(pet.id) or busy or not self:Can(x.w) then send("no", who, { t = x.t, busy = busy and 1 or nil, own = pet and P:Own(pet.id) and 1 or nil }); return end
         if X.onAsk then X.onAsk({ t = x.t, who = who, pet = pet, raw = x.g, want = x.w }) end
     elseif x.op == "no" then

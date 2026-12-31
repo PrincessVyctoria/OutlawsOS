@@ -73,7 +73,7 @@ function C:Refresh()
     if self.busy or not host() then return end
     local d = P:DB()
     local id = self.guest or d and d.pal      -- guest: /petpreview, somebody else's pet for a moment
-    if not (id and (self.guest or d.own[id])) then
+    if not (id and (self.guest or d.own[id])) or P.Off() and not self.guest then
         if self.f then self.f:Hide(); self.f.tex:SetTexture(nil); self.key = nil end
         return
     end
