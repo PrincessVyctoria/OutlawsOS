@@ -102,7 +102,7 @@ function M:Import()
                 local note = type(r.note) == "string" and r.note:sub(1, 400) or ""
                 local extra = { dur = r.dur, slots = { TANK = r.tanks, HEALER = r.healers, DPS = r.dps } }
                 local ok
-                if r.weekly and cal.CreateSeries then ok = cal:CreateSeries(title, when, r.size, note, "RAID", nil, "weekly", extra, "D15C" .. id:upper())
+                if r.weekly and cal.CreateSeries then ok = cal:CreateSeries(title, when, r.size, note, "RAID", nil, (r.rep == "biweekly" or r.rep == "monthnth") and r.rep or "weekly", extra, "D15C" .. id:upper(), r.untilT)
                 else ok = cal:Create(title, when, r.size, note, "RAID", nil, extra, eid) end
                 if ok then
                     n = n + 1; had = cal:GetEvents()[eid] and eid or self:Find(title, when)

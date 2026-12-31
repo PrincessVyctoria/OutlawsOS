@@ -834,7 +834,7 @@ end
 
 -- An officer's event that repeats: `rep` one of REPEATS. "none" is an ordinary event. Returns how
 -- many dates were created, nil when nothing could be.
-function Calendar:CreateSeries(title, when, size, note, kind, shareAlliance, rep, extra, id)
+function Calendar:CreateSeries(title, when, size, note, kind, shareAlliance, rep, extra, id, untilT)   -- `untilT`: no date after it
     if not knownRep(rep) then
         return self:Create(title, when, size, note, kind, shareAlliance, extra, id) and 1 or nil
     end
@@ -842,7 +842,7 @@ function Calendar:CreateSeries(title, when, size, note, kind, shareAlliance, rep
     if not title then return nil end
     local t = date("*t", when)
     local template = newEvent(title, when, size, note, kind, shareAlliance, extra)
-    template.series = { id = id or newId(), rep = rep, first = when, hour = t.hour, min = t.min }
+    template.series = { id = id or newId(), rep = rep, first = when, hour = t.hour, min = t.min, untilT = tonumber(untilT) }
     local n = self:_FillSeries(template, GetServerTime())
     self:Refresh()
     return n

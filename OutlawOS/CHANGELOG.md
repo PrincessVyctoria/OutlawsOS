@@ -1,3 +1,7 @@
+## 3.00.24 (31 Dec 2026) — [Feature] More ways for Discord raids to repeat
+
+- **For raid leaders:** a raid made in Discord can run several nights in a row, and repeat every week, every other week or every month, with an end if you like. The calendar shows all of it.
+
 ## 3.00.23 (31 Dec 2026) — [Feature] Raids changed in Discord reach the calendar
 
 - **For raid leaders:** a raid that was changed with `/editraid` in Discord gets its new name, time, size, roles and notes on the calendar too, for that raid or for every week after it. Everybody who signed up stays on the list.

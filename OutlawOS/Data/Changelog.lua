@@ -5,7 +5,7 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "3.00.23",
+    version = "3.00.24",
     text = [[- New: solve all 3 weekly pet puzzles for a free Pet Crate.
 - Fixed: pet battles that got stuck on picking a pet.
 - New: Visit Home on a member's card.
