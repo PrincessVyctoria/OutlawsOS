@@ -6,7 +6,8 @@
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
     version = "3.00.14",
-    text = [[- New: Pet Crates can be gifts. Yours wait in Shop > Inventory.
+    text = [[- Fixed: pet battles that got stuck on picking a pet.
+- New: Pet Crates can be gifts. Yours wait in Shop > Inventory.
 - Fixed: the guild bank request form. The Donor Wall has a button on Bank.
 - New: donor badges and the Donor Wall. Gold you put in the guild bank counts, past gold too. /donors
 - New: raids made with /createraid in Discord join the calendar, and the reactions fill the sign-up.
@@ -19,7 +20,6 @@ GuildOS.RELEASE_NOTES = {
 - Fixed: Marks from an officer took minutes to show up. Guild sync loses far fewer messages.
 - Fixed: gifted crates that said "The crate did not open". Try them again, nothing was lost.
 - Need staff? Type !officer or !recruiter and what you need in guild chat. It pings them on Discord.
-- New: the Matriarch's Trial. Beat her phoenix for a title.
 - New for leadership: Staff Kit (/outlawos staff). How-tos, a first-week checklist, event numbers, gold and member history.
 - Discord names and rank roles can now follow your main and your rank in game.]],
 }

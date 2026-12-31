@@ -581,8 +581,36 @@ end
 lock = function(n, text)
     local s = B.s
     s.my[n] = { text = text, lock = tostring(T.Hash(n .. "/" .. text)) }
+    s.order = s.order or {}; s.order[#s.order + 1] = n
+    s.lockAt, s.nudges = tnow(), 0
     raw("C|" .. s.id .. "|" .. n .. "|" .. s.my[n].lock)
     B:Step(n)
+end
+-- A message can get lost on the way (3.00.14). Whoever has waited a few seconds says the last things again and asks for what
+-- is missing: Q|battle|number, answered with that number's lock and, once shown, what was behind it. Saying it twice
+-- changes nothing on the other side. An older OutlawOS does not know Q, but takes what is said again.
+function B:Again(n)
+    local s = self.s
+    local my = s.my[n]
+    if not my then return end
+    raw("C|" .. s.id .. "|" .. n .. "|" .. my.lock)
+    if my.sent then raw("R|" .. s.id .. "|" .. n .. "|" .. my.text) end
+end
+local NUDGE = { 5, 12, 25, 45, 65, 85 }
+function B:Nudge()
+    local s = self.s
+    if s.practice or s.watch or not s.lockAt then return end
+    if not (s.phase == "ready" or (s.phase == "fight" and s.wait and not s.busy) or (s.phase == "over" and s.again)) then return end
+    local at = NUDGE[s.nudges + 1]
+    -- on a turn three times at most: an older client starts its 30 seconds again with everything it hears
+    if not at or (s.phase == "fight" and s.nudges >= 3) or tnow() - s.lockAt < at then return end
+    s.nudges = s.nudges + 1
+    if s.pend then raw("U|" .. s.id .. "|" .. (s.base + s.b.turn)); return end
+    for i = max(1, #s.order - (s.n or 1)), #s.order do local n = s.order[i]; if n >= s.base - 100 then self:Again(n) end end
+    for i = max(1, #s.order - (s.n or 1) + 1), #s.order do
+        local n = s.order[i]
+        if n >= s.base and s.done ~= n and not s.rev[n] then raw("Q|" .. s.id .. "|" .. n) end
+    end
 end
 local PICKS = { 0, 97, 98 }                     -- the numbers a team's pets are locked under
 function B:Pick(id, lent)
@@ -752,6 +780,18 @@ function B:OnMessage(text, sender)
         if not n then return end
         if s.my[n] and s.my[n].sent then raw("K|" .. s.id .. "|" .. n .. "|0") else s.com[n] = nil; raw("K|" .. s.id .. "|" .. n .. "|1") end
         return
+    end
+    if kind == "Q" then
+        local n = tonumber(rest)
+        if n then self:Again(n) end
+        return
+    end
+    if kind == "C" or kind == "R" then
+        -- said again: nothing new, and no new time to think either
+        local n = tonumber(rest:match("^(%d+)|"))
+        if n and (n < s.base or (kind == "C" and s.com or s.rev)[n] ~= nil) then return end
+        -- their yes to the invite was lost, and they are picking already
+        if s.phase == "wait" then s.phase = "pick"; snd("turn"); self:Paint() end
     end
     s.at = tnow()
     if kind == "K" then
@@ -1507,6 +1547,7 @@ function B:Tick(el)
         if wait > ASK_SEC then say(s.foe .. " did not answer."); self:Close(true); return end
     elseif (s.phase == "pick" or s.phase == "ready") and not s.practice and wait > GONE_SEC * 1.5 then say(s.foe .. " is gone."); self:Close(true); return end
     if s.watch and s.phase ~= "over" and wait > (s.b and GONE_SEC * 1.5 or 12) then say("Nothing more to see there."); self:Close(true); return end
+    self:Nudge()
     if not s.b then return end
     if s.evo then self:EvoTick(el) return end
     local e = s.e

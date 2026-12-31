@@ -1,7 +1,8 @@
-## 3.00.14 (31 Dec 2026) — [Feature] Pet Crates and festival crates as gifts
+## 3.00.14 (31 Dec 2026) — [Feature] Pet Crates as gifts, and pet battles that no longer get stuck
 
 - **For the Guild Master and officers:** free Pet Crates and festival crates can be sent from the Shop's Admin page, to one member or, by the Guild Master, to everyone or on a date.
 - A Pet Crate you were given waits in **Shop > Inventory**, and in the Pet Crate window. You need this version to see it.
+- **Pet battles no longer get stuck** with one side waiting for the other to pick. A message that gets lost on the way is sent again.
 - **Your free first pet comes first:** if you have not picked it yet, opening a Pet Crate lets you pick it before the crate.
 
 ## 3.00.13 (31 Dec 2026) — [Fix] Guild bank requests always answer
