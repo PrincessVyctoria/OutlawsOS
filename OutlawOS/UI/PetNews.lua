@@ -74,12 +74,15 @@ function N:Card(f, name)
             if not GameTooltip then return end
             GameTooltip:SetOwner(b, "ANCHOR_TOP"); GameTooltip:SetText("Pet Showcase", 1, 0.84, 0.47)
             for _, e in ipairs(b.list) do GameTooltip:AddDoubleLine(e.name, (e.f and "Founder's " or "") .. P.NameOf(e.id, e.lv) .. ", " .. e.lv, 1, 1, 1, 0.75, 0.78, 0.85) end
+            GameTooltip:AddLine("Click to visit their pet home.", 0.7, 0.9, 0.7)
             GameTooltip:Show(); B.Put(b.tex, b, b.key, 3, 52, 97, 104, false)
         end)
         b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end; B.Put(b.tex, b, b.key, 1, 52, 97, 104, false) end)
+        b:SetScript("OnClick", function() if GuildOS.PetHome and b.who then GuildOS.PetHome:Open(b.who) end end)
         b:SetScript("OnHide", function() b.tex:SetTexture(nil) end)
         b:SetScript("OnShow", function() b.tex:SetTexture(MEDIA .. "pet_" .. b.key) end)
     end
+    b.who = name
     b.list, b.key = list, B.Sheet(list[1].id, list[1].lv)
     b.tex.outfit = list[1].w
     if not b.frame then b.frame = b:CreateTexture(nil, "BORDER"); b.frame:SetPoint("CENTER") end

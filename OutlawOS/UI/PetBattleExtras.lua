@@ -42,6 +42,7 @@ local OPTIONS = {
     { "petCalm", "Moving backgrounds", true }, { "petColor", "Colorblind health bars" },
     { "petNoEmotes", "Emotes", true }, { "petNoKeys", "Keys 1 to 5 for moves", true },
     { "petNoEvoNews", "Evolution news", true }, { "petNoHint", "Warn when their special is ready", true },
+    { "petNoCheer", "Companion cheers for you", true }, { "petNoVisit", "Guildmates' pets visit", true },
 }
 local HELP = {
     "|cffffd678Taking turns|r\nYou both pick a move at the same time. You can change it until the other player locks in. After 30 seconds your pet uses Strike.",
@@ -100,7 +101,7 @@ function B:Panel(kind)
             local b = p.opt[i]
             if not b then
                 b = button(p, "", 266, 42, "dark", 13); p.opt[i] = b
-                b:SetPoint("TOPLEFT", 27 + ((i - 1) % 2) * 280, -62 - floor((i - 1) / 2) * 54)
+                b:SetPoint("TOPLEFT", 27 + ((i - 1) % 2) * 280, -58 - floor((i - 1) / 2) * 49)
                 function b.Show_() local on = settings()[o[1]] and true or false; if o[3] then on = not on end
                     b.label:SetText(o[2] .. ": " .. (on and "|cff9fe09fOn|r" or "|cffff9f8fOff|r")) end
                 b:SetScript("OnClick", function()

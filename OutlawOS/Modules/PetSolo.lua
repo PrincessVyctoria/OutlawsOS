@@ -357,6 +357,7 @@ function S:Done(b, win)
             b.bonus = xp
             out[1] = "First time! +" .. xp .. " experience and " .. self:Treats(m.at == #S.STORY and 5 or 1)
             self:Note("story")
+            if GuildOS.PetLife then GuildOS.PetLife:Write(b.mine.id, "I beat " .. m.foe .. "! " .. (m.at == #S.STORY and "The town is safe now." or "Who is next?")) end
         end
     elseif m.kind == "ladder" then
         if win and m.at == s.week.rung + 1 then

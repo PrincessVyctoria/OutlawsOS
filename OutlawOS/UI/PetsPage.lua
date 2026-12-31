@@ -67,6 +67,7 @@ local function say(m) GuildOS:Print(m) end
 local HOW = {
     starter = "Comes with its mascot in the Shop, for 200 Marks.", rare = "Found in Pet Crates.", legendary = "A rare find in Pet Crates.",
 }
+function V.How(id) return P:HowText(id) or HOW[P.SPECIES[id][7]] or "" end
 local SPECIAL_ICON = { fang = "i_eye", feather = "i_wing", shell = "i_shell" }
 
 
@@ -91,6 +92,17 @@ function V:Build(panel)
     local ct = txt(c, 21, GOLD, "LEFT", true); ct:SetPoint("LEFT", cp, "RIGHT", 7, 0); ct:SetText("Collection")
     r.found = txt(c, 15, IVORY); r.found:SetPoint("TOPLEFT", 22, -54)
     r.foundBar = barOf(c, "ui_st_frame", "ui_st_fill", 333, 14, 4); r.foundBar:SetPoint("TOPLEFT", 21, -75)
+    -- the order and which ones: each click goes on to the next
+    local function small(w, x, go) local b = GuildOS.MarksPanel.mkBtn(c, "", w, 22, "dark", 11); b:SetPoint("TOPRIGHT", x, -50); b:SetScript("OnClick", function() go(P:DB()); V.page = 1; V:Paint() end); return b end
+    local function step(list, cur) for i, k in ipairs(list) do if k[1] == cur then return list[i % #list + 1][1] end end return list[1][1] end
+    r.flt = small(84, -20, function(d) d.flt = step(V.FILTER, d.flt or "all") end)
+    r.srt = small(96, -108, function(d) d.sort = step(V.SORT, d.sort or "guide") end)
+    -- the rest of a pet's life
+    local last
+    for _, q in ipairs({ { "Home", function() GuildOS.PetHome:Open() end }, { "Diary", function() GuildOS.PetBook:Open("diary") end }, { "Compare", function() GuildOS.PetCompare:Open() end }, { "Guide", function() GuildOS.PetBook:Open("guide") end } }) do
+        local b = GuildOS.MarksPanel.mkBtn(r, q[1], 104, 34, "dark", 15); b:SetPoint("TOPLEFT", last and last.x or 236, -9); b.x = nil
+        b:SetScript("OnClick", q[2]); last = { x = (last and last.x or 236) + 112 }
+    end
     r.pg = txt(c, 14, SOFT, "CENTER"); r.pg:SetPoint("TOPRIGHT", -46, -28); r.pg:SetWidth(44)
     local function arrow(x, flip, d)
         local b = CreateFrame("Button", nil, c); b:SetSize(24, 24); b:SetPoint("TOPRIGHT", x, -24)
@@ -113,13 +125,14 @@ function V:Build(panel)
         b.lock = icon(b, "i_lock", 22, "OVERLAY"); b.lock:SetPoint("BOTTOMRIGHT", -8, 8)
         b.rib = b:CreateTexture(nil, "OVERLAY", nil, 2); b.rib:SetColorTexture(0.90, 0.72, 0.34, 1); b.rib:SetSize(64, 15); b.rib:SetPoint("CENTER", b, "BOTTOM", 0, -1)
         b.sel = txt(b, 10, { 0.14, 0.09, 0.03 }, "CENTER"); b.sel:SetPoint("CENTER", b.rib); b.sel:SetDrawLayer("OVERLAY", 4); b.sel:SetText("SELECTED"); b.sel:SetShadowOffset(0, 0)
-        b:SetScript("OnClick", function() if b.id and P:Own(b.id) then V.sel = b.id; V.naming = nil; V:Paint() end end)
+        b:SetScript("OnClick", function() if b.id and P:Own(b.id) and IsShiftKeyDown and IsShiftKeyDown() then GuildOS.PetLife:Link(b.id) elseif b.id and P:Own(b.id) then V.sel = b.id; V.naming = nil; V:Paint() end end)
         b:SetScript("OnEnter", function()
             if not (b.id and GameTooltip) then return end
             local own, ty = P:Own(b.id), P.SPECIES[b.id][1]
             GameTooltip:SetOwner(b, "ANCHOR_RIGHT"); GameTooltip:SetText(own and P:Called(b.id) or P.NameOf(b.id, 1), 1, 0.84, 0.47)
             GameTooltip:AddLine(P.TYPE_NAME[ty] .. ", strong against " .. P.TYPE_NAME[P.BEATS[ty]], 1, 1, 1)
-            if not own then GameTooltip:AddLine(P:HowText(b.id) or HOW[P.SPECIES[b.id][7]] or "", 0.7, 0.9, 0.7, true) elseif own.f then GameTooltip:AddLine("Founder's pet", 1, 0.84, 0.47) end
+            if not own then GameTooltip:AddLine(V.How(b.id), 0.7, 0.9, 0.7, true) elseif own.f then GameTooltip:AddLine("Founder's pet", 1, 0.84, 0.47) end
+            if own then GameTooltip:AddLine("Shift-click to show it in chat.", 0.6, 0.6, 0.6) end
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
@@ -332,6 +345,28 @@ end
 
 
 local TOP = { 125, 27, 14.5, 20 }
+V.FILTER = { { "all", "All" }, { "own", "Mine" }, { "miss", "Missing" }, { "fang", "Fang" }, { "feather", "Feather" }, { "shell", "Shell" } }
+V.SORT = { { "guide", "By kind" }, { "level", "By level" }, { "name", "By name" }, { "bond", "By friendship" } }
+local function nameOf(list, k) for _, e in ipairs(list) do if e[1] == k then return e[2] end end return list[1][2] end
+-- The collection as it is wanted; what is found always comes first, except in the usual order.
+function V.Sorted(all)
+    local d, out = P:DB(), {}
+    local flt, srt = d.flt or "all", d.sort or "guide"
+    for i, id in ipairs(all) do
+        local own = d.own[id] ~= nil
+        if flt == "all" or (flt == "own" and own) or (flt == "miss" and not own) or P.SPECIES[id][1] == flt then out[#out + 1] = { id = id, i = i, own = own } end
+    end
+    if srt ~= "guide" then
+        for _, e in ipairs(out) do e.k = not e.own and 0 or srt == "level" and P:Level(e.id) + P:Stars(e.id) / 10 or srt == "bond" and (d.own[e.id].b or 0) or 0; e.n = e.own and P:Called(e.id):lower() or "~" end
+        table.sort(out, function(a, b)
+            if a.own ~= b.own then return a.own end
+            if srt == "name" then if a.n ~= b.n then return a.n < b.n end elseif a.k ~= b.k then return a.k > b.k end
+            return a.i < b.i
+        end)
+    end
+    for i, e in ipairs(out) do out[i] = e.id end
+    return out
+end
 function V:Paint()
     local r = self.r
     if not (r and r:IsShown()) then return end
@@ -339,8 +374,10 @@ function V:Paint()
     local d, n, all = P:DB(), 0, P:Listed()
     for _, id in ipairs(all) do if d.own[id] then n = n + 1 end end
     if not (self.sel and d.own[self.sel]) then self.sel = d.pal and d.own[d.pal] and d.pal or nil; for _, id in ipairs(all) do if not self.sel and d.own[id] then self.sel = id end end end
-    self.pages = math.ceil(#all / PER); self.page = max(1, min(self.pages, self.page or 1))
     r.found:SetText(n .. " of " .. #all .. " found"); r.foundBar:Set(n / #all)
+    all = V.Sorted(all)
+    r.flt.label:SetText(nameOf(V.FILTER, d.flt or "all")); r.srt.label:SetText(nameOf(V.SORT, d.sort or "guide"))
+    self.pages = max(1, math.ceil(#all / PER)); self.page = max(1, min(self.pages, self.page or 1))
     r.pg:SetText(self.page .. " / " .. self.pages); r.pg:SetShown(self.pages > 1); r.prev:SetShown(self.pages > 1); r.next:SetShown(self.pages > 1); r.prev:SetAlpha(self.page > 1 and 1 or 0.35); r.next:SetAlpha(self.page < self.pages and 1 or 0.35)
     for i, b in ipairs(r.cells) do
         local id = all[(self.page - 1) * PER + i]

@@ -948,7 +948,7 @@ function K:PublishPins(to)   -- `to` (2.46.01): whispered to that asker
     if not to then self.lastPub = GetTime and GetTime() or 0 end
     local PN = GuildOS.PetNews
     local pets = PN and PN:Mine()
-    S:Publish(SYNC, "pins", { pins = pins, pets = pets and #pets > 0 and pets or nil }, { priority = "BULK", target = to })
+    S:Publish(SYNC, "pins", { pins = pins, pets = pets and #pets > 0 and pets or nil, home = GuildOS.PetLife and GuildOS.PetLife:HomeCode() or nil }, { priority = "BULK", target = to })
 end
 
 function K:HasShow() return #self:Pins() > 0 or (GuildOS.PetNews and #GuildOS.PetNews:Mine() > 0) or false end
@@ -1038,6 +1038,7 @@ function K:OnSync(env, sender)
         end)
         return
     end
+    if env.act == "ptreat" or env.act == "ptreatok" then if GuildOS.PetLife then GuildOS.PetLife:Heard(env.act, sender, env.data) end return end
     if env.act == "daily" then if GuildOS.PetSolo then GuildOS.PetSolo:Heard(sender, env.data) end return end
     if env.act == "evo" then if GuildOS.PetNews then GuildOS.PetNews:Heard(sender, env.data) end return end
     if env.act ~= "pins" or type(env.data) ~= "table" or type(env.data.pins) ~= "table" then return end
@@ -1045,7 +1046,7 @@ function K:OnSync(env, sender)
     for _, id in ipairs(env.data.pins) do
         if type(id) == "string" and K.BY_ID[id] and #pins < K.MAX_PINS then pins[#pins + 1] = id end
     end
-    self:SeenPins()[who] = { pins = pins, pets = GuildOS.PetNews and GuildOS.PetNews:Clean(env.data.pets) or nil, at = now() }
+    self:SeenPins()[who] = { pins = pins, pets = GuildOS.PetNews and GuildOS.PetNews:Clean(env.data.pets) or nil, home = GuildOS.PetLife and GuildOS.PetLife.CleanHome(env.data.home) or nil, at = now() }
     if K.onPins then pcall(K.onPins, who) end
 end
 

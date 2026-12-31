@@ -1,3 +1,14 @@
+## 2.52.00 (30 Dec 2026) — [Feature] Pet homes, diaries and visits
+
+- **Do this:** restart WoW fully after updating (new files). Everything is on My Pets.
+- **Pet Home:** nine rooms and twelve pieces of furniture to place yourself. Your pets walk around in it, and guildmates can visit by clicking your pet on your member card. One room, a crate and a barrel are free; the rest is bought once with Marks.
+- **Diary:** every pet writes down how you met, levels, wins, friendships and treats.
+- **Guide and Compare:** everything about pets in one book, and two pets side by side with who would win.
+- **Visitors:** each day a guildmate's pet stands beside your companion on the OutlawOS window. Shift-click it to give it one of your treats.
+- **Treats for guildmates' pets,** up to three a day, also from their pet home.
+- **Your companion** cheers when you level or loot something epic, and naps while you are away for a little friendship.
+- **Shift-click a pet** on My Pets to show it in chat. Sort and filter your collection.
+
 ## 2.51.00 (30 Dec 2026) — [Feature] Donor badges and the Donor Wall
 
 - **Do this:** restart WoW fully after updating (new files). Then type `/donors`.
