@@ -588,6 +588,15 @@ function M:Fam(name)
 end
 function M:MyFam() return self:Fam(me()) end
 
+-- The family a lower-case key belongs to now, by the alt links (Fam needs the name as the roster spells it).
+function M:FamOfKey(key)
+    for alt in pairs(GuildOS.db and GuildOS.db.altLinks or {}) do
+        local s = short(alt)
+        if s and low(s) == key then return self:Fam(s) end
+    end
+    return key
+end
+
 function M:Member(name)
     local Mt = GuildOS.Mentorship
     return Mt and Mt.Member and Mt:Member(name) or nil
@@ -809,6 +818,67 @@ local function blank()
         opts = {}, reroll = {}, rollUp = 0, pity = 0, crateWk = {}, bundleUsed = {}, cheersIn = {}, cheerDay = {}, cheerTo = {}, gotKeep = {}, crates = {}, pass = {}, passGot = {}, passUnlock = {}, wagerWeek = {}, shards = 0, shardSpent = 0, sets = {}, earned = {}, earnWk = {}, gLost = {}, spinAt = 0, spinN = 0, spinWon = 0, backAt = 0, cheerPay = {}, cheerEarn = 0, setPay = 0, xTok = 0, xUsed = 0, xBuyDay = {}, gWon500 = 0, gLost500 = 0 }
 end
 
+-- Ledgers left under a character that has since become an alt: { [its key] = the main's key }. A family is filed under its
+-- main, so when the main changes the new one starts an empty ledger and everything bought before stays behind (3.00.10).
+-- Often it is only a copy: the player's own client had the right main all along and sent the same entries under both. A
+-- ledger whose every entry the main has too is left out; the second table names those that share some of them.
+local function sameEntry(x, e) return x and x.at == e.at and x.k == e.k and x.arg == e.arg or false end
+function M:OldLedgers()
+    local d, out, some = self:DB(), {}, {}
+    local led, links = d and d.led, GuildOS.db and GuildOS.db.altLinks
+    if not led or type(links) ~= "table" then return out, some end
+    for alt in pairs(links) do
+        local s = short(alt)
+        local f = s and low(s)
+        if f and led[f] then
+            local main = self:Fam(s)
+            if main and main ~= f then
+                local there, alone, both = led[main] or {}, false, false
+                for id, e in pairs(led[f]) do if sameEntry(there[id], e) then both = true else alone = true end end
+                if alone then out[f] = main; some[f] = both or nil end
+            end
+        end
+    end
+    return out, some
+end
+-- What one account owns, added to another. Nothing the other one has changes, and nobody's Marks go down: Marks left over
+-- come along, a debt does not (the Notoriety that paid it counts for the new main already).
+local FOLD_SETS = { "boughtItems", "frames", "opts", "keep", "gotKeep", "pass", "passGot", "passUnlock", "earned", "xBuyDay", "cinUsed", "wear", "petFree", "bbc" }
+local FOLD_SUMS = { "boost", "xTok", "xUsed", "shards", "shardSpent" }
+local function fold(from, to, shared)   -- `shared`: some of it is counted there already, so only what is owned comes along
+    local left = from.claims + from.gifts + from.bonus + (from.granted or 0) - from.spent
+    if from.c_welcome1 and to.c_welcome1 then left = left - M.WELCOME.amt end
+    for _, k in ipairs(FOLD_SETS) do
+        if from[k] then
+            local t = to[k] or {}
+            to[k] = t
+            for id, v in pairs(from[k]) do if rawget(t, id) == nil then t[id] = v end end
+        end
+    end
+    to.slots = (to.boughtItems.pin4 and 1 or 0) + (to.boughtItems.pin5 and 1 or 0)
+    if shared then return end
+    if left > 0 then to.bonus = to.bonus + left end
+    for _, k in ipairs(FOLD_SUMS) do to[k] = (to[k] or 0) + (from[k] or 0) end
+    for k, v in pairs(from) do if type(k) == "string" and k:sub(1, 2) == "c_" then to[k] = to[k] or v end end
+    to.wishSlots, to.rollUp = math.max(to.wishSlots, from.wishSlots), math.max(to.rollUp, from.rollUp)
+    for _, k in ipairs({ "crates", "vouchers" }) do
+        if from[k] and #from[k] > 0 then
+            local l = {}
+            for _, x in ipairs(from[k]) do l[#l + 1] = x end
+            for _, x in ipairs(to[k] or {}) do l[#l + 1] = x end
+            table.sort(l, function(x, y) return x.at < y.at end)
+            to[k] = l
+        end
+    end
+    if from.petc then
+        local t = to.petc or { got = {}, miss = 0, treats = {}, n = 0 }
+        to.petc = t
+        for id, at in pairs(from.petc.got) do t.got[id] = t.got[id] or at end
+        for id, n in pairs(from.petc.treats) do t.treats[id] = (t.treats[id] or 0) + n end
+        t.n = t.n + from.petc.n
+    end
+end
+
 -- Everything derived from every ledger. Rebuilt when something changed (at most once a second).
 -- 2.12.07: worked out at once only when there is nothing to show yet or this player just did something. Everything else (a
 -- guildmate's entries, figures a minute and a half old) is worked out in the background, a few milliseconds a frame,
@@ -887,6 +957,18 @@ function M:_Build(sliced)
     local t0 = now()
     local famCache = {}
     local function famOf(name) local s = low(name); if not s then return nil end if famCache[s] == nil then famCache[s] = M:Fam(s) or false end return famCache[s] or nil end
+
+    -- ledgers from before a change of main are read first, on their own (a crate's prize depends on what the account owned then)
+    local olds, some = self:OldLedgers()
+    local prior = {}
+    A.olds = olds
+    if next(olds) then
+        local first, rest2 = {}, {}
+        for _, fm in ipairs(fams) do local t = olds[fm[1]] and first or rest2; t[#t + 1] = fm end
+        for _, fm in ipairs(rest2) do first[#first + 1] = fm end
+        fams = first
+        for f in pairs(olds) do prior[olds[f]] = prior[olds[f]] or {} end
+    end
 
     -- who is an officer / the Guildmaster, by the guild roster (looked up only when a gift needs it)
     local staffS, gmS
@@ -1007,6 +1089,17 @@ function M:_Build(sliced)
         local f, map = fm[1], fm[2]
         rest()
         local a = get(f)
+        local main, was = olds[f], prior[f]
+        if main then prior[main][#prior[main] + 1] = a; a.shared = some[f] end
+        -- the current main may build on what was bought before: the 5th slot on an old 4th, a claim on an old Season Pass
+        if was then
+            for _, k in ipairs({ "boughtItems", "pass" }) do
+                setmetatable(a[k], { __index = function(_, id) for _, b in ipairs(was) do if b[k][id] then return b[k][id] end end end })
+            end
+        end
+        local function hasOld(k, id)
+            for _, b in ipairs(was or {}) do if b[k][id] then return true end end
+        end
         for _, e in ipairs(sorted(f, map)) do
             rest()
             if not voids[f .. ":" .. e.id] and not A.undone[f .. ":" .. e.id] then
@@ -1051,8 +1144,8 @@ function M:_Build(sliced)
                         local cr = tier and M.CRATES[tier]
                         local free = cr and tier ~= 6 and e.c == "bundle" and e.amt == 0 and (a.crateWk[w .. ":" .. tier] or 0) >= 4 and not a.bundleUsed[w]
                         local gk = e.c and e.c:match("^g:(.+)$")
-                        local gc = gk and ((A.cin[f] and A.cin[f][gk]) or M:GrantCrate(gk) or (M:FestGiftValid(gk, e.at) and M:FestGift(gk)) or (M:DailyGiftValid(gk, e.at) and M:DailyGift(gk)) or (a.bbc and a.bbc[gk]) or nil)
-                        if gk and not gc then local dr = A.drops[gk]; if dr and (dr.to == "*" or dr.to == f) then gc = dr end end
+                        local gc = gk and ((A.cin[f] and A.cin[f][gk]) or (main and A.cin[main] and A.cin[main][gk]) or M:GrantCrate(gk) or (M:FestGiftValid(gk, e.at) and M:FestGift(gk)) or (M:DailyGiftValid(gk, e.at) and M:DailyGift(gk)) or (a.bbc and a.bbc[gk]) or nil)
+                        if gk and not gc then local dr = A.drops[gk]; if dr and (dr.to == "*" or dr.to == f or dr.to == main) then gc = dr end end
                         a.cinUsed = a.cinUsed or {}
                         local gifted = cr and gc and e.amt == 0 and gc.tier == tier and not a.cinUsed[gk]
                         local disc = cr and tier ~= 6 and e.c == "disc" and a.crateDisc and (e.amt == M:DiscPrice(cr.price) or e.amt == M:DiscPrice(M.CRATE_WAS[tier]))
@@ -1443,14 +1536,14 @@ function M:_Build(sliced)
                     if e.fx then
                         local fx = e.fx
                         if fx.ti and fx.ti:match("^set") then grantSets(a) end
-                        if fx.frame and a.frames[fx.frame] then a.fx.frame = fx.frame end
+                        if fx.frame and (a.frames[fx.frame] or hasOld("frames", fx.frame)) then a.fx.frame = fx.frame end
                         if fx.line and a.boughtItems.line then a.fx.line = fx.line end
                         if fx.tag and a.boughtItems.tag then a.fx.tag = fx.tag end
                         if fx.frame == "none" then a.fx.frame = nil end
                         for key in pairs(M.OPT_SLOT) do
                             local v = fx[key]
                             if v == "none" then a.fx[key] = nil
-                            elseif v and (a.opts[key .. ":" .. v] or (key == "ti" and v == "custom" and a.boughtItems.ctitle)) then a.fx[key] = v end
+                            elseif v and (a.opts[key .. ":" .. v] or hasOld("opts", key .. ":" .. v) or (key == "ti" and v == "custom" and a.boughtItems.ctitle)) then a.fx[key] = v end
                         end
                         if fx.tc and a.boughtItems.ctitle then a.fx.tc = (fx.tc ~= "none") and fx.tc or nil end
                         if fx.cp and a.boughtItems.cap then a.fx.cp = (fx.cp ~= "none") and fx.cp or nil end
@@ -1636,6 +1729,12 @@ function M:_Build(sliced)
             end
             get(f).granted = g
         end
+    end
+    for main, list in pairs(prior) do
+        local a = get(main)
+        setmetatable(a.boughtItems, nil); setmetatable(a.pass, nil)
+        for _, b in ipairs(list) do fold(b, a, b.shared) end
+        if not next(a.fx) and list[1] then a.fx = list[1].fx end   -- the style worn before, until a new one is picked
     end
     table.sort(A.feed, function(x, y) return x.at > y.at end)
     return A
@@ -1901,6 +2000,37 @@ function M:PublishOwnLine()
     if n > 0 then self:Publish("own", { n = n, top = top, sum = sum }, "BULK") end
 end
 
+-- My ledgers from before my main changed (3.00.10). They no longer grow, so whoever has all of one is never sent it again.
+-- One line each at login; a guildmate whose own list says they have less gets the rest whispered.
+function M:PublishOldLines()
+    local d, mine = self:DB(), self:MyFam()
+    for old, main in pairs(self:OldLedgers()) do
+        if main == mine then
+            local n, _, sum = digestOf(d.led[old])
+            if n > 0 then self:Publish("ownold", { f = old, n = n, sum = sum }, "BULK") end
+        end
+    end
+end
+function M:AnswerOld(h, to)
+    if type(h) ~= "string" or not to then return end
+    local d, mine = self:DB(), self:MyFam()
+    self._oldSent = self._oldSent or {}
+    for old, main in pairs(self:OldLedgers()) do
+        if main == mine then
+            local n, _, sum = digestOf(d.led[old])
+            local _, at = h:find(";" .. old .. "=", 1, true)
+            local n2, sum2
+            if at then n2, sum2 = h:match("^(%d+):%d+:(%d+);", at + 1) end
+            n2, sum2 = tonumber(n2) or 0, tonumber(sum2) or 0
+            local mark = to .. "|" .. old
+            if n > 0 and n2 <= n and sum2 ~= sum and not self._oldSent[mark] then
+                self._oldSent[mark] = true
+                C_Timer.After(5 + math.random() * 40, function() pcall(self.PublishLedger, self, nil, nil, to, old) end)
+            end
+        end
+    end
+end
+
 -- At login: what is new lately (two weeks, and at least the last hundred entries). Whoever misses more says so.
 function M:PublishRecent()
     local d, f = self:DB(), self:MyFam()
@@ -1915,8 +2045,8 @@ function M:PublishRecent()
 end
 
 -- My family's ledger, twelve entries a message. `from`: only the entries with a higher id. `limit`: at most so many.
-function M:PublishLedger(from, limit, to)
-    local d, f = self:DB(), self:MyFam()
+function M:PublishLedger(from, limit, to, old)
+    local d, f = self:DB(), old or self:MyFam()
     local map = d and f and d.led[f]
     if not map then return end
     local list = {}
@@ -1930,7 +2060,7 @@ function M:PublishLedger(from, limit, to)
         local chunk = {}
         for j = i, math.min(#list, i + step - 1) do chunk[#chunk + 1] = list[j] end
         if #chunk == 0 then return end
-        self:Publish("led", { list = chunk, first = i == 1 }, "BULK", nil, to)
+        self:Publish(old and "oled" or "led", { list = chunk, first = i == 1, f = old }, "BULK", nil, to)
         i = i + step
         if i <= #list and C_Timer and C_Timer.After then C_Timer.After(3, sendNext) end
     end
@@ -2498,6 +2628,9 @@ function M:History(name)
     local map = d and d.led[f or ""] or {}
     local voids, list = self:Voids(), {}
     for _, e in pairs(map) do list[#list + 1] = { e = e, void = voids[f .. ":" .. e.id] and true or false } end
+    for old, main in pairs(self:OldLedgers()) do
+        if main == f then for id, e in pairs(d.led[old]) do if not sameEntry(map[id], e) then list[#list + 1] = { e = e, void = voids[old .. ":" .. e.id] and true or false } end end end
+    end
     table.sort(list, function(x, y) return x.e.at > y.e.at end)
     return list, f
 end
@@ -2689,8 +2822,8 @@ end
 ----------------------------------------------------------------------
 -- Sync
 ----------------------------------------------------------------------
-function M:Take(sender, e, live)
-    local f = self:Fam(sender)
+function M:Take(sender, e, live, old)   -- `old`: the key of the sender's ledger from before their main changed
+    local f = old or self:Fam(sender)
     local d = self:DB()
     -- Most entries in a ledger batch are ones we already hold: look the id up first, before the costly clean-up.
     if f and d and type(e) == "table" then
@@ -2808,6 +2941,7 @@ function M:OnSync(env, sender)
         local q = type(env.data) == "table" and env.data or {}
         local LS = GuildOS.LoginSync
         self:AnswerLedger(q.h, tonumber(q.cap), who, q.w == 1 and LS and LS:CanDirect() and sender or nil)
+        if q.o == 1 and LS and LS:CanDirect() then self:AnswerOld(q.h, sender) end
         return
     end
     if who == low(me()) then return end
@@ -2830,6 +2964,23 @@ function M:OnSync(env, sender)
         end)
         return
     end
+    if env.act == "ownold" then
+        local db, old, n, sum = self:DB(), low(d.f), tonumber(d.n), tonumber(d.sum)
+        -- only the sender's own: a character of theirs that is an alt now
+        if not (db and old and n and sum and old ~= self:Fam(sender) and self:FamOfKey(old) == self:Fam(sender)) then return end
+        local n2, top2, sum2 = digestOf(db.led[old] or {})
+        if n2 >= n or sum2 == sum then return end
+        self._ownAsked = self._ownAsked or {}
+        local mark = n .. ":" .. sum
+        if self._ownAsked[old] == mark then return end
+        self._ownAsked[old] = mark
+        C_Timer.After(1 + math.random() * 20, function()
+            local mine = self:Fam(sender)
+            local n3, top3, sum3 = digestOf(db.led[mine or ""] or {})
+            self:Publish("pull", { h = ";" .. mine .. "=" .. n3 .. ":" .. top3 .. ":" .. sum3 .. ";" .. old .. "=" .. n2 .. ":" .. top2 .. ":" .. sum2 .. ";", cap = M.LEDGER_MAX, w = 1, o = 1 }, "BULK", nil, sender)
+        end)
+        return
+    end
     if env.act == "sk" then
         local n, day = tonumber(d.n), tonumber(d.day)
         local f = self:Fam(sender); local db = self:DB()
@@ -2847,6 +2998,15 @@ function M:OnSync(env, sender)
         for i, e in ipairs(d.list) do
             if i > 40 then break end
             any = self:Take(sender, e, false) or any
+        end
+    end
+    if env.act == "oled" and type(d.list) == "table" then
+        local old = low(d.f)
+        if old and old ~= self:Fam(sender) and self:FamOfKey(old) == self:Fam(sender) then
+            for i, e in ipairs(d.list) do
+                if i > 40 then break end
+                any = self:Take(sender, e, false, old) or any
+            end
         end
     end
     if any then
@@ -4583,7 +4743,8 @@ function M:Init()
             local LS = GuildOS.LoginSync
             local w = LS and LS:CanDirect() and 1 or nil
             pcall(w and M.PublishOwnLine or M.PublishRecent, M)
-            M:Publish("pull", { h = M:LedgerDigest(), cap = M.LEDGER_MAX, w = w }, "BULK")
+            pcall(M.PublishOldLines, M)
+            M:Publish("pull", { h = M:LedgerDigest(), cap = M.LEDGER_MAX, w = w, o = 1 }, "BULK")
             -- once an hour, for an entry that was lost on the way; clients before 2.12.06 do not answer it
             if C_Timer.NewTicker then
                 GuildOS.Compat.NewTicker(3600, function()

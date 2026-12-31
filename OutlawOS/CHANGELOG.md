@@ -1,3 +1,9 @@
+## 3.00.10 (31 Dec 2026) — [Fix] Purchases stay with you when your main changes
+
+- **Showcase slots locked again:** Marks purchases were filed under your main, so when your main changed to another of your characters they stayed behind. They now come along: Showcase slots, styles, frames, keepsakes, the Season Pass, crates and leftover Marks.
+- If you already bought something again because of this, you get those Marks back for Showcase slots and other one-time items.
+- Guildmates see it once they have this version too.
+
 ## 3.00.09 (31 Dec 2026) — [Fix] A smaller download
 
 - Seven old pictures that nothing used are gone.
