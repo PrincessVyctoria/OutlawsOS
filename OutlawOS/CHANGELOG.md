@@ -1,3 +1,10 @@
+## 3.00.22 (31 Dec 2026) — [Feature] Officer Activity shows more
+
+- **For the Guild Master and officers:** Inner Circle > People > Officer Activity counts more: prizes paid, notes, raids they came to, mentoring, events planned, how many recruits stayed, days they talked in guild chat, and when they were last on. Polls and the rest are still there.
+- **Click an officer** to see what is behind the numbers, with dates. Click a column to sort. **Copy for Discord** works here too.
+- The guild log keeps 2,000 entries instead of 1,000. In a guild our size it no longer reached back 30 days, so Recruited, Ranks and Removed were too low.
+- Location of the Week prizes remember who marked them paid.
+
 ## 3.00.21 (31 Dec 2026) — [Feature] Mark prizes paid in the Staff Kit
 
 - **For officers:** every line under Still to pay in Staff Kit > Gold has a **Mark paid** button, with Undo for a wrong click. It counts on the Raffle page, in the Toolkit and in Shop > Admin too.

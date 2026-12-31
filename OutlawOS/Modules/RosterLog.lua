@@ -7,7 +7,7 @@
 local RosterLog = {}
 GuildOS.RosterLog = RosterLog
 
-local CAP = 1000
+local CAP = 2000   -- 3.00.22: at forty entries a day a thousand did not reach back 30 days (Officer Activity)
 local MAX_AGE = 90 * 86400
 local BACKFILL_N = 25   -- cold-sync re-broadcast is capped to the last N events
 

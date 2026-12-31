@@ -3,8 +3,9 @@
 --   * What each officer did in the last 7 or 30 days, an officer's characters counted as one person. The Guild Master
 --     sees everyone; any other officer sees only their own line.
 --   * One page with the guild's numbers for a staff meeting, read when it is opened and ready to copy.
--- Counted from what this client already holds; nothing is sent. The numbers show work OutlawOS can see: talking to
--- people, running a group or helping on Discord is not in them, and the page says so.
+--   * A click on an officer lists what was counted, with dates (3.00.22).
+-- Counted from what this client already holds; nothing is sent. The numbers show work OutlawOS can see: whispers,
+-- running a group or helping on Discord is not in them, and the page says so.
 ----------------------------------------------------------------------
 local S = {}
 GuildOS.StaffReport = S
@@ -14,73 +15,235 @@ local function short(n) return type(n) == "string" and (n:match("^([^%-]+)") or 
 local function me() return short(GuildOS.Compat.PlayerName()) end
 function S:SeesAll() return GuildOS.EKO and GuildOS.EKO.IsGMAccount and GuildOS.EKO.IsGMAccount() or false end
 
+-- { key, column, what it counts, how early it goes when the window is narrow }
 S.COLS = {
     { "days", "Days seen", "Days somebody saw them online. OutlawOS keeps the last 30." },
+    { "talk", "Talked", "Days they wrote in guild chat while this computer was online. Counted since version 3.00.22; what they wrote is not kept.", 5 },
     { "joins", "Recruited", "Members who joined through them and are credited in the join log." },
+    { "stay", "Stayed", "How many of those are still in the guild." },
     { "trials", "Trials", "Trials they approved or declined." },
     { "ranks", "Ranks", "Promotions and demotions." },
     { "kicks", "Removed", "Members they removed from the guild." },
+    { "notes", "Notes", "Officer notes, trial notes and strikes they wrote.", 4 },
     { "events", "Events", "Calendar events they made, with a date in this time." },
-    { "polls", "Polls", "Polls they made." },
-    { "reports", "Reports", "Member and problem reports they closed." },
+    { "plan", "Planned", "Events they have on the calendar from now on, whatever the time picked above.", 6 },
+    { "raids", "Raids", "Guild raids they came to, from the raid reports." },
+    { "mentor", "Mentoring", "Members they mentor now, or began to mentor in this time.", 3 },
+    { "prizes", "Prizes", "Raffle, crate and Location prizes they marked paid. Raffle and crate prizes count by the day they were won." },
+    { "polls", "Polls", "Polls they made.", 1 },
+    { "reports", "Reports", "Member and problem reports they closed.", 2 },
+    { "last", "Last on", "When somebody last saw one of their characters online." },
 }
+local LABEL = {}
+for _, c in ipairs(S.COLS) do LABEL[c[1]] = c[2] end
 
 -- [short name] = the person's row. An officer's alts, by the guild's alt list, share it.
+-- Also: every name in the guild, and [first name] = the row, when only one member has that first name (mentors sign so).
 local function people()
-    local rows, by = {}, {}
+    local rows, by, roster, firsts = {}, {}, {}, {}
     local max = GuildOS.db.settings and GuildOS.db.settings.officerMaxRank or 1
     for i = 1, GetNumGuildMembers() or 0 do
         local full, rank, index, level, _, _, _, _, online, _, class = GetGuildRosterInfo(i)
-        if full and index and index <= max then
+        if full then
             local s = short(full)
-            local row = by[s]
-            if not row then
-                row = { name = s, rank = rank, index = index, class = class, seen = {} }
-                for _, c in ipairs(S.COLS) do row[c[1]] = 0 end
-                for _, k in ipairs(GuildOS:GetLinkedChars(GuildOS:KeyOfRosterName(full)) or {}) do by[short(k)] = by[short(k)] or row end
-                by[s] = row
-                rows[#rows + 1] = row
-            elseif index < row.index then row.name, row.rank, row.index, row.class = s, rank, index, class end
-            row.online = row.online or online
+            roster[s] = true
+            local first = s:match("^%S+")
+            if first then firsts[first] = (firsts[first] or 0) + 1 end
+            if index and index <= max then
+                local row = by[s]
+                if not row then
+                    row = { name = s, rank = rank, index = index, class = class, seen = {}, items = {}, chars = {}, last = 0 }
+                    for _, c in ipairs(S.COLS) do row[c[1]] = 0 end
+                    for _, k in ipairs(GuildOS:GetLinkedChars(GuildOS:KeyOfRosterName(full)) or {}) do by[short(k)] = by[short(k)] or row end
+                    by[s] = row
+                    rows[#rows + 1] = row
+                elseif index < row.index then row.name, row.rank, row.index, row.class = s, rank, index, class end
+            end
         end
+        local row = full and by[short(full)]
+        if row and online then row.online = true end
     end
-    return rows, by
+    local first = {}
+    for name, row in pairs(by) do
+        row.chars[#row.chars + 1] = name
+        local f = name:match("^%S+")
+        if f and firsts[f] == 1 then first[f] = row end
+    end
+    return rows, by, roster, first
 end
 
-function S:Officers(days)
-    local rows, by = people()
-    local from = now() - days * 86400
-    local db = GuildOS.db
-    local function add(who, what) local r = who and by[short(who)]; if r then r[what] = r[what] + 1 end end
+-- The rows for the last `days` days, or (`back`) the same number of days that ended `back` days ago. Each row has a
+-- number for every column and `items`: what was counted, { at, column, text }, newest first.
+function S:Officers(days, back)
+    local rows, by, roster, first = people()
+    local to = now() - (back or 0) * 86400
+    local from = to - days * 86400
+    local db, E = GuildOS.db, GuildOS.EKO
+    local function add(who, what, at, text)
+        who = short(who)
+        local r = who and (by[who] or first[who])
+        if not r then return end
+        r[what] = r[what] + 1
+        if text then r.items[#r.items + 1] = { at = at, what = what, text = text } end
+        return r
+    end
+    local function inTime(at) at = tonumber(at) or 0; return at >= from and at <= to end
+    -- one source that fails leaves the others standing
+    local function part(what, fn)
+        local ok, err = pcall(fn)
+        if not ok then GuildOS:RecordError("officer activity, " .. what .. ": " .. tostring(err)) end
+    end
 
-    if not db.ekoDaysPacked and db.ekoDaily then GuildOS:PackDays() end
-    local today = math.floor(now() / 86400)
-    for name, r in pairs(by) do
-        local e = db.ekoLastOnline and db.ekoLastOnline[name]
-        for i = 0, e and math.min(days, 30) - 1 or -1 do
-            if GuildOS.DaySeen(e, today - i) and not r.seen[i] then r.seen[i] = true; r.days = r.days + 1 end
+    part("days", function()
+        if not db.ekoDaysPacked and db.ekoDaily then GuildOS:PackDays() end
+        local today, off = math.floor(now() / 86400), back or 0
+        local talk = db.staffTalk or {}
+        for name, r in pairs(by) do
+            local e, t = db.ekoLastOnline and db.ekoLastOnline[name], talk[name]
+            if e and (tonumber(e.lastOnline) or 0) > r.last then r.last = tonumber(e.lastOnline) end
+            for i = off, off + math.min(days, 30) - 1 do
+                if e and GuildOS.DaySeen(e, today - i) and not r.seen[i] then r.seen[i] = true; r.days = r.days + 1 end
+                if t and GuildOS.DaySeen(t, today - i) and not r.seen["t" .. i] then r.seen["t" .. i] = true; r.talk = r.talk + 1 end
+            end
         end
-    end
-    local WHAT = { join = "joins", promote = "ranks", demote = "ranks", kick = "kicks" }
-    for _, e in ipairs(db.rosterLog and db.rosterLog.events or {}) do
-        if (e.timestamp or 0) >= from and WHAT[e.action] then add(e.author, WHAT[e.action]) end
-    end
-    for _, t in pairs(db.trials or {}) do
-        if type(t) == "table" and (tonumber(t.resolvedDate) or 0) >= from and (t.status == "approved" or t.status == "denied") then add(t.resolvedBy, "trials") end
-    end
-    for _, e in pairs(GuildOS.Calendar and GuildOS.Calendar:GetEvents() or {}) do
-        if type(e) == "table" and not e.canceled and (e.when or 0) >= from and (e.when or 0) <= now() then add(e.author, "events") end
-    end
-    for _, p in pairs(db.polls and db.polls.list or {}) do if type(p) == "table" and (tonumber(p.ts) or 0) >= from then add(p.author, "polls") end end
-    for _, r in pairs(db.reports and db.reports.list or {}) do
-        if (r.status == "actioned" or r.status == "dismissed") and (r.decidedAt or 0) >= from then add(r.by, "reports") end
-    end
-    for _, t in pairs(db.problems and db.problems.tickets or {}) do if (t.done or 0) >= from then add(t.by, "reports") end end
+    end)
+    part("guild log", function()
+        local WHAT = { join = "joins", promote = "ranks", demote = "ranks", kick = "kicks" }
+        local WORD = { join = "Recruited ", promote = "Promoted ", demote = "Demoted ", kick = "Removed " }
+        for _, e in ipairs(db.rosterLog and db.rosterLog.events or {}) do
+            local what = WHAT[e.action]
+            if what and e.author and inTime(e.timestamp) then
+                local who = short(e.target) or "?"
+                local here = roster[who]
+                local r = add(e.author, what, e.timestamp, WORD[e.action] .. who .. ((what == "ranks" and e.detail) and " to " .. e.detail or "") .. (what == "joins" and not here and ", not in the guild any more" or ""))
+                if r and what == "joins" and here then r.stay = r.stay + 1 end
+            end
+        end
+    end)
+    part("trials", function()
+        for key, t in pairs(db.trials or {}) do
+            if type(t) == "table" then
+                if inTime(t.resolvedDate) and (t.status == "approved" or t.status == "denied") then
+                    add(t.resolvedBy, "trials", t.resolvedDate, (t.status == "approved" and "Approved " or "Declined ") .. (short(key) or "?")
+                        .. (type(t.resolveReason) == "string" and t.resolveReason ~= "" and ": " .. t.resolveReason or ""))
+                end
+                for _, n in ipairs(t.notes or {}) do if inTime(n.timestamp) then add(n.author, "notes", n.timestamp, "Trial note on " .. (short(key) or "?")) end end
+            end
+        end
+    end)
+    part("notes", function()
+        for key, rec in pairs(db.officerNotes or {}) do
+            for _, n in ipairs(type(rec) == "table" and rec.notes or {}) do if inTime(n.timestamp) then add(n.author, "notes", n.timestamp, "Note on " .. (short(key) or "?")) end end
+        end
+        for who, list in pairs(E and E.Strikes and E:Strikes() or {}) do
+            for _, x in ipairs(list) do if inTime(x.at) then add(x.by, "notes", x.at, (E.STRIKE_LEVELS and E.STRIKE_LEVELS[x.level] or "Strike") .. " for " .. (short(who) or "?")) end end
+        end
+    end)
+    part("events", function()
+        local Cal, RN = GuildOS.Calendar, GuildOS.RaidNight
+        for _, e in pairs(Cal and Cal:GetEvents() or {}) do
+            if type(e) == "table" and not e.canceled then
+                local title = tostring(e.title or "Event")
+                if inTime(e.when) then
+                    add(e.author, "events", e.when, "Held " .. title)
+                    if e.recap and Cal.IsRaid(e) then
+                        for _, r in ipairs(rows) do
+                            for _, name in ipairs(r.chars) do if RN.WasThere(e, name) then add(name, "raids", e.when, "Came to " .. title) break end end
+                        end
+                    end
+                elseif (e.when or 0) > now() then add(e.author, "plan", e.when, "Coming up: " .. title) end
+            end
+        end
+    end)
+    part("mentoring", function()
+        for _, p in pairs(db.mentorship and db.mentorship.pairs or {}) do
+            if type(p) == "table" and (p.st == "active" or inTime(p.at)) and (tonumber(p.at) or 0) <= to then add(p.mentor, "mentor", tonumber(p.at) or 0, "Mentor of " .. tostring(p.mentee)) end
+        end
+    end)
+    part("prizes", function()
+        local function paid(list, marks, at)
+            for i, w in ipairs(list or {}) do
+                local who = type(marks) == "table" and marks[tostring(i)]
+                if type(w) == "table" and type(who) == "string" and inTime(at) then add(who, "prizes", at, "Paid the raffle prize of " .. tostring(w.name)) end
+            end
+        end
+        local r = E:Raffle()
+        if #r.winners > 0 then paid(r.winners, r.paid, r.drawnAt) end
+        for _, h in ipairs(r.history) do paid(h.winners, h.paid, tonumber(h.drawnAt) or h.week) end
+        local M = GuildOS.Marks
+        for _, v in ipairs(M:Vouchers() or {}) do if v.paid and v.by and inTime(v.at) then add(v.by, "prizes", v.at, "Paid the crate voucher of " .. M:Proper(v.fam) .. ", " .. M:GoldText(v.amt)) end end
+        for key, f in pairs(GuildOS.Toolkit:Log().flags) do
+            if type(f) == "table" and f.mailed and f.mailedBy and inTime(f.mailedAt) then add(f.mailedBy, "prizes", f.mailedAt, "Paid the Location prize of " .. (key:match("([^|]+)$") or "?"):gsub("%f[%a]%l", string.upper)) end
+        end
+    end)
+    part("polls", function()
+        for _, p in pairs(db.polls and db.polls.list or {}) do if type(p) == "table" and inTime(p.ts) then add(p.author, "polls", tonumber(p.ts), "Made the poll " .. tostring(p.question or p.title or "")) end end
+    end)
+    part("reports", function()
+        for _, r in pairs(db.reports and db.reports.list or {}) do
+            if (r.status == "actioned" or r.status == "dismissed") and inTime(r.decidedAt) then add(r.by, "reports", r.decidedAt, "Closed a member report") end
+        end
+        for _, t in pairs(db.problems and db.problems.tickets or {}) do if inTime(t.done) then add(t.by, "reports", t.done, "Closed the bug report " .. tostring(t.title or "")) end end
+    end)
 
+    for _, r in ipairs(rows) do table.sort(r.items, function(a, b) if a.at ~= b.at then return a.at > b.at end return a.text < b.text end) end
     local mine = by[me()]
     if not self:SeesAll() then rows = { mine } end
     table.sort(rows, function(a, b) if a.index ~= b.index then return a.index < b.index end return a.name < b.name end)
     return rows
+end
+
+-- When the guild log on this computer starts later than `days` ago: since when it can count.
+function S:LogSince(days)
+    local lo
+    local L = GuildOS.db.rosterLog and GuildOS.db.rosterLog.events or {}
+    for _, e in ipairs(L) do if e.timestamp and (not lo or e.timestamp < lo) then lo = e.timestamp end end
+    return lo and #L >= 900 and lo > now() - (days - 1) * 86400 and lo or nil
+end
+
+function S:LastText(r)
+    if r.online then return "Now" end
+    if r.last <= 0 then return "\226\128\147" end
+    local d = math.floor((now() - r.last) / 86400)
+    return d <= 0 and "Today" or d == 1 and "Yesterday" or d .. " days"
+end
+
+-- One line for each officer, ready to paste.
+function S:OfficersText(days)
+    local out = { "**Officer activity, the last " .. days .. " days**" }
+    for _, r in ipairs(self:Officers(days)) do
+        local l = {}
+        for _, c in ipairs(S.COLS) do if c[1] ~= "last" and r[c[1]] > 0 then l[#l + 1] = c[2] .. " " .. r[c[1]] end end
+        out[#out + 1] = "**" .. r.name .. "** (" .. tostring(r.rank) .. "): " .. (#l > 0 and table.concat(l, ", ") or "nothing OutlawOS can see")
+    end
+    return table.concat(out, "\n")
+end
+
+----------------------------------------------------------------------
+-- Talked (3.00.22): the days an officer wrote in guild chat, a bit a day like the days seen. Never what was written.
+-- The Guild Master's client keeps it for every officer, any other officer's only for themselves.
+----------------------------------------------------------------------
+local known, knownAt
+function S:Heard(author)
+    if type(author) ~= "string" or not GuildOS.db or not GuildOS:IsOfficer() then return end
+    local who = short(author)
+    if who ~= me() then
+        if not self:SeesAll() then return end
+        if not known or GetTime() - knownAt > 600 then local _, by = people(); known, knownAt = by, GetTime() end
+        if not known[who] then return end
+    end
+    local d = GuildOS.db
+    d.staffTalk = d.staffTalk or {}
+    d.staffTalk[who] = d.staffTalk[who] or {}
+    GuildOS.DayMark(d.staffTalk[who], math.floor(now() / 86400))
+end
+do
+    local f = CreateFrame("Frame")
+    GuildOS.Compat.Share(f, "CHAT_MSG_GUILD")
+    f:SetScript("OnEvent", function(_, _, _, author)
+        if GuildOS.Compat.IsSecret and GuildOS.Compat.IsSecret(author) then return end
+        GuildOS:SafeCall(S.Heard, S, author)
+    end)
 end
 
 ----------------------------------------------------------------------
@@ -255,21 +418,23 @@ function S:BuildSub(panel)
         local k = UI:CreateButton(panel, label, w, 24); k:SetPoint("TOPLEFT", x, 0); k:SetScript("OnClick", function() fn(); refresh() end); b[key] = k
         return k
     end
-    button("people", "Officer Activity", 140, 0, function() st.view = "people" end)
+    button("people", "Officer Activity", 140, 0, function() st.view = "people"; st.who = nil end)
     button("meeting", "Meeting report", 140, 146, function() st.view = "meeting" end)
     button("likes", "Interests", 110, 292, function() st.view = "likes" end)
     button("versions", "Versions", 110, 408, function() st.view = "versions" end)
     button("d7", "7 days", 74, 536, function() st.days = 7 end)
     button("d30", "30 days", 74, 616, function() st.days = 30 end)
     local copy = UI:CreateButton(panel, "Copy for Discord", 140, 24); copy:SetPoint("TOPRIGHT", 0, 0)
-    copy:SetScript("OnClick", function() GuildOS:ShowExportPopup("Meeting report", S:MeetingText(st.days), 380) end)
+    copy:SetScript("OnClick", function()
+        if st.view == "people" then GuildOS:ShowExportPopup("Officer activity", S:OfficersText(st.days), 380) else GuildOS:ShowExportPopup("Meeting report", S:MeetingText(st.days), 380) end
+    end)
     local note = UI:CreateText(panel, "", 11, C.textSoft.r, C.textSoft.g, C.textSoft.b); note:SetPoint("TOPLEFT", 0, -32)
     note:SetPoint("RIGHT", panel, "RIGHT", 0, 0); note:SetJustifyH("LEFT"); note:SetWordWrap(false)
     local scroll, child = UI:CreateScrollFrame(panel, "GuildOSStaffReportScroll")
     scroll:SetPoint("TOPLEFT", 0, -54); scroll:SetPoint("BOTTOMRIGHT", 0, 0)
     UI:BindScrollChildWidth(scroll, child)
 
-    local X0, STEP = 230, 92
+    local X0 = 230
     local reuse = UI:CreateReuse(child)
     local head
     local function line(y, i)
@@ -289,6 +454,8 @@ function S:BuildSub(panel)
         text(f, right, 12, 200, { C.textSoft.r, C.textSoft.g, C.textSoft.b })
         if not f.bar then
             f.bar = f:CreateTexture(nil, "ARTWORK"); f.bar:SetTexture("Interface\\Buttons\\WHITE8x8"); f.bar:SetPoint("LEFT", 360, 0); f.bar:SetHeight(10)
+        end
+        if not f.hit then
             f.hit = CreateFrame("Button", nil, f); f.hit:SetAllPoints()
             local hl = f.hit:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 0.9, 0.6, 0.07)
         end
@@ -298,37 +465,145 @@ function S:BuildSub(panel)
         f.hit:SetScript("OnClick", click)
     end
 
+    local DASH = "\226\128\147"
+    local SOFT = { C.textSoft.r, C.textSoft.g, C.textSoft.b }
+    local GOLD = { C.gold.r, C.gold.g, C.gold.b }
+    -- the columns there is room for: the ones that matter least go first in a narrow window
+    local function columns()
+        local w = (child:GetWidth() or 0) > 1 and child:GetWidth() or 1000
+        local list = {}
+        for i, c in ipairs(S.COLS) do list[i] = c end
+        while #list * 66 > w - X0 - 6 do
+            local out
+            for i, c in ipairs(list) do if c[4] and (not out or c[4] < list[out][4]) then out = i end end
+            if not out then break end
+            table.remove(list, out)
+        end
+        return list, math.min(92, math.floor((w - X0 - 6) / #list))
+    end
+    local function drawAll()
+        local cols, step = columns()
+        local since = S:LogSince(st.days)
+        note:SetText((S:SeesAll() and "Only you see everyone; each officer sees their own line. " or "Only you and the Guild Master see this. ")
+            .. (since and "The guild log here starts " .. date("%b %d", since) .. ", so Recruited, Ranks and Removed count from then. " or "")
+            .. "Click a line for the details, a column to sort. Whispers, groups and help on Discord are not in it.")
+        if not head then
+            head = CreateFrame("Frame", nil, child); head:SetPoint("TOPLEFT", 0, 0); head:SetPoint("TOPRIGHT", 0, 0); head:SetHeight(26)
+            UI:CreateText(head, "Officer", 11, C.gold.r, C.gold.g, C.gold.b):SetPoint("LEFT", 10, 0)
+            head.cols = {}
+            for _, c in ipairs(S.COLS) do
+                local hit = CreateFrame("Button", nil, head)
+                hit.t = UI:CreateText(hit, c[2], 11, C.gold.r, C.gold.g, C.gold.b); hit.t:SetPoint("LEFT", 0, 0); UI:AddTooltip(hit, c[2], { c[3], "Click to sort by it, and again for the usual order." })
+                hit:SetScript("OnClick", function() st.sort = st.sort ~= c[1] and c[1] or nil; refresh() end)
+                head.cols[c[1]] = hit
+            end
+        end
+        head:Show()
+        for _, h in pairs(head.cols) do h:Hide() end
+        for j, c in ipairs(cols) do
+            local h = head.cols[c[1]]
+            h:SetSize(step - 4, 26); h:ClearAllPoints(); h:SetPoint("LEFT", X0 + (j - 1) * step, 0); h:Show()
+            h.t:SetText(c[2] .. (st.sort == c[1] and " v" or ""))
+        end
+        local y, rows, sum = 28, S:Officers(st.days), {}
+        if st.sort then
+            local at = {}
+            for i, r in ipairs(rows) do at[r] = i end
+            local function v(r) return st.sort == "last" and r.online and math.huge or r[st.sort] end
+            table.sort(rows, function(a, b) if v(a) ~= v(b) then return v(a) > v(b) end return at[a] < at[b] end)
+        end
+        for i, r in ipairs(rows) do
+            local f = line(y, i)
+            local nm = text(f, "|cff" .. (r.class and GuildOS:GetClassColorHex(r.class) or "ffffff") .. r.name .. "|r", 12, 10); nm:SetWidth(132); nm:SetWordWrap(false)
+            local rk = text(f, r.rank or "", 10, 144, SOFT); rk:SetWidth(82); rk:SetWordWrap(false); rk:SetJustifyH("LEFT")
+            for j, c in ipairs(cols) do
+                local k = c[1]
+                local n = r[k]
+                local s = k == "last" and S:LastText(r) or n > 0 and tostring(n) or DASH
+                if k == "stay" and n > 0 then s = n .. " |cffa89878" .. math.floor(100 * n / math.max(1, r.joins) + 0.5) .. "%|r" end
+                text(f, s, 12, X0 + (j - 1) * step, n == 0 and SOFT or nil)
+                if k ~= "last" then sum[k] = (sum[k] or 0) + n end
+            end
+            if not f.hit then
+                f.hit = CreateFrame("Button", nil, f); f.hit:SetAllPoints()
+                local hl = f.hit:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 0.9, 0.6, 0.07)
+            end
+            f.hit:Show(); f.hit:SetScript("OnClick", function() st.who = r.name; st.kind = nil; refresh(); scroll:SetVerticalScroll(0) end)
+            y = y + 30
+        end
+        if #rows > 1 then
+            local f = line(y, #rows + 1)
+            text(f, "All together", 12, 10, GOLD)
+            for j, c in ipairs(cols) do
+                local k = c[1]
+                if k ~= "last" and k ~= "days" and k ~= "talk" and k ~= "raids" then text(f, tostring(sum[k] or 0), 12, X0 + (j - 1) * step, GOLD) end
+            end
+            y = y + 30
+        end
+        return y
+    end
+    -- One officer: the numbers (a click shows only those), beside the week before, and what was counted.
+    local function drawOne()
+        local one, old
+        for _, r in ipairs(S:Officers(st.days)) do if r.name == st.who then one = r end end
+        if not one then st.who = nil; return drawAll() end
+        if st.days == 7 then for _, r in ipairs(S:Officers(7, 7)) do if r.name == st.who then old = r end end end
+        note:SetText("What was counted for " .. one.name .. " in the last " .. st.days .. " days. Click a number to see only that, or press Officer Activity to go back.")
+        text(child, one.name .. "  |cffa89878" .. tostring(one.rank) .. ", last on: " .. S:LastText(one) .. "|r", 16, 10, GOLD, 4)
+        local y, w = 34, (child:GetWidth() or 0) > 1 and child:GetWidth() or 1000
+        local per = math.max(1, math.floor((w - 10) / 200))
+        local n, f = 0, nil
+        for _, c in ipairs(S.COLS) do
+            local k = c[1]
+            if k ~= "last" then
+                if n % per == 0 then f = nil end
+                local x = 10 + (n % per) * 200
+                local v = one[k]
+                local s = c[2] .. ": |cffffffff" .. v .. "|r" .. ((old and k ~= "plan" and k ~= "mentor" and k ~= "stay" and (k ~= "talk" or old[k] > 0)) and "  |cffa89878(before: " .. old[k] .. ")|r" or "")
+                local b = st.chips and st.chips[k]
+                if not b then
+                    b = CreateFrame("Button", nil, child); st.chips = st.chips or {}; st.chips[k] = b
+                    b:SetSize(190, 20); b.t = UI:CreateText(b, "", 12); b.t:SetPoint("LEFT", 0, 0)
+                    b:SetScript("OnClick", function() st.kind = st.kind ~= k and k or nil; refresh() end)
+                    UI:AddTooltip(b, c[2], { c[3] })
+                end
+                b.t:SetText(s)
+                local col = st.kind == k and GOLD or v == 0 and SOFT or { C.text.r, C.text.g, C.text.b }
+                b.t:SetTextColor(col[1], col[2], col[3])
+                b:ClearAllPoints(); b:SetPoint("TOPLEFT", x, -(y + math.floor(n / per) * 22)); b:Show()
+                n = n + 1
+            end
+        end
+        y = y + math.ceil(n / per) * 22 + 12
+        local list = {}
+        for _, e in ipairs(one.items) do if not st.kind or e.what == st.kind then list[#list + 1] = e end end
+        text(child, st.kind and LABEL[st.kind] or "Everything, newest first", 15, 10, GOLD, y); y = y + 26
+        if #list == 0 then
+            text(child, (st.kind == "days" or st.kind == "talk") and "Only the number of days is kept." or st.kind == "stay" and "Look under Recruited: it says who is not in the guild any more." or "Nothing in this time.", 13, 10, SOFT, y); y = y + 24
+        end
+        for i = 1, math.min(200, #list) do
+            local e = list[i]
+            f = line(y, i); f:SetHeight(24)
+            text(f, e.at > 0 and date("%b %d", e.at) or "", 12, 12, SOFT); text(f, LABEL[e.what], 12, 80, GOLD)
+            local t = text(f, e.text, 13, 170); t:SetWidth(math.max(200, w - 190)); t:SetWordWrap(false)
+            y = y + 26
+        end
+        if #list > 200 then text(child, "and " .. (#list - 200) .. " more", 12, 12, SOFT, y); y = y + 22 end
+        return y
+    end
+
     refresh = function()
         reuse:Clear()
-        for _, r in ipairs(reuse.rows) do if r.bar then r.bar:Hide(); r.hit:Hide() end end
+        for _, c in pairs(st.chips or {}) do c:Hide() end
+        for _, r in ipairs(reuse.rows) do if r.bar then r.bar:Hide() end if r.hit then r.hit:Hide() end end
         local dated = st.view == "people" or st.view == "meeting"
         b.d7:SetShown(dated); b.d30:SetShown(dated)
         for k, k2 in pairs(b) do UI:SetSelected(k2, k == st.view or k == "d" .. st.days) end
-        copy:SetShown(st.view == "meeting")
-        if head then head:SetShown(st.view == "people") end
+        copy:SetShown(st.view == "meeting" or (st.view == "people" and not st.who))
+        if head then head:SetShown(st.view == "people" and not st.who) end
         local y = 0
         if st.view == "people" then
-            note:SetText((S:SeesAll() and "Only you see everyone. Each officer sees their own line. " or "Only you and the Guild Master see this. ")
-                .. "It counts what OutlawOS can see, so talking to people and helping on Discord is not in it.")
-            if not head then
-                head = CreateFrame("Frame", nil, child); head:SetPoint("TOPLEFT", 0, 0); head:SetPoint("TOPRIGHT", 0, 0); head:SetHeight(26)
-                UI:CreateText(head, "Officer", 11, C.gold.r, C.gold.g, C.gold.b):SetPoint("LEFT", 10, 0)
-                for i, c in ipairs(S.COLS) do
-                    local hit = CreateFrame("Frame", nil, head); hit:SetSize(STEP - 4, 26); hit:SetPoint("LEFT", X0 + (i - 1) * STEP, 0)
-                    UI:CreateText(hit, c[2], 11, C.gold.r, C.gold.g, C.gold.b):SetPoint("LEFT", 0, 0); UI:AddTooltip(hit, c[2], { c[3] })
-                end
-            end
-            y = 28
-            for i, r in ipairs(S:Officers(st.days)) do
-                local f = line(y, i)
-                text(f, "|cff" .. (r.class and GuildOS:GetClassColorHex(r.class) or "ffffff") .. r.name .. "|r", 12, 10):SetWidth(130)
-                local rk = text(f, r.rank or "", 10, 144, { C.textSoft.r, C.textSoft.g, C.textSoft.b }); rk:SetWidth(82); rk:SetWordWrap(false); rk:SetJustifyH("LEFT")
-                for j, c in ipairs(S.COLS) do
-                    local n = r[c[1]]
-                    text(f, n > 0 and tostring(n) or "\226\128\147", 12, X0 + (j - 1) * STEP, n == 0 and { C.textSoft.r, C.textSoft.g, C.textSoft.b } or nil)
-                end
-                y = y + 30
-            end
+            y = st.who and drawOne() or drawAll()
         elseif st.view == "versions" then
             local rows, seen, behind, total = S:Versions()
             note:SetText(string.format("%d of %d members checked in with OutlawOS in the last two weeks; %d are not on the newest version seen. Click a row for the names.", seen, total, behind))

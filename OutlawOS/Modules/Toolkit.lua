@@ -321,7 +321,7 @@ function Toolkit:EntriesOf(week, text)
                 local f = flags[key] or {}
                 out[#out + 1] = { key = key, week = week, tier = tier, place = i, name = name, prize = prizes[i] or "",
                     shot = f.shot and true or false, loc = f.loc and true or false, diff = f.diff and true or false,
-                    mailed = f.mailed and true or false, mailedAt = f.mailedAt }
+                    mailed = f.mailed and true or false, mailedAt = f.mailedAt, mailedBy = f.mailedBy }
             end
         end
     end
@@ -358,7 +358,10 @@ function Toolkit:SetFlag(key, flag, value)
     for k, v in pairs(log.weeks) do copy.weeks[k] = v end
     local f = copy.flags[key] or {}
     f[flag] = value and true or nil
-    if flag == "mailed" then f.mailedAt = value and now() or nil end
+    if flag == "mailed" then
+        local by = GuildOS.Compat.PlayerName()
+        f.mailedAt, f.mailedBy = value and now() or nil, value and by and (by:match("^([^%-]+)") or by) or nil
+    end
     copy.flags[key] = next(f) and f or nil
     local l = E:Lotw()
     if l then copy.weeks[l.week] = l.text end
