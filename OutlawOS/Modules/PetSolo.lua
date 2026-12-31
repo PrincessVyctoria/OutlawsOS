@@ -138,6 +138,7 @@ S.ACH = {
     { "evolved",  "All Grown Up",       "Raise a pet to level 25.", 25, function() local _, t = pets(); return t end, "the Grown" },
     { "max",      "As Far as It Goes",  "Raise a pet to level 30.", 30, function() local _, t = pets(); return t end, "the Great" },
     { "star",     "Star Quality",       "Earn five stars with one pet.", 5, function() local _, _, st = pets(); return st end, "the Shining" },
+    { "trial",    "The Matriarch's Trial", "Beat the Matriarch's own phoenix.", 1, of("trial"), "the Worthy" },
     { "zoo",      "Full House",         "Find 16 pets.", 16, function() return (pets()) end, "the Collected" },
 }
 S.ACH_BY = {}
@@ -216,7 +217,7 @@ end
 S.RUNGS = 10
 function S:Rung(i)
     local r = dice(S.Week() * 101 + i * 17)
-    local id, lv = P.ORDER[r(#P.ORDER - 1)], 1 + i * 3 - (i == 10 and 1 or 0)
+    local id, lv = P.ORDER[r(P.WILD)], 1 + i * 3 - (i == 10 and 1 or 0)
     local hats, faces = P.WEAR.h, P.WEAR.f
     return { id = id, lv = lv, hpk = 0.94 + 0.02 * i, w = { h = hats[r(#hats)][1], f = r(2) == 1 and faces[r(#faces)][1] or nil }, fit = P.CleanOpt(lv, r(2) == 1, P.PERKS[r(#P.PERKS)][1]) },
         i <= 3 and "easy" or i <= 7 and "normal" or "hard", (GuildOS.PetBattle.ARENA_ORDER)[r(7)]
@@ -236,7 +237,7 @@ S.REST = 0.35
 function S:SurvivalFight(wave, from, id)
     local B = GuildOS.PetBattle
     local lv = min(P.MAX_LEVEL, max(1, (id and P:Level(id) or P:Level(best() or "")) - 4 + wave))
-    local pet = P.ORDER[math.random(1, #P.ORDER - 1)]
+    local pet = P.ORDER[math.random(1, P.WILD)]
     B:Solo({ kind = "wave", at = wave, foe = "Opponent " .. wave, skill = wave <= 3 and "easy" or wave <= 7 and "normal" or "hard", arena = B.ARENA_ORDER[math.random(1, #B.ARENA_ORDER)],
         from = from, pet = id, bot = { id = pet, lv = lv, hpk = 0.30 + 0.04 * wave, w = P.RandomOutfit(), fit = P.RandomFit(lv) } })
 end
@@ -248,7 +249,7 @@ S.TRIES = 3
 function S:Daily()
     local seed = S.Day() * 13 + 1
     local r = dice(seed)
-    local a, b = P.ORDER[r(#P.ORDER - 1)], P.ORDER[r(#P.ORDER - 1)]
+    local a, b = P.ORDER[r(P.WILD)], P.ORDER[r(P.WILD)]
     local perk = function() return P.PERKS[r(#P.PERKS)][1] end
     local fa, fb = P.CleanOpt(20, r(2) == 1, perk()), P.CleanOpt(20, r(2) == 1, perk())
     return { seed = seed * 7919 % 2147483647, mine = { id = a, lv = 20, alt = fa.alt, perk = fa.perk }, bot = { id = b, lv = 20, fit = fb }, arena = GuildOS.PetBattle.ARENA_ORDER[r(7)] }
@@ -305,7 +306,7 @@ function S:Puzzle(i)
     local T = S.PUZ_TURNS[i]
     local z
     for _ = 1, 12 do
-        local function one() local f = P.CleanOpt(15, r(2) == 1, P.PERKS[r(#P.PERKS)][1]); return P.ORDER[r(#P.ORDER - 1)], f end
+        local function one() local f = P.CleanOpt(15, r(2) == 1, P.PERKS[r(#P.PERKS)][1]); return P.ORDER[r(P.WILD)], f end
         local a, fa = one()
         local c, fc = one()
         local start, plan, ready = (r(4) - 1) * 25, {}, r(2)

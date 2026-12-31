@@ -30,7 +30,7 @@ P.WEAR_BY = {}
 for s, l in pairs(P.WEAR) do for _, w in ipairs(l) do P.WEAR_BY[s .. ":" .. w[1]] = { slot = s, id = w[1], name = w[2], price = w[3], art = w[4] } end end
 P.DYES = {}
 for _, w in ipairs(P.WEAR.c) do if not w[5] then P.DYES[#P.DYES + 1] = w[1] end end      -- a gift is never in a crate
-P.NOHAT = { toad = true }                      -- the king keeps his crown
+P.NOHAT = { toad = true, phoenix = true }      -- the king and the Empress keep their crowns
 
 function P:WearOwned()
     local M = GuildOS.Marks
@@ -116,6 +116,7 @@ end
 function P:CheckEarned()
     local d = self:DB()
     if not d then return end
+    if not d.own.phoenix and next(d.own) and P.IsMatriarch() then self:Earned("phoenix") end      -- after her first pet, so that one can still be picked
     if not d.own.golem and count("raid|") >= P.RAIDS then self:Earned("golem") end
     if not d.own.badger and count("rec|") >= 1 then self:Earned("badger") end
 end
@@ -133,6 +134,7 @@ function P:HowText(id)
         end
         return "Comes out during " .. (name or "its festival") .. ". Win " .. P.FEST_WINS .. " pet battles then, practice included."
     elseif kind == "raid" then return "Sign up for a guild raid a day ahead and be there, " .. P.RAIDS .. " times: " .. math.min(P.RAIDS, count("raid|")) .. " of " .. P.RAIDS .. "."
+    elseif kind == "matriarch" then return "Only the Matriarch has one."
     elseif kind == "recruit" then return "Bring somebody into the guild who is still here a week later." end
 end
 do

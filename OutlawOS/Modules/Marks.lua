@@ -235,11 +235,11 @@ function M:SpinRoll(e, f)
 end
 
 M.CRATES = {
-    { name = "Plain crate",   price = 70,  what = "Mostly common finds. Any rarity can drop." },
-    { name = "Fine crate",    price = 120, what = "Likely uncommon or common. Rare and better are in reach." },
-    { name = "Gilded crate",  price = 200, what = "Likely rare or uncommon. Epic and Legendary can drop." },
-    { name = "Grand crate",   price = 380, what = "Likely rare, epic or uncommon. Real Legendary chance." },
-    { name = "Kingpin crate", price = 500, what = "Best odds of Epic, Legendary and gold." },
+    { name = "Plain crate",   price = 50,  what = "Mostly common finds. Any rarity can drop." },
+    { name = "Fine crate",    price = 100, what = "Likely uncommon or common. Rare and better are in reach." },
+    { name = "Gilded crate",  price = 150, what = "Likely rare or uncommon. Epic and Legendary can drop." },
+    { name = "Grand crate",   price = 200, what = "Likely rare, epic or uncommon. Real Legendary chance." },
+    { name = "Kingpin crate", price = 250, what = "Best odds of Epic, Legendary and gold." },
 }
 -- Tier 6, the Festival crate: on sale only while a festival runs (M.FEST_CRATES), with that festival's art, and everyone gets three
 -- free per festival. It is looked up like the others (M.CRATES[6]) but kept out of the five-crate lists and loops (ipairs and # ignore
@@ -247,14 +247,17 @@ M.CRATES = {
 M.NTIERS = 6
 -- The Festival crate cost 250 until this moment (17 Dec 21:55 ET); crates bought at 250 before then stay valid in the ledger.
 M.FEST_PRICE_FROM = 1797562500
+-- Before 3.00.05 (Dec 31 2026) the crates cost this. A crate paid at the old price stays good, also one bought later from an
+-- OutlawOS that has not been updated, and pays the Shards of its price.
+M.CRATE_WAS, M.CRATE_NEW_FROM = { 70, 120, 200, 380, 500, 100 }, 1798696800
 function M.CratePriceOk(tier, cr, amt, at)
-    if amt == cr.price then return true end
+    if amt == cr.price or amt == M.CRATE_WAS[tier] then return true end
     if tier == 6 and amt == 250 and (at or 0) < M.FEST_PRICE_FROM then return true end
     return tier == 5 and amt == 800 and (at or 0) < M.FEST_PRICE_FROM   -- the Kingpin crate cost 800 before it
 end
 -- Officers may give crates to one member at a time: this many in a Marks week in all, and this many to any one member.
 M.OFFICER_DROP_WEEK, M.OFFICER_DROP_PER = 10, 3
-M.FEST_CRATE = { price = 100, fest = true,
+M.FEST_CRATE = { price = 75, fest = true,
     what = "Only while a festival runs. Rare or better only. Everyone gets three free." }
 setmetatable(M.FEST_CRATE, { __index = function(_, k)
     if k == "name" then local w = M:FestArt(); return (w and w.name or "Festival") .. " crate" end
@@ -513,7 +516,18 @@ function M.KeyRarity(k)
     if o.slot == "kb" then return M.KB_RARITY[o.id] or "common" end
     return sd.price <= 100 and "uncommon" or (sd.price <= 150 and "rare" or "epic")
 end
-function M:ShardsFor(tier) local cr = M.CRATES[tier or 0]; return cr and math.floor(cr.price * M.SHARD_PCT) or 0 end
+-- e: the purchase in the ledger, for what a crate paid when it was opened; without it, what one pays now.
+function M:ShardsFor(tier, e)
+    local cr = M.CRATES[tier or 0]
+    if not cr then return 0 end
+    local p = cr.price
+    if e then
+        local amt = tonumber(e.amt) or 0
+        if amt == 0 then if (e.at or 0) < M.CRATE_NEW_FROM then p = M.CRATE_WAS[tier] end
+        elseif amt ~= p and amt ~= self:DiscPrice(p) then p = M.CRATE_WAS[tier] end
+    end
+    return math.floor(p * M.SHARD_PCT)
+end
 -- What a Style item or frame costs in Shards (its Marks price), or nil when Shards cannot buy it.
 function M:ShardCost(arg)
     local kind, id = tostring(arg or ""):match("^(%a+):(.+)$")
@@ -1041,7 +1055,7 @@ function M:_Build(sliced)
                         if gk and not gc then local dr = A.drops[gk]; if dr and (dr.to == "*" or dr.to == f) then gc = dr end end
                         a.cinUsed = a.cinUsed or {}
                         local gifted = cr and gc and e.amt == 0 and gc.tier == tier and not a.cinUsed[gk]
-                        local disc = cr and tier ~= 6 and e.c == "disc" and a.crateDisc and e.amt == M:DiscPrice(cr.price)
+                        local disc = cr and tier ~= 6 and e.c == "disc" and a.crateDisc and (e.amt == M:DiscPrice(cr.price) or e.amt == M:DiscPrice(M.CRATE_WAS[tier]))
                         -- the Festival crate is bought only while a festival is on sale (a gift can be opened in its grace time)
                         local on6 = tier ~= 6 or gifted or (not e.c and M:FestAt(e.at) ~= nil)
                         if cr and on6 and (M.CratePriceOk(tier, cr, e.amt, e.at) or free or gifted or disc) then
@@ -1086,7 +1100,7 @@ function M:_Build(sliced)
                                     a.pityT[tier] = (M:PrizeRank(prize) >= 2) and 0 or ((a.pityT[tier] or 0) + 1)
                                 end
                                 a.spent = a.spent + e.amt; a.history[#a.history + 1] = e
-                                a.shards = (a.shards or 0) + M:ShardsFor(tier)
+                                a.shards = (a.shards or 0) + M:ShardsFor(tier, e)
                                 local kind, p1, p2 = prize:match("^(%a+):(%w+):?(%w*)$")
                                 if kind == "shards" then a.shards = a.shards + (M.DUPE_SHARDS[p1] or 0)
                                 elseif kind == "opt" then a.opts[p1 .. ":" .. p2] = e.at

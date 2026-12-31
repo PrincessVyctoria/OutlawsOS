@@ -263,7 +263,7 @@ function PAGE.ach(f, s)
     for i, a in ipairs(S.ACH) do
         local ok = s.ach[a[1]]
         local on = title == a[1]
-        line(row(f, i, 416), ((i - 1) % 2) * 432, floor((i - 1) / 2) * 45, 42, a[2] .. (a[6] and (on and "  |cff9fe09f" or "  |cffb8ad99") .. "\"" .. a[6] .. "\"|r" or ""), ok and a[4] or a[5](s), a[4], a[3], on and { 1, 0.80, 0.36 } or nil, ok and a[6] and function() S:SetTitle(a[1]); A:Paint() end or nil)
+        line(row(f, i, 416), ((i - 1) % 2) * 432, floor((i - 1) / 2) * 41, 39, a[2] .. (a[6] and (on and "  |cff9fe09f" or "  |cffb8ad99") .. "\"" .. a[6] .. "\"|r" or ""), ok and a[4] or a[5](s), a[4], a[3], on and { 1, 0.80, 0.36 } or nil, ok and a[6] and function() S:SetTitle(a[1]); A:Paint() end or nil)
         f.rows[i].back:SetWidth(0.01); f.rows[i].fill:Hide()
     end
 end

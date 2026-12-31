@@ -121,7 +121,7 @@ function W:Paint()
     local own, wear = P:HasWear(self.slot .. ":" .. w.id), on[self.slot] == w.id
     f.name:SetText(w.name)
     if self.err then f.info:SetText(self.err); f.info:SetTextColor(RED[1], RED[2], RED[3])
-    elseif self.slot == "h" and P.NOHAT[id] then f.info:SetText("The Toad King keeps his crown. Your other pets can wear it.")
+    elseif self.slot == "h" and P.NOHAT[id] then f.info:SetText((id == "phoenix" and "The phoenix has a crown of its own." or "The Toad King keeps his crown.") .. " Your other pets can wear it.")
     elseif self.slot == "r" then f.info:SetText("Around its picture in your collection and on your member card.")
     elseif self.slot == "e" then f.info:SetText("How it comes into a battle.")
     elseif self.slot == "v" then f.info:SetText("What it does when it wins.")

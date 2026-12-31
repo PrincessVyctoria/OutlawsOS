@@ -48,7 +48,9 @@ function N:Of(name)
     local seen = k:SeenPins()
     local r = seen[name:lower()]
     if not (r and r.pets) and k.Family then for n in pairs(k:Family(name).shorts) do if seen[n] and seen[n].pets then r = seen[n] break end end end
-    return read(r and r.pets)
+    local out = read(r and r.pets)
+    for i = #out, 1, -1 do if P.SPECIES[out[i].id][7] == "matriarch" and P.IsMatriarch(name) == false then table.remove(out, i) end end
+    return out
 end
 function N:Changed() local k = K(); if k and k.PublishPinsSoon then k:PublishPinsSoon() end end
 
@@ -170,6 +172,28 @@ function N:Next()
     for i = #wait, 1, -1 do wait[i] = nil end
     self:Pop(e, more)
 end
+-- The Matriarch's Trial: she calls the guild, and whoever wants to can battle her phoenix. Once an hour at most.
+N.TRIAL_EVERY, N.TRIAL_OPEN = 3600, 1800
+local function clock() return (GetServerTime and GetServerTime()) or time() end
+function N:TrialWait() local d = P:DB(); return max(0, (d and tonumber(d.trialAt) or 0) + N.TRIAL_EVERY - clock()) end
+function N:OpenTrial()
+    local d, S = P:DB(), GuildOS.SyncService
+    if not (d and S and d.own.phoenix and P.IsMatriarch()) then return end
+    local w = self:TrialWait()
+    if w > 0 then GuildOS:Print("You can call the guild again in " .. math.ceil(w / 60) .. " minutes. Anybody can still challenge you."); return end
+    d.trialAt = clock()
+    pcall(S.Publish, S, "keepsake", "ptrial", { o = 1 }, { priority = "NORMAL" })
+    self:Pop({ trial = true, id = "phoenix", lv = P:Level("phoenix"), who = "", at = now() }, 0)
+    GuildOS:Print("Your Trial is open. Pick the phoenix when somebody challenges you.")
+end
+function N:HeardTrial(sender)
+    local who, st = tostring(sender):match("^([^-]+)"), GuildOS.db.settings or {}
+    if not who or not P.IsMatriarch(who) or P.IsMatriarch() or st.petNoInvites or st.quietMode then return end
+    if self.trialAt and now() - self.trialAt < N.TRIAL_OPEN then return end
+    self.trialAt = now()
+    GuildOS:Print("|cffffd070The Matriarch's Trial is open!|r Beat " .. who .. "'s phoenix in a pet battle: right-click her name and pick Invite to Pet Battle.")
+    if not busy() then self:Pop({ trial = true, id = "phoenix", lv = P.MAX_LEVEL, who = who, at = now(), go = function() B:Invite(who) end }, 0) end
+end
 -- A pet I earned (Modules/PetWear.lua).
 function N:Joined(id) self:Pop({ mine = true, id = id, lv = 1, at = now() }, 0) end
 function N:Pop(e, more)
@@ -183,7 +207,7 @@ function N:Pop(e, more)
         f.art = f:CreateTexture(nil, "ARTWORK"); f.art:SetAllPoints()
         f.t = txt(f, 19, { 1, 0.84, 0.47 }, "CENTER", true); f.t:SetPoint("CENTER", f, "TOPLEFT", 302, -46); f.t:SetWidth(380)
         f.s = txt(f, 14, { 0.90, 0.88, 0.95 }, "CENTER"); f.s:SetPoint("TOP", f.t, "BOTTOM", 0, -4); f.s:SetWidth(380)
-        f:SetScript("OnClick", function() f:Hide() end)
+        f:SetScript("OnClick", function() local go = f.go; f:Hide(); if go then go() end end)
         f:SetScript("OnHide", function() f.art:SetTexture(nil); f.face:SetTexture(nil); f:SetScript("OnUpdate", nil) end)
     end
     f.art:SetTexture(MEDIA .. "pg_banner")
@@ -194,9 +218,11 @@ function N:Pop(e, more)
     if e.crate then
         f.t:SetText(e.who .. " opened a Pet Crate")
         f.s:SetText("and found the " .. (e.lg and more == 0 and "legendary " or "") .. P.NameOf(e.id, 1) .. "!" .. (more > 0 and ("  (+" .. more .. " more)") or ""))
-    elseif own then f.t:SetText(own[1]); f.s:SetText(own[2]) else f.t:SetText(e.who .. "'s " .. P.SPECIES[e.id][2][st - 1]) end
+    elseif own then f.t:SetText(own[1]); f.s:SetText(own[2]) else f.t:SetText(e.who .. "'s " .. (P.SPECIES[e.id][2][st - 1] or new)) end
     if not own and not e.crate then f.s:SetText("is evolving into " .. new .. "!" .. (more > 0 and ("  (and " .. more .. " more)") or "")) end
-    local t = 0
+    if e.trial then f.t:SetText("The Matriarch's Trial is open!"); f.s:SetText(e.go and "Click to challenge her phoenix and win a title." or "Your guild sees this banner now.") end
+    f.go = e.go
+    local t, STAY = 0, e.trial and 15 or STAY
     f:SetAlpha(0); f:Show()
     f:SetScript("OnUpdate", function(_, el)
         t = t + el

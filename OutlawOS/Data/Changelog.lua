@@ -5,7 +5,7 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "3.00.04",
+    version = "3.00.05",
     text = [[- New: donor badges and the Donor Wall. Gold you put in the guild bank counts, past gold too. /donors
 - New: raids made with /createraid in Discord join the calendar, and the reactions fill the sign-up.
 - New: Outlaw Pets. Pick your free first pet. Had a mascot? It is a gilded Founder's pet now. /pets
@@ -18,8 +18,8 @@ GuildOS.RELEASE_NOTES = {
 - Fixed: gifted crates that said "The crate did not open". Try them again, nothing was lost.
 - Need staff? Type !officer or !recruiter and what you need in guild chat. It pings them on Discord.
 - New: our website, ekoutlaws.com, is on the Now page under the Discord link.
-- Much less sent and unpacked when somebody logs in.
+- New: the Matriarch's Trial. Beat her phoenix for a title.
 - New for leadership: Staff Kit (/outlawos staff). How-tos, a first-week checklist, event numbers, gold and member history.
-- The calendar warns when a new event overlaps another one.
+- New: every crate in the Shop costs less, Plain from 50 Marks.
 - Discord names and rank roles can now follow your main and your rank in game.]],
 }

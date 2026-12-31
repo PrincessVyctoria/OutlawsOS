@@ -26,8 +26,8 @@ P.SUDDEN = 15
 P.BEATS = { fang = "feather", feather = "shell", shell = "fang" }
 P.TYPE_NAME = { fang = "Fang", feather = "Feather", shell = "Shell" }
 
-P.SPECIAL = { cat = "Ambush", crow = "Gale", turtle = "Bulwark", fox = "Fire Burst", owl = "Lantern Light", hog = "Thorn Burst", wolf = "Ghost Bite", gryphon = "Lightning", drake = "Crystal Burst", hare = "Firework Kick", dove = "Petal Storm", beetle = "Sunburst", bat = "Harvest Glow", golem = "Stone Slam", badger = "Banner Charge", stoat = "Falling Star", toad = "Royal Belly Flop" }
-P.SPECIAL_FX = { cat = "ambush", crow = "gale", turtle = "bulwark", fox = "fire", owl = "lantern", hog = "thorn", wolf = "bite", gryphon = "lightning", drake = "crystal", hare = "fire", dove = "gale", beetle = "lantern", bat = "fire", golem = "bulwark", badger = "ambush", stoat = "crystal", toad = "bulwark" }
+P.SPECIAL = { cat = "Ambush", crow = "Gale", turtle = "Bulwark", fox = "Fire Burst", owl = "Lantern Light", hog = "Thorn Burst", wolf = "Ghost Bite", gryphon = "Lightning", drake = "Crystal Burst", hare = "Firework Kick", dove = "Petal Storm", beetle = "Sunburst", bat = "Harvest Glow", golem = "Stone Slam", badger = "Banner Charge", stoat = "Falling Star", toad = "Royal Belly Flop", phoenix = "Royal Gale" }
+P.SPECIAL_FX = { cat = "ambush", crow = "gale", turtle = "bulwark", fox = "fire", owl = "lantern", hog = "thorn", wolf = "bite", gryphon = "lightning", drake = "crystal", hare = "fire", dove = "gale", beetle = "lantern", bat = "fire", golem = "bulwark", badger = "ambush", stoat = "crystal", toad = "bulwark", phoenix = "fire" }
 P.SPECIAL_TIP = { fang = "Hits much harder than a Strike.", feather = "Hits, then dodges the next attack this turn.", shell = "Hits, blocks half, and throws some of it back." }
 
 
@@ -48,9 +48,11 @@ P.SPECIES = {
     golem   = { "shell",   { "Relic Golem", "Vault Colossus" },                                    113, 19.8, 12.2, 7, "raid" },
     badger  = { "fang",    { "Banner Badger", "Warbanner Badger" },                                103, 22.4, 10.2, 13, "recruit" },
     stoat   = { "fang",    { "Starlit Stoat", "Constellation Stoat" },                             97, 23.2, 9.4, 17, "secret" },
+    phoenix = { "feather", { "Phoenix Empress" },                                                  99, 21, 10.4, 15, "matriarch" },
     toad    = { "shell",   { "Toad King" },                                                         112, 19.8, 12, 6,  "legendary" },
 }
-P.ORDER = { "cat", "crow", "turtle", "fox", "owl", "hog", "wolf", "gryphon", "drake", "hare", "dove", "beetle", "bat", "golem", "badger", "toad", "stoat" }      -- the secret one last: PetBattle never picks it as an opponent
+P.ORDER = { "cat", "crow", "turtle", "fox", "owl", "hog", "wolf", "gryphon", "drake", "hare", "dove", "beetle", "bat", "golem", "badger", "toad", "stoat", "phoenix" }
+P.WILD = 16                                          -- how many of them, from the front, turn up as opponents: not the secret one, not the Matriarch's
 
 
 ----------------------------------------------------------------------
@@ -99,7 +101,7 @@ function P:CrateLeft() local n, got = 0, self:Crates().got; for _, k in ipairs(P
 -- never sad, hungry or less of a friend.
 ----------------------------------------------------------------------
 P.FAV = { cat = "fish", crow = "berries", turtle = "berries", fox = "meat", owl = "cookie", hog = "cheese", wolf = "meat", gryphon = "fish", drake = "cupcake",
-    hare = "berries", dove = "cookie", beetle = "cupcake", bat = "berries", golem = "cheese", badger = "meat", stoat = "cheese", toad = "cupcake" }
+    hare = "berries", dove = "cookie", beetle = "cupcake", bat = "berries", golem = "cheese", badger = "meat", stoat = "cheese", toad = "cupcake", phoenix = "berries" }
 P.BOND = { 0, 20, 60, 130, 230, 360 }                -- friendship points for 0 to 5 hearts
 P.BOND_NAME = { "New friend", "Friend", "Good friend", "Close friend", "Best friend", "Inseparable" }
 P.CARE = { treat = 5, fav = 10, pet = 3, full = 5, happy = 86400, xp = 1.10, first = 30 }
@@ -148,7 +150,7 @@ end
 
 function P:Listed()
     local d, out = self:DB(), {}
-    for _, id in ipairs(P.ORDER) do if P.SPECIES[id][7] ~= "secret" or (d and d.own[id]) then out[#out + 1] = id end end
+    for _, id in ipairs(P.ORDER) do local k = P.SPECIES[id][7]; if (k ~= "secret" and k ~= "matriarch") or (d and d.own[id]) then out[#out + 1] = id end end
     return out
 end
 
@@ -527,6 +529,20 @@ function P.CleanName(n)
     return n
 end
 function P:Called(id) local o = self:Own(id); return o and o.n or P.NameOf(id, self:Level(id)) end
+
+function P.Grand(id) local k = P.SPECIES[id][7]; return k == "legendary" or k == "matriarch" end      -- the ones with an orange frame
+-- The Guild Master, or one of her alts. No name: whoever plays here. Nil when the roster is not in yet.
+function P.IsMatriarch(name)
+    if not name then local E = GuildOS.EKO; return GuildOS:InEKO() and E and E.IsGMAccount and E.IsGMAccount() or false end
+    local want, n = tostring(name):match("^([^-]+)"), GetNumGuildMembers and GetNumGuildMembers() or 0
+    if not want or n == 0 then return nil end
+    want = want:lower()
+    for i = 1, n do
+        local who, rank, ri = GetGuildRosterInfo(i)
+        if who and (who:match("^([^-]+)") or who):lower() == want then return ri == 0 or rank == "GM Alt" end
+    end
+    return false
+end
 
 function P:Playable()
     self:Sync()

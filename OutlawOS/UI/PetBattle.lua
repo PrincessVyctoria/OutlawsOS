@@ -52,7 +52,7 @@ local function playSong(name)
     if quiet() or settings().petNoMusic or not PlayMusic then return end
     B.song = name; pcall(PlayMusic, MEDIA .. "mus_" .. name .. ".mp3")
 end
-local VOICE = { cat = "cat", crow = "crow", turtle = "turtle", fox = "fox", owl = "owl", hog = "hog", wolf = "wolf", gryphon = "gryphon", drake = "dragon", hare = "fox", dove = "owl", beetle = "hog", bat = "owl", golem = "turtle", badger = "wolf", stoat = "fox", toad = "turtle" }
+local VOICE = { phoenix = "gryphon", cat = "cat", crow = "crow", turtle = "turtle", fox = "fox", owl = "owl", hog = "hog", wolf = "wolf", gryphon = "gryphon", drake = "dragon", hare = "fox", dove = "owl", beetle = "hog", bat = "owl", golem = "turtle", badger = "wolf", stoat = "fox", toad = "turtle" }
 B.VOICE = VOICE
 
 
@@ -77,11 +77,18 @@ end
 function B.Put(tex, area, key, frame, x, foot, size, mirror)
     local a = ART.pets[key]
     if not a then return end
+    local own = ART.sets[key]
+    if own and frame <= 2 then      -- a loop of its own: it stands, then ruffles its feathers and blinks
+        local u = tnow() % 5
+        frame = own.idle + 1 + (u < 1.56 and floor(u / 0.13) or 0)
+    end
     local o = (frame - 1) * 8
     local l, t, w, h, ox, oy = a[o + 1], a[o + 2], a[o + 3], a[o + 4], a[o + 5], a[o + 6]
-    local L, R = (l + 0.5) / 1024, (l + w - 0.5) / 1024
+    local z = ART.size[key]
+    local W, H = z and z[1] or 1024, z and z[2] or 512
+    local L, R = (l + 0.5) / W, (l + w - 0.5) / W
     if mirror then L, R, ox = R, L, -ox end
-    tex:SetTexCoord(L, R, (t + 0.5) / 512, (t + h - 0.5) / 512)
+    tex:SetTexCoord(L, R, (t + 0.5) / H, (t + h - 0.5) / H)
     tex:SetSize(a[o + 7] * size, a[o + 8] * size)
     tex:ClearAllPoints()
     tex:SetPoint("BOTTOM", area, "TOPLEFT", x + ox * size, -(foot + 0.06 * size) + oy * size)
@@ -438,7 +445,7 @@ function B:Paint()
             c.tip:SetText(good and "Strong here!" or bad and "Weak here" or ("Strong against " .. P.TYPE_NAME[P.BEATS[ty]]))
             local tc = good and { 0.60, 0.92, 0.60 } or bad and RED or SOFT
             c.tip:SetTextColor(tc[1], tc[2], tc[3])
-            c.edge:SetColorTexture(P.SPECIES[id][7] == "legendary" and 0.95 or 0.80, P.SPECIES[id][7] == "legendary" and 0.50 or 0.62, P.SPECIES[id][7] == "legendary" and 0.15 or 0.28, 1)
+            c.edge:SetColorTexture(P.Grand(id) and 0.95 or 0.80, P.Grand(id) and 0.50 or 0.62, P.Grand(id) and 0.15 or 0.28, 1)
             if nth then c.edge:SetColorTexture(0.40, 0.90, 0.50, 1) end
             c:Show()
         end
@@ -659,6 +666,7 @@ function B:Step(n)
         if theirs[1] == "-" and slot > 1 then s.pickN[slot] = true; self:Picked(); return end
         local lv = tonumber(theirs[2])
         if not (P.SPECIES[theirs[1]] and lv and lv >= 1 and lv <= P.MAX_LEVEL and lv == floor(lv)) then self:Void(); return end
+        if P.SPECIES[theirs[1]][7] == "matriarch" and not s.practice and P.IsMatriarch(s.foe) == false then say("Only the Matriarch has that pet."); self:Void(); return end
         s.pickN[slot] = true
         local h = { id = theirs[1], lv = lv, name = P.CleanName(theirs[7]) or P.NameOf(theirs[1], lv), f = theirs[5] == "1" or nil, gold = s.bot and s.bot.gold, w = P.ReadOutfit(theirs[8]) }
         local fit = P.CleanOpt(lv, theirs[9] == "2", theirs[10])
@@ -835,7 +843,7 @@ function B:PracticeStart()
     local list = P:Playable()
     local best = 1
     for _, id in ipairs(list) do best = max(best, P:Level(id)) end
-    local id = P.ORDER[random(1, random() < 0.12 and #P.ORDER - 1 or 6)]
+    local id = P.ORDER[random(1, random() < 0.12 and P.WILD or 6)]
 
     s.skill = B.SKILL[st.petSkill] and st.petSkill or "normal"
     s.need, s.phase, s.at = st.petBest3 and 2 or 1, "pick", tnow()
@@ -845,7 +853,7 @@ function B:PracticeStart()
     if s.n > 1 then
         s.bots = { s.bot }
         for i = 2, min(s.n, #list) do
-            local k repeat k = P.ORDER[random(1, #P.ORDER - 1)]; local again = false; for _, q in ipairs(s.bots) do if q.id == k then again = true end end until not again
+            local k repeat k = P.ORDER[random(1, P.WILD)]; local again = false; for _, q in ipairs(s.bots) do if q.id == k then again = true end end until not again
             s.bots[i] = { id = k, lv = max(1, min(P.MAX_LEVEL, s.bot.lv + random(-1, 1))), w = P.RandomOutfit() }
             s.bots[i].fit = P.RandomFit(s.bots[i].lv)
         end
@@ -860,6 +868,14 @@ end
 
 local ATK = { 1, 2, 3, 4, 4, 5, 5, 6 }
 local DUR = { 0.13, 0.15, 0.10, 0.06, 0.17, 0.12, 0.12, 0.13 }
+-- A pet with 12 pictures for each move (ART.sets): the first and last of each of those eight steps, and how long the first two take.
+local LONG = {
+    strike = { { 2, 3 }, { 4, 4 }, { 5, 5 }, { 6, 6 }, { 7, 7 }, { 8, 8 }, { 9, 10 }, { 11, 12 } },
+    heavy = { { 2, 3 }, { 4, 5 }, { 6, 7 }, { 8, 8 }, { 9, 9 }, { 10, 10 }, { 11, 11 }, { 12, 12 } },
+    special = { { 2, 3 }, { 4, 6 }, { 6, 6 }, { 7, 7 }, { 8, 8 }, { 9, 9 }, { 10, 10 }, { 11, 12 } },
+    ultimate = { { 2, 3 }, { 4, 5 }, { 6, 6 }, { 7, 7 }, { 8, 9 }, { 10, 10 }, { 11, 11 }, { 12, 12 } },
+}
+local LONG_SLOW, LONG_WAY = { special = 2.2, ultimate = 3.4 }, { special = 0.25, ultimate = 0.35 }
 local ACROSS = { 0, 0, 0.5, 0.96, 1, 0.85, 0.5, 0 }
 local HIT = 0.44
 local HEAVY = 1.9
@@ -871,7 +887,7 @@ function B:Begin(seed)
     local A, D = s.host and s.mine or s.his, s.host and s.his or s.mine
     local even = s.match and max(A.lv, D.lv)
     if s.mode and s.host then s.vote = s.mode.arena end
-    local legend = P.SPECIES[A.id][7] == "legendary" or P.SPECIES[D.id][7] == "legendary"
+    local legend = P.Grand(A.id) or P.Grand(D.id)
     s.place = s.place or s.vote or B.PickArena(seed, legend)      -- first: every arena has a rule of its own
     s.b = P.NewBattle(seed, A.id, even or A.lv, D.id, even or D.lv, A, D, s.place)
     if (s.n or 1) > 1 then
@@ -902,7 +918,7 @@ function B:Begin(seed)
     end
     f.sub:SetText(""); f.banner:SetText(s.need == 2 and ("Round " .. s.round) or "Fight!"); f.banner:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
     f.sub:SetText((s.mode and s.mode.line and "\"" .. s.mode.line .. "\"\n" or "") .. (s.match and A.lv ~= D.lv and "Even levels: both fight at level " .. even .. ".\n" or "") .. (P.ARENA[s.place] and P.ARENA[s.place].text or ""))
-    s.giving, s.gave, s.left, s.flash, s.bonus, s.rank, s.belt = nil, nil, nil, nil, nil, nil, nil
+    s.giving, s.gave, s.left, s.flash, s.bonus, s.rank, s.belt, s.trial = nil, nil, nil, nil, nil, nil, nil, nil
     self:States(true)
     s.intro = s.round == 1 and (self.clock or 0) or nil
     s.bt, s.bfor = 0, s.mode and s.mode.line and 3.6 or 2.2
@@ -1036,6 +1052,7 @@ function B:Play(log)
             local ult = l.move == "ultimate"
             e.k = "hit"
             e.slow = (l.move == "heavy" or ult) and HEAVY or 1
+            if id == "phoenix" then e.slow = LONG_SLOW[l.move] or e.slow end
             e.hit = (DUR[1] + DUR[2]) * e.slow + DUR[3] + DUR[4]
             e.fx = ult and "lightning" or l.move == "special" and (l.alt and P.ALT_FX[P.SPECIES[id][1]] or P.SPECIAL_FX[id]) or l.move == "heavy" and "heavy" or "strike"
             if l.guarded and l.move ~= "special" and not ult then e.fx = "block" elseif l.crit and l.move ~= "special" and not ult then e.fx = "crit" end
@@ -1085,22 +1102,38 @@ function B:DrawPet(w, t)
     local L = sideOf(s, w) == "L"
     local o, x, dir = self.f.side[L and "L" or "R"], L and LX or RX, L and 1 or -1
     local e, fr, dx, size = s.e, nil, 0, SIZE
+    local K = ART.sets[o.key]
     if e and e.k == "hit" and e.t then
         local u = e.t - e.lead
         if e.who == w and u >= 0 then
             local at, prev = 0, 0
             for i = 1, 8 do
                 local d = DUR[i] * (i <= 2 and e.slow or 1)
-                if u < at + d then fr = 6 + ATK[i]; dx = prev + (ACROSS[i] - prev) * smooth((u - at) / d); break end
+                if u < at + d then fr = 6 + ATK[i]
+                    local m = K and LONG[e.log.move] and LONG[e.log.move][i]
+                    if m then fr = K[e.log.move] + m[1] + min(m[2] - m[1], floor((u - at) / d * (m[2] - m[1] + 1))) end
+                    dx = prev + (ACROSS[i] - prev) * smooth((u - at) / d); break end
                 at, prev = at + d, ACROSS[i]
             end
-            dx = dx * (e.log.move == "special" and seen(s, w).type == "shell" and 0.8 or 1) * 236
+            dx = dx * (e.log.move == "special" and seen(s, w).type == "shell" and 0.8 or 1) * (K and LONG_WAY[e.log.move] or 1) * 236
         elseif e.on == w and u >= e.hit and u < e.hit + 0.6 and not e.log.miss then
             if not s.guard[w] then fr = 5 end
             dx = -10 * (1 - (u - e.hit) / 0.6) * (s.guard[w] and 0.5 or 1)
         elseif e.on == w and e.log.miss and u >= e.hit - 0.1 and u < e.hit + 0.4 then dx = -46 * sin((u - e.hit + 0.1) / 0.5 * math.pi) end
     elseif e and e.k == "thorns" and e.on == w and e.t < 0.5 then fr = 5 end
     if not fr then fr = pose(s, w, t) end
+    if K then
+        local hitNow = e and e.k == "hit" and e.t and e.on == w and not e.log.miss and e.t - e.lead - e.hit or -1
+        if fr == 6 then o.ks = o.ks or t; fr = K.hurt + min(12, 6 + floor((t - o.ks) / 0.13)) else o.ks = nil end
+        if fr == 4 then
+            o.gs = o.gs or t
+            local u = t - o.gs
+            fr = K.guard + (hitNow >= 0 and hitNow < 0.35 and 9 or u < 0.45 and 2 + floor(u / 0.09) or 7 + floor(t / 0.22) % 2)
+        elseif not s.guard[w] then o.gs = nil end
+        if fr == 3 and s.ko then o.vs = o.vs or t; fr = K.win + min(12, 1 + floor((t - o.vs) / 0.16)) else o.vs = nil end
+        if fr <= 2 and s.intro and s.phase == "fight" and t - s.intro < 1.56 then fr = K.enter + 1 + floor((t - s.intro) / 0.13) end      -- out of the ashes
+        if fr == 5 then fr = K.hurt + (hitNow >= 0 and min(4, 2 + floor(hitNow / 0.2)) or 2) end
+    end
     if fr <= 2 then size = SIZE + 3 * sin(t * 3 + (L and 0 or 1.5)) end
     local up, turn = 0, false
     local D, look = GuildOS.PetDress, L and s.mine.w or not L and s.his.w or nil
@@ -1251,7 +1284,7 @@ function B:Finish()
         self:Paint(); return
     end
     s.mine, s.his = s.mineT and s.mineT[1] or s.mine, s.hisT and s.hisT[1] or s.his
-    if not s.practice and GuildOS.PetRank then GuildOS:SafeCall(GuildOS.PetRank.Result, GuildOS.PetRank, s, win, draw) end
+    if not s.practice and GuildOS.PetRank then GuildOS:SafeCall(GuildOS.PetRank.Result, GuildOS.PetRank, s, win, draw); if GuildOS.PetRank.Trial then GuildOS:SafeCall(GuildOS.PetRank.Trial, GuildOS.PetRank, s, win) end end
     if not s.loan then gain, before, after = P:Learn(s.mine.id, win, s.practice, s.practice and B.SKILL[s.skill][3] * (s.his.gold and 2 or 1), s.gave) end
     if not s.preview and P.Note and not (s.mode and s.mode.mine) then
         P:Note("battle"); if win then P:Note("win"); P:Note(P.SPECIES[s.mine.id][1]) end
@@ -1266,6 +1299,7 @@ function B:Finish()
         if s.bonus and not s.loan then local g, _, now_ = P:AddXP(s.mine.id, s.bonus); if g > 0 then after = now_ end end
     end
     if s.rank then line[#line + 1] = s.rank end
+    if s.trial then line[#line + 1] = "You passed the Matriarch's Trial!" end
     if s.belt then line[#line + 1] = "The champion's belt is yours!" end
     if gain > 0 then line[#line + 1] = "+" .. gain .. " experience" end
     if not s.loan and P.firstWin then line[#line + 1] = "First win today: a " .. P.TREAT_NAME[P.firstWin]:lower() .. " for your pets"; P.firstWin = nil end
@@ -1351,7 +1385,7 @@ end
 
 
 
-local TINT = { cat = { 1, 0.78, 0.47 }, fox = { 1, 0.55, 0.20 }, hog = { 0.51, 0.90, 0.43 }, drake = { 0.75, 0.59, 1 }, crow = { 0.67, 0.55, 1 }, turtle = { 0.35, 0.90, 0.82 }, owl = { 1, 0.84, 0.47 }, wolf = { 0.59, 0.86, 1 }, gryphon = { 0.51, 0.75, 1 }, hare = { 1, 0.80, 0.35 }, dove = { 1, 0.55, 0.65 }, beetle = { 1, 0.70, 0.30 }, bat = { 1, 0.60, 0.25 }, golem = { 1, 0.80, 0.35 }, badger = { 1, 0.45, 0.40 }, stoat = { 0.60, 0.68, 1 }, toad = { 1, 0.84, 0.40 } }
+local TINT = { cat = { 1, 0.78, 0.47 }, fox = { 1, 0.55, 0.20 }, phoenix = { 1, 0.78, 0.30 }, hog = { 0.51, 0.90, 0.43 }, drake = { 0.75, 0.59, 1 }, crow = { 0.67, 0.55, 1 }, turtle = { 0.35, 0.90, 0.82 }, owl = { 1, 0.84, 0.47 }, wolf = { 0.59, 0.86, 1 }, gryphon = { 0.51, 0.75, 1 }, hare = { 1, 0.80, 0.35 }, dove = { 1, 0.55, 0.65 }, beetle = { 1, 0.70, 0.30 }, bat = { 1, 0.60, 0.25 }, golem = { 1, 0.80, 0.35 }, badger = { 1, 0.45, 0.40 }, stoat = { 0.60, 0.68, 1 }, toad = { 1, 0.84, 0.40 } }
 function B:Evolve(id, from, to)
     local s, f = self.s, self.f
     if not s.loan and GuildOS.PetNews then GuildOS.PetNews:Tell(id, to) end

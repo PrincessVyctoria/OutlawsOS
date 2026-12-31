@@ -22,7 +22,9 @@ function V.Face(tex, key, size)
     local z = min(a[3], a[4]) * (FACE[key] or 0.68)
     local l = a[1] + a[3] - z
     tex:SetTexture(MEDIA .. "pet_" .. key)
-    tex:SetTexCoord((l + 0.5) / 1024, (l + z - 0.5) / 1024, (a[2] + 0.5) / 512, (a[2] + z - 0.5) / 512)
+    local q = ART.size[key]
+    local W, H = q and q[1] or 1024, q and q[2] or 512
+    tex:SetTexCoord((l + 0.5) / W, (l + z - 0.5) / W, (a[2] + 0.5) / H, (a[2] + z - 0.5) / H)
     tex:SetSize(size, size)
 end
 
@@ -445,6 +447,19 @@ function V:Founder(on)
     end
     r.fm:SetShown(on and true or false)
 end
+-- The Matriarch calls the guild to battle her phoenix (UI/PetNews.lua).
+function V:Trial(on)
+    local r = self.r
+    if not r.tb then
+        if not on then return end
+        local b = GuildOS.MarksPanel.mkBtn(r.mid, "Open My Trial", 134, 32, "gold", 14); r.tb = b
+        b:SetPoint("TOPLEFT", 14, -88); b:SetFrameLevel(r.mid:GetFrameLevel() + 6)
+        b:SetScript("OnClick", function() GuildOS.PetNews:OpenTrial(); V:Paint() end)
+        b:HookScript("OnEnter", function() if GameTooltip then GameTooltip:SetOwner(b, "ANCHOR_RIGHT"); GameTooltip:SetText("The Matriarch's Trial", 1, 0.84, 0.47); GameTooltip:AddLine("Calls the guild to battle your phoenix. Whoever beats it one on one gets a trophy and the title the Worthy. Once an hour.", 1, 1, 1, true); GameTooltip:Show() end end)
+        b:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    end
+    r.tb:SetShown(on and true or false)
+end
 function V:Paint()
     local r = self.r
     if not (r and r:IsShown()) then return end
@@ -461,7 +476,7 @@ function V:Paint()
         local id = all[(self.page - 1) * PER + i]
         b.id = id; b:SetShown(id ~= nil)
         if id then
-            local own, sel, lg = d.own[id], id == self.sel, P.SPECIES[id][7] == "legendary"
+            local own, sel, lg = d.own[id], id == self.sel, P.Grand(id)
             local lv = P:Level(id)
             V.Face(b.face, B.Sheet(id, lv, own and own.f), 92)
             if own then b.face:SetVertexColor(1, 1, 1); b.face:SetAlpha(1) else b.face:SetVertexColor(0, 0, 0); b.face:SetAlpha(0.55) end
@@ -485,11 +500,11 @@ function V:Paint()
     local Wd = GuildOS.PetWardrobe
     if Wd then Wd:Dress(); Wd:Paint() end
     if GuildOS.PetTrail then GuildOS.PetTrail:Star(r) end
-    if not own and r.fm then r.fm:Hide() end
+    if not own then V:Founder(false); V:Trial(false) end
     if not own then r.name:SetText("No pet yet"); r.name:Show(); r.kind:SetText("Your first one is free."); for _, e in ipairs(r.evo) do e:Hide(); if e.arr then e.arr:Hide() end end return end
     local lv, into, need = P.LevelOf(own.x)
     local sp, key = P.SPECIES[id], B.Sheet(id, lv, own.f)
-    V:Founder(own.f)
+    V:Founder(own.f); V:Trial(id == "phoenix" and P.IsMatriarch())
     if self.key ~= key then self.key = key; r.pet:SetTexture(MEDIA .. "pet_" .. key) end
     r.name:SetText(P:Called(id)); r.name:SetShown(not (r.edit and r.edit:IsShown())); r.pen:SetShown(r.name:IsShown())
     r.kind:SetText((own.f and "Founder's " or "") .. P.NameOf(id, lv) .. ", Level " .. lv .. ", " .. P.TYPE_NAME[sp[1]] .. (P:Behind(id) and "|cff9fe09f  +25% XP to catch up|r" or ""))
@@ -667,7 +682,7 @@ function V:PaintStrip()
     for i, b in ipairs(s.cells) do
         local k = l[i + 1]
         b.id = k; b:SetShown(k ~= nil and i <= (s.fit or 0))
-        if k then local lv = P:Level(k); V.Face(b.face, B.Sheet(k, lv, P:Founder(k)), 56); Item(b.frame, P:Founder(k) and "frames_founder" or P.SPECIES[k][7] == "legendary" and "ui_sq_legend" or "ui_sq_plain", 68); b.lv:SetText("Lvl " .. lv) end
+        if k then local lv = P:Level(k); V.Face(b.face, B.Sheet(k, lv, P:Founder(k)), 56); Item(b.frame, P:Founder(k) and "frames_founder" or P.Grand(k) and "ui_sq_legend" or "ui_sq_plain", 68); b.lv:SetText("Lvl " .. lv) end
     end
     if not id then s.name:SetText(""); s.kind:SetText(""); s.rec:SetText(""); s.key = nil; s.tex:SetTexture(nil); return end
     local o = d.own[id]

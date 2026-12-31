@@ -41,7 +41,7 @@ local function pack(id) local o = P:Own(id); return table.concat({ id, floor(o.x
 local function unpack_(s)
     if type(s) ~= "string" or #s > 120 then return nil end
     local id, x, sx, b, n = s:match("^(%l+):(%d+):(%d+):(%d+):(.*)$")
-    if not (id and P.SPECIES[id]) then return nil end
+    if not (id and P.SPECIES[id]) or P.SPECIES[id][7] == "matriarch" then return nil end
     return { id = id, x = min(TOP, tonumber(x)), sx = min(P.STAR_XP * P.STARS, tonumber(sx)), b = min(5000, tonumber(b)), n = P.CleanName(n), lv = (P.LevelOf(min(TOP, tonumber(x)))) }
 end
 X.Read = unpack_
@@ -50,6 +50,7 @@ local function count() local n = 0; for id in pairs(P:DB().own) do if P.SPECIES[
 function X:Can(id)
     local o = P:Own(id)
     if not o then return false, "You do not have that pet." end
+    if P.SPECIES[id][7] == "matriarch" then return false, P:Called(id) .. " stays with the Matriarch." end
     if count() < 2 then return false, "You can't trade your only pet." end
     if o.tr and now() - o.tr < X.REST then return false, P:Called(id) .. " only just moved in. Give it three days." end
     for _, w in pairs(self:DB().trade.wait) do if w.give == id then return false, P:Called(id) .. " is already in a trade." end end
@@ -76,6 +77,7 @@ function X:Offer(who, mine, theirs)
     local ok, why = self:Can(mine)
     if not ok then return false, why end
     if not P.SPECIES[theirs] or to == me() then return false, "Pick one of their pets." end
+    if P.SPECIES[theirs][7] == "matriarch" then return false, "That one stays with the Matriarch." end
     if P:Own(theirs) then return false, "You already have a " .. P.NameOf(theirs, 1) .. "." end
     if out then return false, "You have an offer waiting already." end
     out = { t = string.format("%x%x", now() % 0xffffff, math.random(0, 0xffff)), to = to, give = mine, want = theirs }

@@ -1,3 +1,11 @@
+## 3.00.05 (30 Dec 2026) — [Feature] The Matriarch's Trial
+
+- **Do this:** close WoW fully, update, and start it again (new pictures).
+- **The Phoenix Empress** belongs to the Matriarch alone. She rises from the ashes at the start of a battle and has her own animation for every move.
+- **Crates cost less:** Plain 50, Fine 100, Gilded 150, Grand 200, Kingpin 250 and the festival crate 75 Marks. Crates you already bought, and the Shards they gave, stay as they are. A crate pays 20% of its price in Shards, so new ones pay a little less.
+- **The Matriarch's Trial:** when she opens it, a banner shows. Click it to challenge her, or right-click her name and pick Invite to Pet Battle. Beat her phoenix one on one for a trophy and the title "the Worthy".
+- It opens once an hour at most. Not taking pet battle invites, or Quiet mode, hides it.
+
 ## 3.00.04 (30 Dec 2026) — [Feature] Founder's pets get their own look
 
 - **Do this:** close WoW fully, update, and start it again (new pictures).
