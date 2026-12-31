@@ -2,7 +2,7 @@
 -- officer's OutlawOS adds each raid to the guild calendar once, which then syncs to the guild like any other event.
 -- A raid already on the calendar with the same name and time is never added twice.
 -- The reactions under the Discord post come along as sign-ups: a role is a seat, ? is standby, taking it back is "can't come".
--- An answer somebody gave in OutlawOS always wins. A Discord answer only counts when it is newer than the seat they have (a seat
+-- The newest answer counts, wherever it was given: in OutlawOS, on Discord or on the website. A Discord or website answer only counts when it is newer than the seat they have (a seat
 -- from Discord keeps the time of the reaction), so any number of officers can bring the same list in and a leader's own changes stay.
 -- The raid has the same event id for all of them, so it is one event, and one that was deleted stays deleted.
 local GuildOS = _G.GuildOS
@@ -38,11 +38,11 @@ function M:Seats(d, r)
         if m and d.seen[p.n] ~= mark then
             local had = e.rsvps and e.rsvps[GuildOS:KeyOfRosterName(m[1])]
             -- how new the seat they have is: the reaction it came from, or when a leader set it
-            local since = had and (had.status ~= "no" and had.q or had.ts) or 0
+            local since = had and (had.by and had.status ~= "no" and had.q or had.ts) or 0
             if had and had.status == "no" and (d.seen[p.n] or ""):find("|no|", 1, true) then since = 0 end     -- we took them off ourselves, for Discord
             d.seen[p.n] = mark
             local role = not e.noRole and ROLE[p.r] or nil
-            if had and not had.by then own = own + 1
+            if had and not had.by and at <= (tonumber(had.ts) or 0) then own = own + 1      -- their own answer in OutlawOS is newer
             elseif had and at <= (tonumber(since) or 0) then      -- already in, or changed by a leader since
             elseif p.s == "no" then
                 if had and had.status ~= "no" then cal:Seat(d.ev, m[1], had.role, "no", m[2]); off = off + 1 end
@@ -66,7 +66,8 @@ end
 
 function M:Import()
     local list, cal = _G.OutlawOSDiscordRaids, GuildOS.Calendar
-    if type(list) ~= "table" or not (cal and cal.Create and GuildOS.db and GuildOS.MayCreateEvents and GuildOS:MayCreateEvents()) then return 0 end
+    if type(list) ~= "table" then list = {} end
+    if not (cal and cal.Create and GuildOS.db and GuildOS.MayCreateEvents and GuildOS:MayCreateEvents()) then return 0 end
     GuildOS.db.discordRaids = GuildOS.db.discordRaids or {}
     local done, n, now = GuildOS.db.discordRaids, 0, GetServerTime and GetServerTime() or time()
     for id, d in pairs(done) do if type(d) ~= "table" or (d.when or 0) < now - 30 * 86400 then done[id] = nil end end
@@ -94,6 +95,16 @@ function M:Import()
                 say(string.format("Discord sign-ups for %s: %d added or changed%s%s.", title, a, off > 0 and (", " .. off .. " taken off") or "",
                     own > 0 and (", " .. own .. " answered in OutlawOS and left as is") or ""))
             end
+        end
+    end
+    -- Answers from Discord and the website for raids that were made here: never a new raid, only seats in one that is there.
+    for _, r in ipairs(type(_G.OutlawOSDiscordSeats) == "table" and _G.OutlawOSDiscordSeats or {}) do
+        local id, when = type(r) == "table" and r.ev, type(r) == "table" and tonumber(r.when)
+        local e = type(id) == "string" and cal:GetEvents()[id]
+        if e and not e.canceled and when and e.when == when and when > now - 3600 then
+            done["S:" .. id] = type(done["S:" .. id]) == "table" and done["S:" .. id] or { when = when, ev = id, seen = {} }
+            local a, off = self:Seats(done["S:" .. id], r)
+            if a + off > 0 then say(string.format("Sign-ups from Discord and the website for %s: %d added or changed%s.", tostring(e.title), a, off > 0 and (", " .. off .. " taken off") or "")) end
         end
     end
     if n > 0 then say(n .. " raid" .. (n == 1 and "" or "s") .. " from Discord added to the calendar.") end

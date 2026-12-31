@@ -1,3 +1,8 @@
+## 3.00.02 (30 Dec 2026) — [Feature] Raid sign-ups from the website
+
+- **Raid sign-ups on our website and under a raid's Discord post** now reach raids that were made in OutlawOS too. They come in at login or `/reload` on the PC the Discord bot runs on, and sync to the guild from there.
+- **The newest answer counts,** whether you gave it in OutlawOS, on Discord or on the website.
+
 ## 3.00.01 (30 Dec 2026) — [Feature] See what guildmates find in Pet Crates
 
 - **When a guildmate finds a pet in a Pet Crate,** a small banner shows who and which pet. It has no sound, click it to close it.
