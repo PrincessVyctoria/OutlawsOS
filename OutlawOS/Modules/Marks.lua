@@ -1142,7 +1142,9 @@ function M:_Build(sliced)
                         local Pt = GuildOS.Pets
                         local pc = a.petc or { got = {}, miss = 0, treats = {}, n = 0 }
                         local pet, treats, dye
-                        if Pt and e.amt == M.ITEMS.petcrate.price then pet, treats, dye = Pt.CrateRoll(e.id, e.at, pc.got, pc.miss, a.wear) end
+                        local free = Pt and e.amt == 0 and tostring(e.arg) == "w" .. w and not (a.petFree and a.petFree[w])      -- the weekly pet goals
+                        if free then a.petFree = a.petFree or {}; a.petFree[w] = true end
+                        if Pt and (free or e.amt == M.ITEMS.petcrate.price) then pet, treats, dye = Pt.CrateRoll(e.id, e.at, pc.got, pc.miss, a.wear) end
                         if treats then
                             a.petc = pc
                             pc.n = pc.n + 1
@@ -2020,11 +2022,22 @@ function M:BuyPetWear(key)
 end
 
 -- Returns what was inside: { pet = id or nil, treats = { ... } }
-function M:BuyPetCrate()
+-- Is this week's free one still there? (It has to be earned: Modules/PetSolo.lua, FreeCrate.)
+function M:PetCrateFree()
+    local Pt, f = GuildOS.Pets, self:MyFam()
+    if not (Pt and f) or (Pt:CrateLeft() == 0 and Pt:DyesLeft() == 0) then return false end
+    local a = self:Calc().fam[f]
+    return not (a and a.petFree and a.petFree[wk(now())])
+end
+function M:BuyPetCrate(free)
     local Pt = GuildOS.Pets
     if not Pt then return nil, "Pets are not loaded." end
     if Pt:CrateLeft() == 0 and Pt:DyesLeft() == 0 then return nil, "You have found everything the crates hold." end
-    local done, res = self:BuyItem("petcrate")
+    local done, res
+    if free then
+        if not self:PetCrateFree() then return nil, "You already opened this week's free crate." end
+        done, res = self:Append({ k = "buy", it = "petcrate", arg = "w" .. wk(now()), amt = 0 })
+    else done, res = self:BuyItem("petcrate") end
     if not done then return nil, res end
     local r = Pt:Crates().last
     if not r then return nil, "The crate did not open. Nothing was paid." end

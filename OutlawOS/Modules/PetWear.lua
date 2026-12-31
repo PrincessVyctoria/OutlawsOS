@@ -22,14 +22,14 @@ P.WEAR = {
     r = { label = "Frame", { "wood", "Wooden Frame", 40, "frames_wood" }, { "iron", "Iron Frame", 60, "frames_iron" }, { "bronze", "Bronze Frame", 80, "frames_bronze" },
         { "silver", "Silver Frame", 120, "frames_silver" }, { "gold", "Golden Frame", 180, "frames_gold" }, { "royal", "Royal Frame", 300, "frames_royal" } },
     c = { label = "Dye", { "shadow", "Shadow Dye", nil, { 0.52, 0.48, 0.72 } }, { "frost", "Frost Dye", nil, { 0.62, 0.86, 1.00 } }, { "rose", "Rose Dye", nil, { 1.00, 0.64, 0.78 } },
-        { "mint", "Mint Dye", nil, { 0.62, 1.00, 0.74 } }, { "ember", "Ember Dye", nil, { 1.00, 0.62, 0.42 } } },
+        { "mint", "Mint Dye", nil, { 0.62, 1.00, 0.74 } }, { "ember", "Ember Dye", nil, { 1.00, 0.62, 0.42 } }, { "golden", "Golden Dye", nil, { 1.00, 0.84, 0.36 }, "At 16 pets" } },
     e = { label = "Entrance", { "drop", "Drop In", 100, "ui_i_paw" }, { "dash", "Dash In", 100, "ui_i_heavy" }, { "smoke", "Smoke Bomb", 150, "auras_mist" }, { "stars", "Starlight", 180, "auras_star" }, { "storm", "Thunderclap", 200, "perks_bolt" } },
     v = { label = "Victory", { "bow", "Take a Bow", 100, "ui_i_trophy" }, { "leap", "Big Leaps", 100, "perks_boot" }, { "spin", "Victory Spin", 120, "status_rematch" }, { "moonwalk", "Moonwalk", 180, "perks_moon" } },
 }
 P.WEAR_BY = {}
 for s, l in pairs(P.WEAR) do for _, w in ipairs(l) do P.WEAR_BY[s .. ":" .. w[1]] = { slot = s, id = w[1], name = w[2], price = w[3], art = w[4] } end end
 P.DYES = {}
-for _, w in ipairs(P.WEAR.c) do P.DYES[#P.DYES + 1] = w[1] end
+for _, w in ipairs(P.WEAR.c) do if not w[5] then P.DYES[#P.DYES + 1] = w[1] end end      -- a gift is never in a crate
 P.NOHAT = { toad = true }                      -- the king keeps his crown
 
 function P:WearOwned()
@@ -37,13 +37,13 @@ function P:WearOwned()
     local a = M and M.MyFam and M:MyFam() and M:Calc().fam[M:MyFam()]
     return a and a.wear or {}
 end
-function P:HasWear(key) return self:WearOwned()[key] ~= nil end
+function P:HasWear(key) return self:WearOwned()[key] ~= nil or (P.Gifted and self:Gifted(key)) or false end      -- gifts: Modules/PetSolo.lua
 -- What a pet has on: { h = "outlaw", ... }, only pieces that are owned.
 function P:Outfit(id)
     local o = self:Own(id)
     if not (o and type(o.w2) == "table" and next(o.w2)) then return nil end
-    local have, out = self:WearOwned(), {}
-    for s, v in pairs(o.w2) do if have[s .. ":" .. tostring(v)] then out[s] = v end end
+    local out = {}
+    for s, v in pairs(o.w2) do if self:HasWear(s .. ":" .. tostring(v)) then out[s] = v end end
     return next(out) and out or nil
 end
 -- Puts a piece on, or takes it off when it is on.

@@ -123,7 +123,7 @@ function B:PaintHud()
         local on = ready and not s.wait and P.CanUse(s.b, s.me, m) and P.Combo(s.b[s.me], m) and true or false
         f.moves[m].combo:SetShown(on); B.Item(f.moves[m].combo, on and "status_combo" or nil, 28)
     end
-    f.give:SetShown(fight and true or false)
+    f.give:SetShown(fight and not (s.mode and (s.mode.limit or s.mode.kind == "daily")) and true or false)
     if fight then
         local sure = s.giving and clock() - s.giving < 5
         f.give.on = s.b.turn > P.GIVE_AT; f.give.label:SetText(sure and "Sure?" or "Give up"); f.give.Look()

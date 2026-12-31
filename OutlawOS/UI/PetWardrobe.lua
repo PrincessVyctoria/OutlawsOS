@@ -106,7 +106,7 @@ function W:Paint()
             c.ic:SetAlpha(own and 1 or 0.75)
             local wear, sel = on[self.slot] == w[1] and own, self.pick == w[1]
             c.edge:SetColorTexture(sel and 1 or wear and 0.45 or 0.30, sel and 0.84 or wear and 0.80 or 0.32, sel and 0.47 or wear and 0.45 or 0.38, 1)
-            c.t:SetText(wear and "Wearing" or own and "Yours" or w[3] and w[3] or "In crates")
+            c.t:SetText(wear and "Wearing" or own and "Yours" or w[3] and w[3] or w[5] or "In crates")
             local col = wear and GREEN or own and IVORY or GOLD; c.t:SetTextColor(col[1], col[2], col[3])
         end
     end
@@ -127,7 +127,7 @@ function W:Paint()
     elseif self.slot == "v" then f.info:SetText("What it does when it wins.")
     else f.info:SetText(own and "" or "Trying it on. Nothing is paid yet.") end
     if own then f.go.label:SetText(wear and "Take it off" or "Put it on"); f.go:SetEnabled(true)
-    elseif not w.price then f.go.label:SetText("Found in Pet Crates"); f.go:SetEnabled(false)
+    elseif not w.price then f.go.label:SetText(w.id == "golden" and "A gift at 16 pets" or "Found in Pet Crates"); f.go:SetEnabled(false)
     else f.go.label:SetText("Buy for " .. w.price .. " Marks"); f.go:SetEnabled(balance() >= w.price) end
 end
 

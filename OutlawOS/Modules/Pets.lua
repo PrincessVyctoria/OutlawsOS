@@ -132,6 +132,7 @@ function P:Feed(id, t)
     local fav = P.FAV[id] == t
     local n = fav and P.CARE.fav or P.CARE.treat
     o.b, o.hap = (o.b or 0) + n, now() + P.CARE.happy
+    if P.Note then P:Note("treat") end
     return n, fav
 end
 -- Petting: a little friendship once a day for each pet, and the first of the day finds a treat. Returns the friendship, the treat.
@@ -139,6 +140,7 @@ function P:Stroke(id)
     local d, o = self:DB(), self:Own(id)
     if not o or o.st == today() then return 0 end
     o.st, o.b = today(), (o.b or 0) + P.CARE.pet
+    if P.Note then P:Note("stroke") end
     if d.st == today() then return P.CARE.pet end
     d.st = today()
     return P.CARE.pet, self:AddTreat(P.TREATS[math.random(1, #P.TREATS)])
@@ -176,6 +178,7 @@ end
 
 
 local function roll(b)
+    if b.fixed then return 0.5 end                 -- a puzzle (Modules/PetSolo.lua): no luck
     b.rng = (b.rng * 16807) % 2147483647
     return b.rng / 2147483647
 end
@@ -227,10 +230,13 @@ function P.CleanOpt(level, alt, perk)
 end
 local function side(id, level, opt)
     local s = P.Stats(id, level)
+    local tough, from = opt and opt.hpk, opt and opt.from           -- only in Pet Adventures
     opt = P.CleanOpt(level, opt and opt.alt, opt and opt.perk)
+    if tough then s.hp = floor(s.hp * tough + 0.5) end
     s.id, s.level, s.alt, s.perk = id, level, opt.alt, opt.perk
     if s.perk == "heart" then s.hp = floor(s.hp * 1.04 + 0.5) elseif s.perk == "boot" then s.spd = s.spd * 1.08 end
     s.max, s.ready, s.charge, s.burn, s.dizzy, s.chill = s.hp, 2, 0, 0, 0, 0
+    if from then s.hp = max(1, floor(s.max * from + 0.5)) end
     return s
 end
 function P.NewBattle(seed, idA, lvA, idB, lvB, optA, optB, arena)
@@ -375,8 +381,9 @@ function P.Turn(b, moveA, moveB)
     end
     b.turn = b.turn + 1
     local A, B = b.a, b.b
-    if A.hp <= 0 or B.hp <= 0 or b.turn > P.MAX_TURNS then
+    if A.hp <= 0 or B.hp <= 0 or b.turn > (b.limit or P.MAX_TURNS) then
         b.over = true
+        if b.limit and B.hp > 0 then b.winner = "b"; return log end      -- a puzzle has to be finished in time
         local x, y = A.hp / A.max, B.hp / B.max
         b.winner = x > y and "a" or y > x and "b" or "draw"
     end
@@ -468,6 +475,31 @@ function P.SpecialTip(id, alt) return (alt and P.ALT_TIP or P.SPECIAL_TIP)[P.SPE
 P.ULT = { fang = "Outlaw's Fury", feather = "Skyfall", shell = "Earthshaker" }
 function P.RandomFit(level) return P.CleanOpt(level, math.random() < 0.5, P.PERKS[math.random(1, #P.PERKS)][1]) end
 
+-- Experience, for whatever reason. After level 30 it turns into stars, up to five. A pet that is behind all the others
+-- learns a quarter faster. Returns what it got, and the level before and after.
+P.STAR_XP, P.STARS, P.CATCHUP = 300, 5, 1.25
+function P:Stars(id) local o = self:Own(id); return o and min(P.STARS, floor((o.sx or 0) / P.STAR_XP)) or 0 end
+function P:Behind(id)
+    local d, lv, more = self:DB(), self:Level(id), false
+    for k in pairs(d.own) do if k ~= id and P.SPECIES[k] then local l = self:Level(k); if l < lv then return false elseif l > lv then more = true end end end
+    return more
+end
+function P:AddXP(id, n)
+    local o = self:Own(id)
+    if not o or n <= 0 then return 0, 1, 1 end
+    local before = P.LevelOf(o.x)
+    if self:Behind(id) then n = floor(n * P.CATCHUP + 0.5) end
+    if before >= P.MAX_LEVEL then
+        local st = self:Stars(id)
+        if st >= P.STARS then return 0, before, before end
+        o.sx = (o.sx or 0) + n
+        if self:Stars(id) > st and GuildOS.Print then GuildOS:Print(self:Called(id) .. " earned star " .. self:Stars(id) .. " of " .. P.STARS .. "!") end
+        return n, before, before
+    end
+    o.x = (o.x or 0) + n
+    return n, before, (P.LevelOf(o.x))
+end
+
 -- half: gave up. Some experience, never more than a loss.
 function P:Learn(id, won, practice, k, half)
     local d, o = self:DB(), self:Own(id)
@@ -490,9 +522,8 @@ function P:Learn(id, won, practice, k, half)
         n = max(0, min(n, P.XP.practiceDay - d.day.n))
         d.day.n = d.day.n + n
     elseif won then o.w = (o.w or 0) + 1 else o.l = (o.l or 0) + 1 end
-    if before >= P.MAX_LEVEL then return 0, before, before end
-    o.x = (o.x or 0) + n
-    return n, before, (P.LevelOf(o.x))
+    if n <= 0 then return 0, before, before end
+    return self:AddXP(id, n)
 end
 
 

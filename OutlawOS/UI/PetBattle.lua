@@ -415,7 +415,7 @@ function B:Paint()
     elseif s.phase == "pick" then
         local list, loan = P:Playable()
         f.banner:SetText(""); f.sub:SetText(""); f.place:SetText("Choose your pet")
-        f.status:SetText(loan and "You have no pets yet, so these are on loan. They fight, but they do not learn." or s.practice and ("Next up: " .. (s.bot.gold and "a rare golden " or "") .. P.NameOf(s.bot.id, s.bot.lv) .. ", level " .. s.bot.lv .. ", " .. P.TYPE_NAME[P.SPECIES[s.bot.id][1]] .. ".") or ("Against " .. s.foe .. ". " .. B.RulesText(s)))
+        f.status:SetText(loan and "You have no pets yet, so these are on loan. They fight, but they do not learn." or s.practice and ("Next up: " .. (s.bot.gold and "a rare golden " or "") .. (s.bot.name or P.NameOf(s.bot.id, s.bot.lv)) .. ", level " .. s.bot.lv .. ", " .. P.TYPE_NAME[P.SPECIES[s.bot.id][1]] .. ".") or ("Against " .. s.foe .. ". " .. B.RulesText(s)))
         local foeType = s.practice and P.SPECIES[s.bot.id][1]
         local per = #list <= 3 and #list or #list <= 4 and 2 or #list <= 8 and 4 or 5
         local rows = math.ceil(#list / per)
@@ -438,8 +438,32 @@ function B:Paint()
     elseif s.phase == "ready" then f.sub:SetText("Waiting for " .. s.foe .. " to pick a pet..."); f.status:SetText("")
     elseif fight then
         if s.busy then f.status:SetText("") elseif s.pend then f.status:SetText("Changing your move...")
-        elseif s.wait then f.status:SetText((s.late and "Too late to change, " .. s.foe .. " locked in too." or s.practice and "Locked in." or ("Locked in. You can still change it until " .. s.foe .. " picks."))) else f.status:SetText("Your turn") end
+        elseif s.wait then f.status:SetText((s.late and "Too late to change, " .. s.foe .. " locked in too." or s.practice and "Locked in." or ("Locked in. You can still change it until " .. s.foe .. " picks."))) else f.status:SetText(B.PlanText(s) or "Your turn") end
     end
+end
+-- In a puzzle you know what is coming.
+function B.PlanText(s)
+    local m = s.mode
+    if not (m and m.plan) then return nil end
+    local N, t = { strike = "Strike", heavy = "Heavy", guard = "Guard" }, {}
+    for i = s.b.turn, m.limit do t[#t + 1] = N[m.plan[i]] end
+    local left = m.limit - s.b.turn + 1
+    return "Win in " .. left .. (left == 1 and " turn" or " turns") .. ". They will: " .. table.concat(t, ", ")
+end
+-- With its title, if that fits on the plate.
+function B.FullName(d)
+    local ti = d.ti and P.TitleOf and P.TitleOf(d.ti)
+    return ti and #d.name + #ti < 24 and d.name .. " " .. ti or d.name
+end
+-- For quests and achievements: what my pet did.
+function B:Count(l)
+    local s = self.s
+    if not P.Note or s.preview then return end
+    if l.move == "gets" then if l.who ~= s.me then P:Note("status") end return end
+    if l.who ~= s.me then return end
+    if l.move == "special" or l.move == "ultimate" or l.move == "guard" then P:Note(l.move) end
+    if l.crit then P:Note("crit") end
+    if l.combo then P:Note("combo") end
 end
 
 
@@ -506,6 +530,7 @@ function B:Close(tell)
             if s.phase == "fight" and s.mine and not s.loan then P:Learn(s.mine.id, false, false) end
         end
     end
+    if s and s.mode and GuildOS.PetAdventures then GuildOS.Compat.After(0, function() if not B.s then GuildOS.PetAdventures:Open(s.mode.kind) end end) end
     stopAmb(); stopSong(); self.arena = nil
     local f = self.f
     if f then
@@ -536,17 +561,20 @@ local function lock(n, text)
     raw("C|" .. s.id .. "|" .. n .. "|" .. s.my[n].lock)
     B:Step(n)
 end
-function B:Pick(id)
+function B:Pick(id, lent)
     local s = self.s
     if not (s and s.phase == "pick" and P.SPECIES[id]) then return end
     local _, loan = P:Playable()
     local o = P:Own(id)
-    s.loan = loan
-    local fit = P:Fit(id)
+    s.loan = loan or lent ~= nil
+    local fit = lent or P:Fit(id)
     s.mine = { id = id, lv = P:Level(id), name = P:Called(id), f = o and o.f or nil, w = P:Outfit(id), alt = fit.alt, perk = fit.perk }
+    if lent then s.mine.lv, s.mine.name, s.mine.f, s.mine.w = lent.lv, P.NameOf(id, lent.lv), nil, nil end
+    s.mine.from = s.mode and s.mode.from
+    s.mine.ti = GuildOS.PetSolo and not lent and GuildOS.PetSolo:Title() or nil
     s.phase, s.at = "ready", tnow()
     self:Paint()
-    lock(0, table.concat({ id, s.mine.lv, random(1, 2147483000), random(1, 2147483000), s.mine.f and 1 or 0, settings().petArena or "", o and o.n or "", P.OutfitCode(s.mine.w), fit.alt and 2 or 1, fit.perk or "" }, ":"))
+    lock(0, table.concat({ id, s.mine.lv, random(1, 2147483000), random(1, 2147483000), s.mine.f and 1 or 0, settings().petArena or "", not lent and o and o.n or "", P.OutfitCode(s.mine.w), fit.alt and 2 or 1, fit.perk or "", s.mine.ti or "" }, ":"))
 end
 function B:Choose(move)
     local s = self.s
@@ -592,7 +620,8 @@ function B:Step(n)
         s.done = 0
         s.his = { id = theirs[1], lv = lv, name = P.CleanName(theirs[7]) or P.NameOf(theirs[1], lv), f = theirs[5] == "1" or nil, gold = s.bot and s.bot.gold, w = P.ReadOutfit(theirs[8]) }
         local fit = P.CleanOpt(lv, theirs[9] == "2", theirs[10])
-        s.his.alt, s.his.perk = fit.alt, fit.perk
+        s.his.alt, s.his.perk, s.his.hpk = fit.alt, fit.perk, s.bot and s.bot.hpk
+        s.his.ti = P.TitleOf and P.TitleOf(theirs[11]) and theirs[11] or nil
         local seed = ((tonumber(mine[3]) or 0) + (tonumber(theirs[3]) or 0)) % 2147483647
 
         local a, d = mine[6], theirs[6]
@@ -604,7 +633,8 @@ function B:Step(n)
         local mv = theirs[1]
         if not (mv == "strike" or mv == "heavy" or mv == "guard" or mv == "special" or mv == "ultimate") then self:Void(); return end
         s.done = n
-        P.Stir(s.b, ((tonumber(mine[2]) or 0) + (tonumber(theirs[2]) or 0)) % 2147483647)
+        local det = s.mode and s.mode.det       -- the daily challenge: the same luck for everybody
+        P.Stir(s.b, det and det + s.b.turn * 7717 or ((tonumber(mine[2]) or 0) + (tonumber(theirs[2]) or 0)) % 2147483647)
         local log
         if s.me == "a" then log = P.Turn(s.b, mine[1], mv) else log = P.Turn(s.b, mv, mine[1]) end
         self:Play(log)
@@ -683,16 +713,27 @@ bot = function(msg)
     if kind == "C" then
         local text
         if n % 100 == 99 then text = table.concat({ "go", random(1, 2147483000), random(1, 2147483000), s.bot.lv }, ":")
-        elseif n == 0 then text = table.concat({ s.bot.id, s.bot.lv, random(1, 2147483000), random(1, 2147483000), 0, "", "", P.OutfitCode(s.bot.w), s.bot.fit.alt and 2 or 1, s.bot.fit.perk or "" }, ":")
-        else text = table.concat({ P.Think(s.b, "b", random(), s.skill), random(1, 2147483000), random(1, 2147483000) }, ":") end
+        elseif n == 0 then text = table.concat({ s.bot.id, s.bot.lv, random(1, 2147483000), random(1, 2147483000), 0, "", s.bot.name or "", P.OutfitCode(s.bot.w), s.bot.fit.alt and 2 or 1, s.bot.fit.perk or "" }, ":")
+        else text = table.concat({ s.mode and s.mode.plan and s.mode.plan[s.b.turn] or P.Think(s.b, "b", s.mode and s.mode.det and (s.mode.det * (s.b.turn + 3) * 31 % 9973) / 9973 or random(), s.skill), random(1, 2147483000), random(1, 2147483000) }, ":") end
         s.botText = text
         answer("C|" .. s.id .. "|" .. n .. "|" .. T.Hash(n .. "/" .. text))
     elseif kind == "R" then answer("R|" .. s.id .. "|" .. n .. "|" .. s.botText)
     elseif kind == "E" and random() < 0.6 then GuildOS.Compat.After(1.2 + random(), function() if B.s == s then B:Emote(random(1, #B.EMOTES), true) end end) end
 end
+-- Pet Adventures (Modules/PetSolo.lua): a battle alone with rules of its own. m: { kind, foe, line, skill, arena, bot = { id, lv,
+-- name, hpk, w, fit }, mine = a borrowed pet or nil, pet = one of mine, from = share of its health, det = seed, plan, limit, setup }
+function B:Solo(m)
+    if self.s then if self.s.practice then self.s.mode = nil; self:Close(false) else say("You already have a pet battle open."); return end end
+    if fighting() then say("Finish your fight first."); return end
+    local s = newBattle(newId(), true, m.foe, "pick")
+    self.s = s
+    s.practice, s.solo, s.mode, s.skill, s.bot, s.need, s.place = true, true, m, m.skill or "normal", m.bot, 1, m.arena
+    self:Show(); self:Backdrop(m.arena)
+    if m.mine then self:Pick(m.mine.id, m.mine) elseif m.pet and P:Own(m.pet) then self:Pick(m.pet) end
+end
 function B:Practice()
     if not self.s and GuildOS.PetStarter and GuildOS.PetStarter:Open(function() B:Practice() end) then return end
-    if self.s then if self.s.practice then self:Close(false) else say("You already have a pet battle open."); return end end
+    if self.s then if self.s.practice then self.s.mode = nil; self:Close(false) else say("You already have a pet battle open."); return end end
     self.s = newBattle(newId(), true, T.BOTS[random(1, #T.BOTS)], "setup")
     self.s.practice, self.s.solo = true, true
     self:Show(); self:Backdrop(settings().petArena or "hideout")
@@ -748,9 +789,12 @@ function B:Begin(seed)
     local s, f = self.s, self.f
     local A, D = s.host and s.mine or s.his, s.host and s.his or s.mine
     local even = s.match and max(A.lv, D.lv)
+    if s.mode and s.host then s.vote = s.mode.arena end
     local legend = P.SPECIES[A.id][7] == "legendary" or P.SPECIES[D.id][7] == "legendary"
     s.place = s.place or s.vote or B.PickArena(seed, legend)      -- first: every arena has a rule of its own
     s.b = P.NewBattle(seed, A.id, even or A.lv, D.id, even or D.lv, A, D, s.place)
+    if s.mode and s.mode.det then s.b.rng = s.mode.det % 2147483646 + 1 end
+    if s.mode and s.mode.setup then s.mode.setup(s.b) end
     s.phase, s.at = "fight", tnow()
     s.hp = { a = s.b.a.hp, b = s.b.b.hp }; s.shown = { a = s.hp.a, b = s.hp.b }
     s.guard, s.q, s.busy, s.wait, s.pend, s.late, s.asked_ = {}, {}, true, nil, nil, nil, nil
@@ -767,18 +811,18 @@ function B:Begin(seed)
         o.tex:SetTexture(MEDIA .. "pet_" .. o.key)
         o.tex.outfit = not s.preview and d.w or nil
         if d.gold then o.tex:SetVertexColor(1, 0.84, 0.42) else o.tex:SetVertexColor(1, 1, 1) end
-        o.plate.name:SetText((d.gold and "Golden " or "") .. d.name .. "  Lv " .. d.lv)
+        o.plate.name:SetText((d.gold and "Golden " or "") .. B.FullName(d) .. "  Lv " .. d.lv)
         if d.f then o.plate.name:SetTextColor(GOLD[1], GOLD[2], GOLD[3]) else o.plate.name:SetTextColor(IVORY[1], IVORY[2], IVORY[3]) end
         o.plate.n = nil
     end
     f.sub:SetText(""); f.banner:SetText(s.need == 2 and ("Round " .. s.round) or "Fight!"); f.banner:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
-    f.sub:SetText((s.match and A.lv ~= D.lv and "Even levels: both fight at level " .. even .. ".\n" or "") .. (P.ARENA[s.place] and P.ARENA[s.place].text or ""))
-    s.giving, s.gave, s.left, s.flash = nil, nil, nil, nil
+    f.sub:SetText((s.mode and s.mode.line and "\"" .. s.mode.line .. "\"\n" or "") .. (s.match and A.lv ~= D.lv and "Even levels: both fight at level " .. even .. ".\n" or "") .. (P.ARENA[s.place] and P.ARENA[s.place].text or ""))
+    s.giving, s.gave, s.left, s.flash, s.bonus = nil, nil, nil, nil, nil
     self:States(true)
     s.intro = s.round == 1 and (self.clock or 0) or nil
-    s.bt, s.bfor = 0, 2.2
+    s.bt, s.bfor = 0, s.mode and s.mode.line and 3.6 or 2.2
     snd("start"); playSong(s.song)
-    s.q[1] = { k = "pause", len = 2.2 }
+    s.q[1] = { k = "pause", len = s.mode and s.mode.line and 3.4 or 2.2 }
     self:Paint()
     f.place:SetText(B.ARENAS[self.arena].name)
 end
@@ -803,6 +847,7 @@ function B:Play(log)
     local s = self.s
     s.busy, s.wait = true, nil
     for _, l in ipairs(log) do
+        self:Count(l)
         l.turn = s.b.turn - 1; s.hist[#s.hist + 1] = l
         if #s.hist > 80 then table.remove(s.hist, 1) end
         local e = { who = l.who, on = l.who == "a" and "b" or "a", dmg = l.dmg, log = l }
@@ -1004,13 +1049,20 @@ function B:Finish()
     if s.need == 2 and not s.left then win, draw = s.won > s.lost, s.won == s.lost end
     stopSong()
     if not s.loan then gain, before, after = P:Learn(s.mine.id, win, s.practice, s.practice and B.SKILL[s.skill][3] * (s.his.gold and 2 or 1), s.gave) end
+    if not s.preview and P.Note and not (s.mode and s.mode.mine) then
+        P:Note("battle"); if win then P:Note("win"); P:Note(P.SPECIES[s.mine.id][1]) end
+    end
     local paid = win and not s.practice and not s.loan and GuildOS.Marks:PetWin(s.foe)
     local line = {}
     if s.need == 2 and not s.left then line[1] = s.won .. " to " .. s.lost end
     if paid then line[#line + 1] = "+" .. GuildOS.Marks.PET_MARKS .. " Marks" end
+    if s.mode then
+        for _, t in ipairs(GuildOS.PetSolo:Done(s, win) or {}) do line[#line + 1] = t end
+        if s.bonus and not s.loan then local g, _, now_ = P:AddXP(s.mine.id, s.bonus); if g > 0 then after = now_ end end
+    end
     if gain > 0 then line[#line + 1] = "+" .. gain .. " experience" end
     if not s.loan and P.firstWin then line[#line + 1] = "First win today: a " .. P.TREAT_NAME[P.firstWin]:lower() .. " for your pets"; P.firstWin = nil end
-    if win and s.practice and gain == 0 and not s.loan and before < P.MAX_LEVEL then line[#line + 1] = "That's all the practice experience for today" end
+    if win and s.practice and not s.mode and gain == 0 and not s.loan and before < P.MAX_LEVEL then line[#line + 1] = "That's all the practice experience for today" end
     s.end_ = { t = 0, win = win, draw = draw, line = table.concat(line, "   "), before = before, after = after, step = 0 }
     self:Paint()
 end
@@ -1058,6 +1110,11 @@ end
 function B:Asked()
     local s, f = self.s, self.f
     if s.preview then two(f, "Play another", function() B:Close(false); B:PreviewEvolve(P.ORDER[random(1, #P.ORDER)]) end, "Close", function() B:Close(false) end); return end
+    if s.mode then
+        local go, text = GuildOS.PetAdventures:After(s)
+        two(f, go and text or "Back", go or function() B:Close(false) end, go and "Back" or nil, function() B:Close(false) end)
+        return
+    end
     local more = #P:Playable() > 1
     if s.practice then two(f, "Rematch", function() B:Rematch() end, "New opponent", function() B:Close(false); B:Practice() end, more and "Another pet" or nil, function() B:Another() end); return end
     if s.gone then f.status:SetText(s.foe .. " left."); two(f, "Close", function() B:Close(false) end); return end

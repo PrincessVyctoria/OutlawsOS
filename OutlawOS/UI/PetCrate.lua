@@ -92,6 +92,8 @@ function C:Paint()
     local any = left + P:DyesLeft() > 0
     local busy = self.op ~= nil and self.op < OUT
     local price, bal = P.CRATE.price, balance()
+    local free = any and GuildOS.PetSolo and GuildOS.PetSolo:FreeCrate()
+    if free then price = 0 end
     for _, c in ipairs(f.faces) do
         -- the new one stays a secret until it is out
         local got = own.got[c.id] and not (busy and self.r and self.r.pet == c.id)
@@ -119,14 +121,14 @@ function C:Paint()
             f.sub:SetText((r.pet and (P.SPECIES[r.pet][7] == "legendary" and "A legendary friend joins you" or "A new friend joins you") or "No new friend this time") .. ", with treats: " .. table.concat(names, ", ") .. "." .. (r.dye and "  And a rare " .. P.WEAR_BY["c:" .. r.dye].name .. "!" or ""))
         else f.title:SetText("Pet Crate"); f.sub:SetText("Treats for your pets, and maybe a new friend.") end
     end
-    f.yes.label:SetText(not any and "All found" or bal < price and ("Needs " .. price .. " Marks") or (self.r and "Open another for " or "Open for ") .. price .. " Marks")
+    f.yes.label:SetText(not any and "All found" or free and "Open your free crate" or bal < price and ("Needs " .. price .. " Marks") or (self.r and "Open another for " or "Open for ") .. price .. " Marks")
     f.yes:SetEnabled(not busy and any and bal >= price)
     f.my.label:SetText(self.r and self.r.pet and not busy and "Say hello" or "My Pets"); f.my:SetEnabled(not busy)
 end
 
 function C:Buy()
     if self.op and self.op < OUT then return end
-    local r, why = GuildOS.Marks:BuyPetCrate()
+    local r, why = GuildOS.Marks:BuyPetCrate(GuildOS.PetSolo and GuildOS.PetSolo:FreeCrate() or nil)
     self.err = not r and why or nil
     if r then
         self.r, self.op, self.shook, self.popped, self.told = r, 0, nil, nil, nil

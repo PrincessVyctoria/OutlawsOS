@@ -84,6 +84,8 @@ function V:Build(panel)
     local ti = txt(r, 34, GOLD, "LEFT", true); ti:SetPoint("LEFT", paw, "RIGHT", 10, 0); ti:SetText("My Pets")
     local back = GuildOS.MarksPanel.mkBtn(r, "Back to My Toon", 170, 32, "dark", 14); back:SetPoint("TOPRIGHT", 0, -10); back:SetScript("OnClick", function() V:Hide() end)
 
+    r.adv = GuildOS.MarksPanel.mkBtn(r, "Pet Adventures", 230, 40, "gold", 17); r.adv:SetPoint("RIGHT", back, "LEFT", -14, 0); r.adv:SetScript("OnClick", function() if GuildOS.PetAdventures then GuildOS.PetAdventures:Open() end end)
+
     local c = panelBox(r, 0, 376); r.col = c
     local cp = icon(c, "i_paw", 20); cp:SetPoint("TOPLEFT", 23, -24)
     local ct = txt(c, 21, GOLD, "LEFT", true); ct:SetPoint("LEFT", cp, "RIGHT", 7, 0); ct:SetText("Collection")
@@ -134,6 +136,8 @@ function V:Build(panel)
     r.xp = barOf(m, "ui_xp_frame", "ui_xp_fill", 356, 24, 13); r.xp:SetPoint("TOP", 0, -318); r.xp:SetFrameLevel(m:GetFrameLevel() + 3)
     r.xpT = txt(r.xp, 14, IVORY, "CENTER"); r.xpT:SetPoint("CENTER", 0, 0)
     local et = txt(m, 20, GOLD, "CENTER", true); et:SetPoint("TOP", 0, -356); et:SetText("Evolution Path")
+    r.stars = {}
+    for i = 1, P.STARS do local t = m:CreateTexture(nil, "OVERLAY"); Item(t, "auras_star", 24); t:SetPoint("CENTER", m, "TOP", (i - 3) * 27, -86); t:Hide(); r.stars[i] = t end
     r.evo = {}
     for i = 1, 3 do
         local e = CreateFrame("Frame", nil, m); r.evo[i] = e; e:SetSize(76, 76)
@@ -369,8 +373,10 @@ function V:Paint()
     local sp, key = P.SPECIES[id], B.Sheet(id, lv)
     if self.key ~= key then self.key = key; r.pet:SetTexture(MEDIA .. "pet_" .. key) end
     r.name:SetText(P:Called(id)); r.name:SetShown(not (r.edit and r.edit:IsShown())); r.pen:SetShown(r.name:IsShown())
-    r.kind:SetText((own.f and "Founder's " or "") .. P.NameOf(id, lv) .. ", Level " .. lv .. ", " .. P.TYPE_NAME[sp[1]])
-    r.xp:Set(need > 0 and into / need or 1); r.xpT:SetText(need > 0 and (into .. " / " .. need .. " XP") or "Highest level")
+    r.kind:SetText((own.f and "Founder's " or "") .. P.NameOf(id, lv) .. ", Level " .. lv .. ", " .. P.TYPE_NAME[sp[1]] .. (P:Behind(id) and "|cff9fe09f  +25% XP to catch up|r" or ""))
+    r.xp:Set(need > 0 and into / need or 1); r.xpT:SetText(need > 0 and (into .. " / " .. need .. " XP") or P:Stars(id) >= P.STARS and "Five stars!" or ("Star " .. (P:Stars(id) + 1) .. ": " .. ((own.sx or 0) % P.STAR_XP) .. " / " .. P.STAR_XP))
+    if need == 0 then r.xp:Set(P:Stars(id) >= P.STARS and 1 or ((own.sx or 0) % P.STAR_XP) / P.STAR_XP) end
+    for i, t in ipairs(r.stars) do t:SetShown(P:Stars(id) >= i) end
     local forms, at = #sp[2], P.Stage(id, lv)
     local when = forms == 2 and { 1, P.EVOLVE[2] } or { 1, P.EVOLVE[1], P.EVOLVE[2] }
     for i, e in ipairs(r.evo) do

@@ -1038,6 +1038,7 @@ function K:OnSync(env, sender)
         end)
         return
     end
+    if env.act == "daily" then if GuildOS.PetSolo then GuildOS.PetSolo:Heard(sender, env.data) end return end
     if env.act == "evo" then if GuildOS.PetNews then GuildOS.PetNews:Heard(sender, env.data) end return end
     if env.act ~= "pins" or type(env.data) ~= "table" or type(env.data.pins) ~= "table" then return end
     local pins = {}

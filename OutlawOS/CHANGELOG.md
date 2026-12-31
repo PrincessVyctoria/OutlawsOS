@@ -1,3 +1,18 @@
+## 2.50.00 (30 Dec 2026) — [Feature] Pet Adventures
+
+- **Do this:** restart WoW fully after updating (new files). Then My Pets > **Pet Adventures**, or type `/petadventures`.
+- **Story:** twelve outlaw bosses, one after the other, each with its own pet, outfit and attitude.
+- **Ladder:** ten rungs, new opponents every week, the same for everybody.
+- **Survival:** one pet against one opponent after the other. How far can it get?
+- **Daily Challenge:** everybody gets the same pets and the same luck. Three tries, and a board with guildmates' scores.
+- **Puzzles:** three a week. No luck, and you can see what they will do. Win before the turns run out.
+- **Quests:** three a day for treats and experience, and three weekly goals for a free Pet Crate.
+- **Achievements:** twenty, most with a title your pets carry into battle.
+- **Collection gifts** at 4, 8, 12 and 16 pets, up to a Golden Dye you can't get anywhere else.
+- Your companion learns from dungeon and raid bosses you beat together. A pet that is behind the others learns 25% faster.
+- After level 30, experience turns into stars, up to five.
+- None of this pays Marks. It pays treats, experience and looks.
+
 ## 2.49.00 (30 Dec 2026) — [Feature] Deeper pet battles
 
 - **Do this:** restart WoW fully after updating (new files). Both players need this version to battle each other; it tells you when somebody is behind. Practice works for everybody.
