@@ -1937,6 +1937,16 @@ function EKO:Candidates()
     return self:ReadyScan().ready
 end
 
+-- A Recruit joins this officer's promotion wave. Returns how many are in it, and whether they are new; nil for anybody else.
+function EKO:AddToWave(name)
+    local db, short = self:DB(), tostring(name):match("^([^-]+)")
+    local m = short and self:Roster()[short]
+    if not (db and db.ready and m and m.rank == "Recruit") then return nil end
+    for _, n in ipairs(db.ready.wave) do if n == short then return #db.ready.wave, false end end
+    table.insert(db.ready.wave, short)
+    return #db.ready.wave, true
+end
+
 function EKO:WaveText()
     local db = self:DB()
     local names = {}
@@ -2167,8 +2177,6 @@ local function buildReadyArt(EKO, root)
         r.nudge = abtn(r, L["Nudge"], 112, 30, "Interface\\ChatFrame\\UI-ChatIcon-Chat-Up", 14); r.nudge:Center()
         r.skip = abtn(r, L["Skip"], 112, 30, "Interface\\Buttons\\UI-GroupLoot-Pass-Up", 14); r.skip:Center()
         r.promo:SetScript("OnClick", function(self) local m = self:GetParent().m; if not m then return end
-            local rr = EKO:DB().ready
-            table.insert(rr.wave, m.name)
             if GuildOS.GuildManager then GuildOS.GuildManager:Promote(m.full) end
             refresh() end)
         r.nudge:SetScript("OnClick", function(self) local m = self:GetParent().m; if not m then return end
@@ -2177,7 +2185,7 @@ local function buildReadyArt(EKO, root)
         r.skip:SetScript("OnClick", function(self) local m = self:GetParent().m; if not m then return end
             EKO:DB().ready.skip[m.name] = now() + 7 * DAY
             refresh() end)
-        tip(r.promo, L["Promote"], L["Adds them to this wave and opens the game's guild window, where you set the rank."])
+        tip(r.promo, L["Promote"], "Adds them to this wave and opens the game's guild window, where you set the rank. The wave is your own list: other officers don't see it.")
         tip(r.nudge, L["Nudge"], L["Whispers them the Discord link and to /register their character."])
         tip(r.skip, L["Skip"], L["Hides them from the list for 7 days."])
         pool[i] = r
@@ -2560,7 +2568,6 @@ function EKO:BuildReadySub(panel)
             local promo = UI:CreateButton(row, "Promote", 80, 22)
             promo:SetPoint("LEFT", 640, 0)
             promo:SetScript("OnClick", function()
-                table.insert(r.wave, m.name)
                 if GuildOS.GuildManager then GuildOS.GuildManager:Promote(m.full) end
                 refresh()
             end)
@@ -3238,7 +3245,6 @@ local function buildSuggestArt(EKO, root)
             local waved = inWave[m.name]
             r.b.label:SetText(waved and L["In wave"] or L["Promote"]); r.b:SetEnabled(not waved)
             r.b:SetScript("OnClick", function()
-                if not inWave[m.name] then table.insert(r0.wave, m.name) end
                 if GuildOS.GuildManager then GuildOS.GuildManager:Promote(m.full) end
                 refresh()
             end)
@@ -3425,7 +3431,6 @@ function EKO:BuildSuggestSub(panel)
             local promo = UI:CreateButton(row, inWave[m.name] and "In wave" or "Promote", 80, 20)
             promo:SetPoint("RIGHT", -8, 0)
             promo:SetScript("OnClick", function()
-                if not inWave[m.name] then table.insert(r.wave, m.name) end
                 if GuildOS.GuildManager then GuildOS.GuildManager:Promote(m.full) end
                 refresh()
             end)

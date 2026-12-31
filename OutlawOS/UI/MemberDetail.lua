@@ -3279,7 +3279,7 @@ GuildOS.Dialogs = GuildOS.Dialogs or {}
 GuildOS.Dialogs["OUTLAWOS_MD_PROMOTE"] = {
     text = "%s", button1 = L["Promote"], button2 = L["Cancel"],
     OnAccept = function(_, name)
-        if type(name) == "string" and GuildPromote then GuildPromote(name) end
+        if type(name) == "string" and GuildOS.GuildManager then GuildOS.GuildManager:Promote(name) end
         C_Timer.After(1, function() if MD.data and MD.f and MD.f:IsShown() then populateArt(MD.data) end end)
     end,
     timeout = 0, whileDead = true, hideOnEscape = true,

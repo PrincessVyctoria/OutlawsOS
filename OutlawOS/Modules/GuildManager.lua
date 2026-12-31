@@ -134,8 +134,17 @@ function GuildManager:_protectedNotice(actionLabel, name)
 end
 
 -- All four route to the protected-action handoff (see header note above).
+-- Every Promote button comes through here. A Recruit joins the promotion wave (the list for the announcement); the rank
+-- itself is changed by hand in the game's guild window, and the chat line says both.
 function GuildManager:Promote(name)
-    return self:_protectedNotice(L["Promote"], name)
+    local E = GuildOS.EKO
+    local n, added = nil, nil
+    if E and E.AddToWave and name then n, added = E:AddToWave(name) end
+    if not n then return self:_protectedNotice(L["Promote"], name) end
+    GuildOS:Print(format("|cffFFD700%s|r %s this promotion wave (%d in it). Now set the rank in the game's guild window: right-click the name, then Promote. The game doesn't let addons change ranks.",
+        name:match("^([^-]+)") or name, added and "was added to" or "is in", n))
+    self:OpenNativeGuild()
+    return false
 end
 
 function GuildManager:Demote(name)

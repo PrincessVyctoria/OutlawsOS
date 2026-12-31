@@ -1,3 +1,9 @@
+## 3.00.26 (31 Dec 2026) — [Fix] Promote adds to the wave everywhere
+
+- **For officers:** every Promote button now adds a Recruit to your promotion wave: the right-click menu on Roster, the member card, Ready for Review and Inner Circle. A line in chat says so, with how many are in it.
+- Promote still opens the game's guild window, because the game doesn't let addons change ranks. Set the rank there and the wave shows it as promoted.
+- Fixed: Promote on a member's card did nothing, or gave a "blocked" message.
+
 ## 3.00.25 (31 Dec 2026) — [Feature] A switch to turn pets off
 
 - **Not into pets?** Settings > Notices has a **Pets** switch. Off means no offer of a first pet, no battle invites or trades, no pet news and no companion on the window. My Pets stays, and your pets keep everything.
