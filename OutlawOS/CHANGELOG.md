@@ -1,3 +1,7 @@
+## 3.00.12 (31 Dec 2026) — [Fix] The Donor Wall is easy to find
+
+- The Bank page has a **Donor Wall** button at the top right. Before, it was only inside View ledger, or `/donors`.
+
 ## 3.00.11 (31 Dec 2026) — [Feature] Buttons under the bug reports in Discord
 
 - **Do this:** close WoW fully, update, and start it again (new file).

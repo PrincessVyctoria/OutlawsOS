@@ -2013,6 +2013,13 @@ local function buildBankArt(container)
     W.hint:SetText(L["Shift-click: link in chat  \194\183  Right-click: ask for it  \194\183  Alt-click (officers): set a need"])
     W.count = H.T(p, 14, K.SOFT, nil, "RIGHT"); W.count:SetPoint("BOTTOMRIGHT", -16, 10)
 
+    -- on the search's row, at the right: that corner is free at every width, notice or not (3.00.12)
+    if GuildOS.DonorWall then
+        W.donorB = H.btn(p, 150, 34, "ld_btn_gold", "Donor Wall", 16); W.donorB:Fit(140)
+        W.donorB:SetScript("OnClick", function() GuildOS.DonorWall:Open() end)
+        H.tip(W.donorB, "Donor Wall", "Outlaws who gave gold to the guild bank, and their badges.")
+    end
+
     function H.layout()
         local note = nil
         local EKO = GuildOS.EKO
@@ -2030,6 +2037,7 @@ local function buildBankArt(container)
             y = y + 42
         end
         W.searchBg:ClearAllPoints(); W.searchBg:SetPoint("TOPLEFT", 12, -y)
+        if W.donorB then W.donorB:ClearAllPoints(); W.donorB:SetPoint("TOPRIGHT", -12, -y + 2) end
         W.sortB:ClearAllPoints(); W.sortB:SetPoint("LEFT", W.searchBg, "RIGHT", 10, 0)
         W.groupB:ClearAllPoints(); W.groupB:SetPoint("LEFT", W.sortB, "RIGHT", 8, 0)
         local sortLabel
