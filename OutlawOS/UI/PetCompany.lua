@@ -188,7 +188,10 @@ function G:Bed()
     B.Item(f.bed, "props_cushion", 132); B.Item(f.z, "emotes_sleep", 40)
     f.n:SetText(P:Called(id) .. " is having a nap")
 end
-if hooksecurefunc and GuildOS.AFKScreen and GuildOS.AFKScreen.Show then hooksecurefunc(GuildOS.AFKScreen, "Show", function() GuildOS:SafeCall(G.Bed, G) end) end
+-- UI/AFKScreen.lua loads after this file, so its door is only there a moment later.
+GuildOS.Compat.After(1, function()
+    if hooksecurefunc and GuildOS.AFKScreen and GuildOS.AFKScreen.Show then hooksecurefunc(GuildOS.AFKScreen, "Show", function() GuildOS:SafeCall(G.Bed, G) end) end
+end)
 
 ----------------------------------------------------------------------
 -- Links in chat

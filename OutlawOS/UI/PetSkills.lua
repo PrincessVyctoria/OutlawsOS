@@ -68,6 +68,35 @@ local function hud(f)
     f.dnd:SetScript("OnClick", function() local st = settings(); st.petNoInvites = not st.petNoInvites or nil; tip() end)
     f.dnd:SetScript("OnEnter", function() f.dnd.over = true; tip() end)
     f.dnd:SetScript("OnLeave", function() f.dnd.over = nil; if GameTooltip then GameTooltip:Hide() end end)
+    -- the rest of the team, under the health bars: click one of yours to swap
+    for w, o in pairs(f.side) do
+        o.bench = {}
+        for i = 1, 3 do
+            local b = CreateFrame("Button", nil, f.hud); o.bench[i] = b
+            b:SetSize(40, 46); b.edge = b:CreateTexture(nil, "BACKGROUND"); b.edge:SetSize(40, 40); b.edge:SetPoint("TOP")
+            b.bg = b:CreateTexture(nil, "BACKGROUND", nil, 1); b.bg:SetPoint("TOPLEFT", 1, -1); b.bg:SetSize(38, 38); b.bg:SetColorTexture(0.05, 0.08, 0.15, 1)
+            b.face = b:CreateTexture(nil, "ARTWORK"); b.face:SetPoint("BOTTOM", b.bg, "BOTTOM", 0, 1)
+            b.hp = b:CreateTexture(nil, "ARTWORK"); b.hp:SetPoint("BOTTOMLEFT"); b.hp:SetHeight(4)
+            b:SetScript("OnClick", function() if w == "L" then B:Choose("to" .. i) end end)
+            b:SetScript("OnEnter", function()
+                local s = B.s
+                local d = s and (w == "L" and s.mineT or s.hisT)
+                if d and d[i] and GameTooltip then GameTooltip:SetOwner(b, "ANCHOR_BOTTOM"); GameTooltip:SetText(d[i].name, 1, 0.84, 0.47); GameTooltip:AddLine(P.TYPE_NAME[P.SPECIES[d[i].id][1]] .. ", level " .. d[i].lv, 1, 1, 1); if b.can then GameTooltip:AddLine("Click to swap. It takes your turn.", 0.6, 0.9, 0.6) end GameTooltip:Show() end
+            end)
+            b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+            b:Hide()
+        end
+    end
+    -- one item a battle
+    f.item = button(f, "Item", 92, 26, "dark", 13); f.item:SetPoint("BOTTOMLEFT", 16, 72)
+    f.item:SetScript("OnClick", function() f.bag = not f.bag; B:PaintHud() end)
+    f.goods = {}
+    for i, k in ipairs(P.ITEMS) do
+        local b = button(f.hud, k[2], 128, 30, "gold", 13); f.goods[i] = b; b:SetPoint("BOTTOMLEFT", 12 + (i - 1) * 134, 40); b:SetFrameLevel(f.hud:GetFrameLevel() + 8)
+        b:SetScript("OnClick", function() f.bag = nil; B:Choose(k[1]); B:PaintHud() end)
+        b:SetScript("OnEnter", function() b.over = true; b.Look(); if GameTooltip then GameTooltip:SetOwner(b, "ANCHOR_TOP"); GameTooltip:SetText(k[2], 1, 0.84, 0.47); GameTooltip:AddLine(k[3], 1, 1, 1, true); GameTooltip:Show() end end)
+    end
+    f.eyes = txt(f.hud, 13, IVORY); f.eyes:SetPoint("TOP", 0, -48)
     f.hudDone = true
 end
 
@@ -84,7 +113,7 @@ function B:States()
     if not (f and s and s.b) then return end
     if not f.hudDone then hud(f) end
     for w, side in pairs({ L = s.me, R = s.me == "a" and "b" or "a" }) do
-        local p, d = f.side[w].plate, s.b[side]
+        local p, d = f.side[w].plate, B.Seen(s, side)
         local k = min(1, d.charge / 100)
         p.ch:SetShown(k > 0); p.ch:SetWidth(max(1, 278 * k))
         if k >= 1 then p.ch:SetColorTexture(1, 0.80, 0.25, 1) else p.ch:SetColorTexture(0.55, 0.45, 0.85, 1) end
@@ -113,8 +142,32 @@ function B:PaintHud()
     local fight = s.phase == "fight" and s.b and not s.evo
     local ready = fight and not s.busy
     f.dnd.Look()
+    local free = ready and not s.watch and not s.wait
+    local can = free and P.CanUse(s.b, s.me, "snack")
+    f.item:SetShown(fight and not s.watch and not s.b.noItems or false); f.item.on = can or false; f.item.Look()
+    if not can then f.bag = nil end
+    for _, b in ipairs(f.goods) do b:SetShown(f.bag and can or false) end
+    local n = 0; for _ in pairs(s.eyes or {}) do n = n + 1 end
+    f.eyes:SetText(fight and n > 0 and (n == 1 and "1 guildmate is watching" or n .. " guildmates are watching") or "")
+    for w, o in pairs(f.side) do
+        local side = w == "L" and s.me or (s.me == "a" and "b" or "a")
+        local team, specs, at = fight and s.b.team and s.b.team[side], w == "L" and s.mineT or s.hisT, 0
+        for i, b in ipairs(o.bench) do
+            local d = team and team[i]
+            local out = d and i ~= s.vis[side]
+            b:SetShown(out or false)
+            if out then
+                b:ClearAllPoints(); b:SetPoint(w == "L" and "TOPLEFT" or "TOPRIGHT", o.plate, w == "L" and "BOTTOMLEFT" or "BOTTOMRIGHT", (w == "L" and 1 or -1) * (4 + at * 46), -64); at = at + 1
+                V.Face(b.face, B.Sheet(specs[i].id, specs[i].lv), 36)
+                local dead = d.hp <= 0
+                b.can = w == "L" and free and P.CanUse(s.b, s.me, "to" .. i)
+                b.face:SetDesaturated(dead); b:SetAlpha(dead and 0.45 or 1); b.edge:SetColorTexture(b.can and 0.45 or 0.55, b.can and 0.85 or 0.45, b.can and 0.5 or 0.28, 1)
+                b.hp:SetShown(not dead); b.hp:SetWidth(max(1, 40 * d.hp / d.max)); b.hp:SetColorTexture(0.38, 0.70, 0.42, 1)
+            end
+        end
+    end
     local text
-    if ready and not settings().petNoHint then
+    if ready and not s.watch and not settings().petNoHint then
         local foe = s.me == "a" and "b" or "a"
         if P.CanUse(s.b, foe, "ultimate") then text = "Their Ultimate is ready!" elseif P.CanUse(s.b, foe, "special") then text = P.SpecialOf(s.his.id, s.his.alt) .. " is ready" end
     end
@@ -123,7 +176,7 @@ function B:PaintHud()
         local on = ready and not s.wait and P.CanUse(s.b, s.me, m) and P.Combo(s.b[s.me], m) and true or false
         f.moves[m].combo:SetShown(on); B.Item(f.moves[m].combo, on and "status_combo" or nil, 28)
     end
-    f.give:SetShown(fight and not (s.mode and (s.mode.limit or s.mode.kind == "daily")) and true or false)
+    f.give:SetShown(fight and not s.watch and not (s.mode and (s.mode.limit or s.mode.kind == "daily")) and true or false)
     if fight then
         local sure = s.giving and clock() - s.giving < 5
         f.give.on = s.b.turn > P.GIVE_AT; f.give.label:SetText(sure and "Sure?" or "Give up"); f.give.Look()

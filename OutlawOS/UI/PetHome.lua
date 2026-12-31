@@ -34,6 +34,7 @@ function H:Build()
     local x = button(f.hud, "X", 34, 34); x:SetPoint("TOPRIGHT", -10, -10); x:SetScript("OnClick", function() f:Hide() end)
     f.edit = button(f.hud, "Decorate", 120, 34, "gold", 14); f.edit:SetPoint("RIGHT", x, "LEFT", -8, 0); f.edit:SetScript("OnClick", function() H.mode = not H.mode and "d" or nil; H:Paint() end)
     f.treat = button(f.hud, "Give a treat", 140, 34, "gold", 14); f.treat:SetPoint("RIGHT", x, "LEFT", -8, 0); f.treat:SetScript("OnClick", function() H:Treat() end)
+    f.trade = button(f.hud, "Trade", 96, 34, "dark", 14); f.trade:SetPoint("RIGHT", f.treat, "LEFT", -8, 0); f.trade:SetScript("OnClick", function() H.swap = not H.swap; H.page, H.ask = 1, nil; H:Paint() end)
     f.pets, f.items, f.cells = {}, {}, {}
     f.tabD = button(f, "Furniture", 104, 28, "dark", 13); f.tabD:SetPoint("BOTTOMLEFT", 12, BAR - 34); f.tabD:SetScript("OnClick", function() H.mode, H.page = "d", 1; H:Paint() end)
     f.tabG = button(f, "Rooms", 104, 28, "dark", 13); f.tabG:SetPoint("LEFT", f.tabD, "RIGHT", 6, 0); f.tabG:SetScript("OnClick", function() H.mode, H.page = "g", 1; H:Paint() end)
@@ -50,14 +51,14 @@ function H:Drop()
     for _, p in ipairs(f.pets) do p.tex:SetTexture(nil); p:Hide() end
     for _, i in ipairs(f.items) do B.Item(i.tex, nil); i:Hide() end
     for _, c in ipairs(f.cells) do B.Item(c.ic, nil); c.ic:SetTexture(nil) end
-    self.mode, self.sel = nil, nil
+    self.mode, self.sel, self.swap = nil, nil, nil
 end
 -- who: nil for my own.
 function H:Open(who)
     if not self.f then self:Build() end
     local me = UnitName and UnitName("player") or ""
     if who and who:match("^([^-]+)"):lower() == me:lower() then who = nil end
-    self.who, self.mode, self.page, self.sel = who, nil, 1, nil
+    self.who, self.mode, self.page, self.sel, self.swap = who, nil, 1, nil, nil
     self.home = who and L:HomeOf(who) or L:Home()
     local list = {}
     if who then for _, e in ipairs(GuildOS.PetNews and GuildOS.PetNews:Of(who) or {}) do list[#list + 1] = { id = e.id, lv = e.lv, name = e.name, w = e.w } end
@@ -205,13 +206,15 @@ function H:Paint()
     local mine = not self.who
     if self.bgOn ~= h.bg then self.bgOn = h.bg; f.bg:SetTexture(MEDIA .. L.ROOM_BY[h.bg][4]) end
     f.title:SetText(mine and "Pet Home" or L.Proper(self.who) .. "'s Pet Home")
-    f.edit:SetShown(mine); f.edit.label:SetText(self.mode and "Done" or "Decorate"); f.treat:SetShown(not mine and #self.list > 0)
+    f.edit:SetShown(mine); f.edit.label:SetText(self.mode and "Done" or "Decorate"); f.treat:SetShown(not mine and #self.list > 0); f.trade:SetShown(not mine and #self.list > 0 and GuildOS.PetTrade ~= nil); f.trade.label:SetText(self.swap and "Cancel" or "Trade")
     for i = 1, max(#h.it, #f.items) do if h.it[i] then self:PlaceItem(i) else f.items[i]:Hide() end end
     local dec = self.mode ~= nil and mine
-    f.tabD:SetShown(dec); f.tabG:SetShown(dec); f.hint:SetShown(dec); f.marks:SetShown(dec); f.about:SetShown(not dec)
+    f.tabD:SetShown(dec); f.tabG:SetShown(dec); f.hint:SetShown(dec); f.marks:SetShown(dec); f.about:SetShown(not dec and not self.swap)
     f.marks:SetText(balance() .. " Marks")
+    f.hint:ClearAllPoints(); f.hint:SetPoint("LEFT", f.tabG, "RIGHT", 14, 0); f.hint:SetWidth(470)
     f.hint:SetText(self.mode == "g" and "Pick a room. Your furniture moves along." or "Drag to move, right-click to turn round, shift-click to put away.")
     f.about:SetText(mine and "Click a pet to pet it. Guildmates can visit from your member card." or #self.list == 0 and "Nobody is home." or "Click a pet to say hello. You can send " .. L:Left() .. " more treats today.")
+    if self.swap and not mine then self:Offers(); return end
     local src = self.mode == "g" and L.ROOMS or L.DECOR
     local pages = math.ceil(#src / (PER - 1))
     for i = 1, PER do
@@ -236,6 +239,30 @@ function H:Paint()
             B.Item(c.ic, "ui_arrow", 40); c.ic:SetAlpha(1); c.t:SetText("More"); c.t:SetTextColor(IVORY[1], IVORY[2], IVORY[3]); c.edge:SetColorTexture(0.30, 0.34, 0.42, 1); c.tip = nil
             c.go = function() H.page = (H.page or 1) % pages + 1; H:Paint() end
         end
+    end
+end
+
+-- Trading: which of mine for the one I clicked (or their first).
+function H:Offers()
+    local f, d = self.f, self.list[self.sel or 1]
+    f.hint:SetShown(true); f.hint:ClearAllPoints(); f.hint:SetPoint("BOTTOMLEFT", 16, BAR - 28); f.hint:SetWidth(RW - 30)
+    f.hint:SetText("Which of yours do you offer for |cffffd070" .. d.name .. "|r (" .. P.NameOf(d.id, d.lv) .. ", level " .. d.lv .. ")? Click another pet in the room to ask for that one.")
+    local own = {}
+    for _, id in ipairs(P.ORDER) do if P:Own(id) then own[#own + 1] = id end end
+    local pages = math.ceil(#own / (PER - 1))
+    for i = 1, PER do
+        local c, id = cell(f, i), i < PER and own[(self.page - 1) * (PER - 1) + i] or nil
+        c:SetShown(id ~= nil or i == PER and pages > 1)
+        if id then
+            B.Item(c.ic, nil); V.Face(c.ic, B.Sheet(id, P:Level(id)), 46); c.ic:SetTexture(MEDIA .. "pet_" .. B.Sheet(id, P:Level(id))); c.ic:SetAlpha(1)
+            c.t:SetText("Level " .. P:Level(id)); c.t:SetTextColor(IVORY[1], IVORY[2], IVORY[3]); c.edge:SetColorTexture(0.30, 0.34, 0.42, 1); c.tip = { P:Called(id), "Click twice to offer it." }
+            c.go = function()
+                if self.ask ~= id .. d.id then self.ask = id .. d.id; self:Say("Offer " .. P:Called(id) .. " for " .. d.name .. "? Click it again to send. Its clothes stay with you."); return end
+                self.ask = nil
+                local ok, why = GuildOS.PetTrade:Offer(self.who, id, d.id)
+                self:Say(why, not ok); if ok then self.swap = nil; self:Paint() end
+            end
+        elseif c:IsShown() then B.Item(c.ic, "ui_arrow", 40); c.ic:SetAlpha(1); c.t:SetText("More"); c.tip = nil; c.go = function() self.page = self.page % pages + 1; self:Paint() end end
     end
 end
 

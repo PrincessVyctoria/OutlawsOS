@@ -373,6 +373,7 @@ function S:Done(b, win)
             if m.at % 3 == 0 and (s.day.wave or 0) < min(9, m.at) then s.day.wave = m.at; out[#out + 1] = "You found " .. self:Treats(1) end
             self:Check()
         else out[1] = "You beat " .. (m.at - 1) .. (m.at == 2 and " opponent" or " opponents") end
+    elseif m.kind == "boss" then return GuildOS.PetRank:BossHit(b)
     elseif m.kind == "daily" then
         local v = S.Score(b.b, b.me, win)
         out[1] = "Score " .. v

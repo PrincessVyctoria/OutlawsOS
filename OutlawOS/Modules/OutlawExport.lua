@@ -71,6 +71,7 @@
 --     showcase = {
 --       members = { { name = "Name", notoriety = { level = 7, title = "Wanted", score = 80 },
 --                     keepsakes = { count = 9, total = 60, pins = { { id = "globe", name = "...", rarity = "epic", at = 1796000000 } } } } },
+--       -- a member may also have pets = { { id = "cat3", kind = "Masked Lion", name = "Mr Socks", level = 30, founder = true|nil } }   (2.53.00)
 --       achievements = { level = 3, renown = 1200, title = "...", earned = { { title = "...", at = 1796000000, key = "Name-Realm" } },
 --                        next = { { title = "...", current = 4, target = 10 } } },
 --       milestones = { { type = "ding", name = "Name", key = "Name-Realm", detail = "60", ts = 1796000000 } },
@@ -403,6 +404,14 @@ function OE:Showcase()
                     end
                     local okC, count, total = pcall(K.Count, K, name)
                     rec(name).keepsakes = { count = okC and count or nil, total = okC and total or nil, pins = pins }
+                end
+                -- the pets they show off (2.53.00): for their page on the website
+                local PN, Pt = GuildOS.PetNews, GuildOS.Pets
+                local okP, pets = pcall(function() return PN and Pt and PN:Of(name) or {} end)
+                if okP and type(pets) == "table" and #pets > 0 then
+                    local t = {}
+                    for i, e in ipairs(pets) do t[i] = { id = e.id .. Pt.Stage(e.id, e.lv), kind = Pt.NameOf(e.id, e.lv), name = str(e.name, 24), level = e.lv, founder = e.f or nil } end
+                    rec(name).pets = t
                 end
             end
         end

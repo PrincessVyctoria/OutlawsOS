@@ -1,3 +1,17 @@
+## 2.53.00 (30 Dec 2026) — [Feature] The Pet Arena, team battles and trading
+
+- **Do this:** restart WoW fully after updating (new files). Both players need this version to battle each other. Then My Pets > **Pet Arena**, or `/petarena`.
+- **Teams:** two or three pets a side. Click a pet on your bench to swap: that takes your turn. When one is knocked out, the next steps in.
+- **One item a battle** instead of a move: a Snack heals, a Smoke Bomb makes their attack miss, a War Horn fills your Ultimate.
+- **Seasons:** a month each, with six ranks and eight rewards. Up to three ranked battles a day with the same guildmate.
+- **The Weekly Cup,** most points in a week, and **the champion's belt:** beat the holder to take it.
+- **Guild boss:** one a week. Three tries a day each, and everybody's damage counts together.
+- **Watch battles** between guildmates as they happen. You can turn off being watched under Options.
+- **Trophies,** and win streaks are told to the guild.
+- **Trading:** visit a guildmate's pet home and offer one of yours for one of theirs. It keeps its level, stars, friendship and name; clothes stay with you.
+- **Officers:** a Balance page shows how often each pet wins.
+- Your showcase pets also appear on your page on our website after the next roster sync.
+
 ## 2.52.00 (30 Dec 2026) — [Feature] Pet homes, diaries and visits
 
 - **Do this:** restart WoW fully after updating (new files). Everything is on My Pets.

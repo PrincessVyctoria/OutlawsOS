@@ -16,7 +16,9 @@ local function button(p, text, w, h, style, size) return GuildOS.MarksPanel.mkBt
 
 local SKILLS = { "easy", "normal", "hard" }
 local function nextOf(list, cur) for i, v in ipairs(list) do if v == cur then return list[i + 1] end end return list[1] end
+local TEAM = { "One pet each", "Two on two", "Teams of three" }
 local CHOICE = {
+    function(s, st, go) local n = tonumber(st.petTeam) or 1; if go then n = n % 3 + 1; st.petTeam = n > 1 and n or nil end; return "Pets: " .. TEAM[n] end,
     function(s, st, go) if go then st.petBest3 = not st.petBest3 or nil end; return "Rounds: " .. (st.petBest3 and "Best of 3" or "One battle") end,
     function(s, st, go)
         if s.solo then
@@ -42,7 +44,7 @@ local OPTIONS = {
     { "petCalm", "Moving backgrounds", true }, { "petColor", "Colorblind health bars" },
     { "petNoEmotes", "Emotes", true }, { "petNoKeys", "Keys 1 to 5 for moves", true },
     { "petNoEvoNews", "Evolution news", true }, { "petNoHint", "Warn when their special is ready", true },
-    { "petNoCheer", "Companion cheers for you", true }, { "petNoVisit", "Guildmates' pets visit", true },
+    { "petNoWatch", "Guildmates can watch", true }, { "petNoCheer", "Companion cheers for you", true }, { "petNoVisit", "Guildmates' pets visit", true },
 }
 local HELP = {
     "|cffffd678Taking turns|r\nYou both pick a move at the same time. You can change it until the other player locks in. After 30 seconds your pet uses Strike.",
@@ -51,12 +53,15 @@ local HELP = {
     "|cffffd678Combos|r\nBreaker: Strike, Strike, Heavy (can't miss, 15% harder). Riposte: Strike, Guard, Strike (20% harder). Flurry: Heavy, Strike, special (20% harder).",
     "|cffffd678Burn, dizzy and chill|r\nBurn hurts at the end of each turn. A dizzy pet misses a third of its attacks. A chilled pet is weaker and slower. From level 5 every pet can learn a second special that does one of these.",
     "|cffffd678Types and arenas|r\nFang is strong against Feather, Feather against Shell, Shell against Fang. Every arena has one small rule, the same for both.",
+    "|cffffd678Teams and items|r\nIn a team, click a pet under your health bar to swap: that takes your turn. When one is knocked out the next steps in. Once a battle you can use an item instead of a move.",
     "|cffffd678Rewards|r\nBeating a guildmate pays Marks, once a day for each person. After three turns you can give up and still learn a little. After turn 15 it's sudden death.",
 }
 local MOVE = { strike = "Strike", heavy = "Heavy" }
 local function logLine(s, l)
-    local who = (l.who == s.me and s.mine or s.his)
+    local q = (l.who == s.me and s.mine or s.his)
+    local who = { name = l.nm or q.name, id = l.pid or q.id }
     local n = "|cffb8ad99" .. l.turn .. "|r  " .. (l.who == s.me and "|cff9fd4ff" or "|cffffb0a0") .. who.name .. "|r "
+    if l.move == "enters" then return n .. "steps in." elseif l.move == "item" then return n .. "uses a " .. P.ITEM_BY[l.what][2] .. (l.what == "snack" and ": +" .. l.dmg or "") .. "." end
     if l.move == "gets" then return n .. (l.what == "burn" and "is burning." or l.what == "chill" and "is chilled." or "is dizzy.") elseif l.move == "burn" then return n .. "burns for " .. l.dmg .. "." end
     if l.move == "guard" then return n .. "guards." elseif l.move == "thorns" then return n .. "throws back " .. l.dmg .. "." end
     n = n .. "uses " .. (MOVE[l.move] or l.move == "ultimate" and P.ULT[P.SPECIES[who.id][1]] or P.SpecialOf(who.id, l.alt)) .. ": "
@@ -166,7 +171,7 @@ end
 function B:Extras(f)
     f.opts = {}
     for i, fn in ipairs(CHOICE) do
-        local b = button(f.hud, "", 330, 44, "dark", 16); b:SetPoint("TOP", 0, -150 - (i - 1) * 56); b:Hide()
+        local b = button(f.hud, "", 330, 44, "dark", 16); b:SetPoint("TOP", 0, -130 - (i - 1) * 54); b:Hide()
         b:SetScript("OnClick", function() if B.s and B.s.phase == "setup" then b.label:SetText(fn(B.s, settings(), true)) end end)
         f.opts[i] = b
     end

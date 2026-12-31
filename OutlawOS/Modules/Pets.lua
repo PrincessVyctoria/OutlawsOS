@@ -185,7 +185,7 @@ end
 
 
 ----------------------------------------------------------------------
--- Rules 3 (2.49.00). Both clients must have the same ones: UI/PetBattle.lua sends P.RULES with every invite and pick.
+-- Rules 4 (2.53.00). Both clients must have the same ones: UI/PetBattle.lua sends P.RULES with every invite and pick.
 --   Specials   every pet knows two, one of them picked before the battle. The second (from level 5) hits and leaves something
 --              behind: Fang burns, Feather dizzies, Shell chills.
 --   Burn       4% of its health at the end of a turn. Dizzy: 35% of attacks miss. Chill: a fifth weaker, and slower.
@@ -193,8 +193,12 @@ end
 --   Combos     three moves in a row that make the last one better.
 --   Perks      one for each pet, from level 3.
 --   Arenas     each has one small rule, the same for both.
+--   Teams      two or three pets a side, one in front. "to1" to "to3" changes the one in front and takes the turn; when it is
+--              knocked out the next one steps in. Whoever still has a pet standing wins.
+--   Items      one a battle, instead of a move: a snack heals 22%, a smoke bomb makes their attack miss,
+--              a horn fills the Ultimate and makes the next hit stronger.
 ----------------------------------------------------------------------
-P.RULES = 3
+P.RULES = 4
 P.ALT_AT, P.PERK_AT = 5, 3
 P.ALT = { fang = "Searing Claws", feather = "Dizzying Dive", shell = "Frozen Slam" }
 P.ALT_FX = { fang = "fire", feather = "gale", shell = "crystal" }
@@ -239,6 +243,24 @@ local function side(id, level, opt)
     if from then s.hp = max(1, floor(s.max * from + 0.5)) end
     return s
 end
+P.ITEMS = { { "snack", "Snack", "Heals 22% of its health. Takes your turn." }, { "smoke", "Smoke Bomb", "Their attack this turn misses, even an Ultimate. Takes your turn." }, { "horn", "War Horn", "Fills the Ultimate, and your next hit is a quarter stronger. Takes your turn." } }
+P.ITEM_BY = {}
+for _, k in ipairs(P.ITEMS) do P.ITEM_BY[k[1]] = k end
+-- Two or three pets a side: lists of { id, lv, alt, perk }.
+function P.NewTeams(seed, A, D, arena)
+    local b = P.NewBattle(seed, A[1].id, A[1].lv, D[1].id, D[1].lv, A[1], D[1], arena)
+    if not b then return nil end
+    b.team, b.at_ = { a = { b.a }, b = { b.b } }, { a = 1, b = 1 }
+    for w, l in pairs({ a = A, b = D }) do for i = 2, #l do b.team[w][i] = P.Side(l[i].id, l[i].lv, l[i]) end end
+    b.long = max(#A, #D)
+    return b
+end
+local function enter(b, w, i, log, ko)
+    b.at_[w] = i; b[w] = b.team[w][i]
+    local s = b[w]
+    s.ready = max(s.ready, b.turn + 1); s.m1, s.m2, s.wound = nil, nil, nil
+    log[#log + 1] = { who = w, move = "enters", to = i, hp = s.hp, ko = ko or nil }
+end
 function P.NewBattle(seed, idA, lvA, idB, lvB, optA, optB, arena)
     if not (P.SPECIES[idA] and P.SPECIES[idB]) then return nil end
     local b = { turn = 1, a = side(idA, lvA, optA), b = side(idB, lvB, optB), at = P.ARENA[arena or ""] or {} }
@@ -246,8 +268,12 @@ function P.NewBattle(seed, idA, lvA, idB, lvB, optA, optB, arena)
     for _ = 1, 3 do roll(b) end
     return b
 end
+P.Side = side
 P.MOVES = { "strike", "heavy", "guard", "special", "ultimate" }
 function P.CanUse(b, who, move)
+    local to = b.team and move:match("^to([123])$")
+    if to then to = tonumber(to); local s = b.team[who][to]; return s ~= nil and to ~= b.at_[who] and s.hp > 0 end
+    if P.ITEM_BY[move] then return not b.noItems and not (b.used and b.used[who]) end
     if move == "special" then return b.turn >= b[who].ready end
     if move == "ultimate" then return b[who].charge >= 100 end
     return move == "strike" or move == "heavy" or move == "guard"
@@ -260,7 +286,8 @@ local function charge(b, s, n) s.charge = min(100, s.charge + n * (b.at.charge o
 local function base(b, from, to, mult)
     local k = 1
     if P.BEATS[from.type] == to.type then k = P.STRONG elseif P.BEATS[to.type] == from.type then k = P.WEAK end
-    if b.turn > P.SUDDEN then mult = mult * (1 + 0.25 * (b.turn - P.SUDDEN)) end
+    local late = b.turn - P.SUDDEN * (b.long or 1)
+    if late > 0 then mult = mult * (1 + 0.25 * late) end
     if from.chill > 0 then mult = mult * P.CHILL end
     return from.pow * mult * k * (b.at.all or 1) * (30 / (30 + to.grd)), k
 end
@@ -287,7 +314,7 @@ end
 -- For the tip on a move: the least and most it can do now, before a critical, and its chance to miss.
 function P.Range(b, who, move)
     local s, t = b[who], b[who == "a" and "b" or "a"]
-    if move == "guard" then return nil end
+    if not (MULT[move] or move == "special") then return nil end
     local m, c = worth(s, move)
     if s.wound then m = m * 1.25 end
     local d = base(b, s, t, m)
@@ -302,7 +329,7 @@ local function hit(b, from, to, move, log, who)
     d = d * (0.8 + 0.4 * roll(b))
     local guarded = to.guarding or nil
     if guarded then d = d * blocks(b, to) end
-    if to.dodge and move ~= "ultimate" then to.dodge = nil; lost = true end
+    if to.dodge and (move ~= "ultimate" or to.smoke) then to.dodge = nil; lost = true end
     local crit = roll(b) < P.CRIT + (from.perk == "clover" and 0.05 or 0) + (b.at.crit or 0)
     if crit then d = d * P.CRIT_MULT end
     d = lost and 0 or floor(d + 0.5)
@@ -333,6 +360,15 @@ function P.Turn(b, moveA, moveB)
     for _, w in ipairs({ "a", "b" }) do if not P.CanUse(b, w, mv[w]) then mv[w] = "strike" end end
     for _, w in ipairs({ "a", "b" }) do
         local s = b[w]
+        local to = b.team and mv[w]:match("^to([123])$")
+        if to then enter(b, w, tonumber(to), log); s = b[w]; mv[w] = "rest"
+        elseif P.ITEM_BY[mv[w]] then
+            b.used = b.used or {}; b.used[w] = true
+            local it, n = mv[w], 0
+            if it == "snack" then n = min(s.max - s.hp, floor(s.max * 0.22 + 0.5)); s.hp = s.hp + n elseif it == "smoke" then s.dodge, s.smoke = true, true; local t = b[w == "a" and "b" or "a"]; t.dizzy = max(t.dizzy, 1) else s.charge = min(100, s.charge + 100); s.wound = true end
+            log[#log + 1] = { who = w, move = "item", what = it, dmg = n }
+            mv[w] = "rest"
+        end
         s.guarding, s.thorns = mv[w] == "guard", nil
         if mv[w] == "guard" then log[#log + 1] = { who = w, move = "guard" }; charge(b, s, P.CHARGE.guard) end
         if mv[w] == "special" then
@@ -350,7 +386,7 @@ function P.Turn(b, moveA, moveB)
     local fresh = {}
     for _, w in ipairs(order) do
         local s, t = b[w], b[w == "a" and "b" or "a"]
-        if s.hp > 0 and t.hp > 0 and mv[w] ~= "guard" then
+        if s.hp > 0 and t.hp > 0 and mv[w] ~= "guard" and mv[w] ~= "rest" then
             if mv[w] == "ultimate" then s.charge = 0 end
             local landed = hit(b, s, t, mv[w], log, w)
             if mv[w] == "special" then
@@ -376,15 +412,21 @@ function P.Turn(b, moveA, moveB)
         end
         for _, k in ipairs({ "dizzy", "chill" }) do if s[k] > 0 and fresh[s] ~= k then s[k] = s[k] - 1 end end
         if mv[w] == "guard" then s.wound = true end
-        s.guarding, s.thorns, s.dodge = nil, nil, nil
+        s.guarding, s.thorns, s.dodge, s.smoke = nil, nil, nil, nil
         s.m2, s.m1 = s.m1, mv[w]
     end
     b.turn = b.turn + 1
+    if b.team then
+        for _, w in ipairs({ "a", "b" }) do
+            if b[w].hp <= 0 then for i, s in ipairs(b.team[w]) do if s.hp > 0 then enter(b, w, i, log, true); break end end end
+        end
+    end
     local A, B = b.a, b.b
-    if A.hp <= 0 or B.hp <= 0 or b.turn > (b.limit or P.MAX_TURNS) then
+    if A.hp <= 0 or B.hp <= 0 or b.turn > (b.limit or P.MAX_TURNS * (b.long or 1)) then
         b.over = true
-        if b.limit and B.hp > 0 then b.winner = "b"; return log end      -- a puzzle has to be finished in time
+        if b.limit and B.hp > 0 then b.winner = b.race and A.hp > 0 and "draw" or "b"; return log end      -- a puzzle has to be finished in time
         local x, y = A.hp / A.max, B.hp / B.max
+        if b.team then x, y = 0, 0; for _, s in ipairs(b.team.a) do x = x + s.hp / s.max end for _, s in ipairs(b.team.b) do y = y + s.hp / s.max end end
         b.winner = x > y and "a" or y > x and "b" or "draw"
     end
     return log
@@ -395,6 +437,11 @@ end
 function P.Think(b, who, r, skill)
     local me, foe = b[who], b[who == "a" and "b" or "a"]
     local ult = P.CanUse(b, who, "ultimate")
+    -- a bot heals when it gets close, and gives a tired pet a rest
+    if skill ~= "easy" and me.hp < me.max * 0.45 and me.hp > 0 and not ult then
+        if P.CanUse(b, who, "snack") and r > 0.35 then return "snack" end
+        if b.team and me.hp < me.max * 0.3 and r > 0.6 then for i = 1, #b.team[who] do if P.CanUse(b, who, "to" .. i) and b.team[who][i].hp > b.team[who][i].max * 0.6 then return "to" .. i end end end
+    end
     if skill == "easy" then return ult and r < 0.25 and "ultimate" or P.CanUse(b, who, "special") and r < 0.15 and "special" or r > 0.75 and "guard" or r < 0.5 and "strike" or "heavy" end
     if skill == "hard" then
         if ult and r < 0.92 then return "ultimate" end

@@ -5,17 +5,17 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "2.52.00",
+    version = "2.53.00",
     text = [[- New: donor badges and the Donor Wall. Gold you put in the guild bank counts, past gold too. /donors
 - New: raids made with /createraid in Discord join the calendar, and the reactions fill the sign-up.
 - New: Outlaw Pets. Pick your free first pet: compare them, try their special move and name it. /pets
 - New: Pet Crates in the Shop, treats, and friendship. Feed and dress up your pets on My Pets.
 - New: Pet Adventures on My Pets: a story, a ladder, survival, a daily challenge, puzzles and quests.
-- New: a home, a diary and a guide for your pets. Visit each other, and send treats.
+- New: the Pet Arena: seasons, a weekly cup, a guild boss, teams, and battles to watch.
+- New: pet homes to decorate and visit, diaries, treats for guildmates' pets, and trading.
 - New: deeper pet battles: Ultimates, combos, second specials and perks. Both players need this version.
 - Fixed: Marks from an officer took minutes to show up. Guild sync loses far fewer messages.
 - Fixed: gifted crates that said "The crate did not open". Try them again, nothing was lost.
-- Fixed: "No player named..." flooding your chat when somebody logs off.
 - Need staff? Type !officer or !recruiter and what you need in guild chat. It pings them on Discord.
 - New: our website, ekoutlaws.com, is on the Now page under the Discord link.
 - Much less sent and unpacked when somebody logs in.

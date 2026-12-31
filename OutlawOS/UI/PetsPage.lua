@@ -97,11 +97,12 @@ function V:Build(panel)
     local function step(list, cur) for i, k in ipairs(list) do if k[1] == cur then return list[i % #list + 1][1] end end return list[1][1] end
     r.flt = small(84, -20, function(d) d.flt = step(V.FILTER, d.flt or "all") end)
     r.srt = small(96, -108, function(d) d.sort = step(V.SORT, d.sort or "guide") end)
+    r.arena = GuildOS.MarksPanel.mkBtn(r, "Pet Arena", 170, 40, "gold", 17); r.arena:SetPoint("RIGHT", r.adv, "LEFT", -8, 0); r.arena:SetScript("OnClick", function() if GuildOS.PetArena then GuildOS.PetArena:Open() end end)
     -- the rest of a pet's life
     local last
     for _, q in ipairs({ { "Home", function() GuildOS.PetHome:Open() end }, { "Diary", function() GuildOS.PetBook:Open("diary") end }, { "Compare", function() GuildOS.PetCompare:Open() end }, { "Guide", function() GuildOS.PetBook:Open("guide") end } }) do
-        local b = GuildOS.MarksPanel.mkBtn(r, q[1], 104, 34, "dark", 15); b:SetPoint("TOPLEFT", last and last.x or 236, -9); b.x = nil
-        b:SetScript("OnClick", q[2]); last = { x = (last and last.x or 236) + 112 }
+        local b = GuildOS.MarksPanel.mkBtn(r, q[1], 98, 34, "dark", 14); b:SetPoint("TOPLEFT", last and last.x or 212, -9); b.x = nil
+        b:SetScript("OnClick", q[2]); last = { x = (last and last.x or 212) + 103 }
     end
     r.pg = txt(c, 14, SOFT, "CENTER"); r.pg:SetPoint("TOPRIGHT", -46, -28); r.pg:SetWidth(44)
     local function arrow(x, flip, d)
