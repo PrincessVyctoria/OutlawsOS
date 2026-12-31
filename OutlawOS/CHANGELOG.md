@@ -1,3 +1,8 @@
+## 3.00.07 (30 Dec 2026) — [Feature] New art for the Founder's cat
+
+- **Do this:** close WoW fully, update, and start it again (new pictures).
+- **The Founder's Rogue Cat, Shadow Lynx and Masked Lion** are painted anew in every pose, with a gold-trimmed mask, a feather medallion and gilded armor. Hats and glasses fit them.
+
 ## 3.00.06 (30 Dec 2026) — [Feature] The Matriarch's Throne
 
 - **Do this:** close WoW fully, update, and start it again (new pictures). Pet battles need this version on both sides.

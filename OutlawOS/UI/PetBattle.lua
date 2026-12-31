@@ -62,7 +62,7 @@ B.VOICE = VOICE
 
 -- A Founder's pet (f) has its own pictures: the same poses, in gold. Only the first three pets have them.
 local GILDED = { cat = 3, crow = 3, turtle = 3 }
-for id, n in pairs(GILDED) do for i = 1, n do for _, t in ipairs({ ART.pets, ART.head or {}, ART.ears or {} }) do t[id .. i .. "f"] = t[id .. i] end end end
+for id, n in pairs(GILDED) do for i = 1, n do for _, t in ipairs({ ART.pets, ART.head or {}, ART.ears or {} }) do t[id .. i .. "f"] = t[id .. i .. "f"] or t[id .. i] end end end
 local function sheet(id, level, f) return id .. P.Stage(id, level) .. (f and GILDED[id] and "f" or "") end
 B.Sheet = sheet
 
