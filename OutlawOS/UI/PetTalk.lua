@@ -3,6 +3,7 @@
 -- shown only to who has that battle open. What is said, and the tape that watchers follow, goes out once on the guild's
 -- addon channel, whoever listens, with a prefix of its own, so it never waits for or holds up the moves (OOSPET).
 --   H|battle|text     said            O|battle     I can read this chat
+--   E|battle|n        an emote: over the pet for a fighter, a line in the chat for a watcher (the two fighters also whisper theirs)
 --   V|battle|n|line   the tape's nth line, several in one message with a line break between    N|battle   it is over
 local GuildOS = _G.GuildOS
 local P, B = GuildOS and GuildOS.Pets, GuildOS and GuildOS.PetBattle
@@ -118,6 +119,32 @@ function T:Say(text)
     if not s.watch and not s.reads and not s.toldOld and clock() - (s.talkAt or 0) > 5 then s.toldOld = true; self:Line(nil, s.foe .. " can't see this chat until they update OutlawOS.") end
     return true
 end
+-- Emotes. The two who fight have always seen each other's; this is for the seats.
+local SAYS = { "laughs", "teases", "says good game", "is shocked", "grumbles", "loves it" }
+local function act(who, i, kind) lines[#lines + 1] = kind .. who .. " " .. SAYS[i] .. "|r"; while #lines > KEEP do table.remove(lines, 1) end; T:Paint() end
+local emote, tell = B.Emote, B.SendEmote
+function B:SendEmote(i) if self.s and self.s.shown_ then return end; tell(self, i); if self.s and not self.s.practice then send("E|" .. self.s.id .. "|" .. i) end end
+function B:Emote(i, theirs)
+    local s = self.s
+    if not (s and s.watch) or theirs then return emote(self, i, theirs) end
+    if not SAYS[i] or (s.eAt and clock() - s.eAt < 4) then return end
+    s.eAt = clock()
+    if self.f and self.f.emo then for _, b in ipairs(self.f.emo) do b:Hide() end end
+    send("E|" .. s.id .. "|" .. i)
+    if open(s) then act(me(), i, MINE) end
+end
+local function heardEmote(s, who, i)
+    if not SAYS[i] or settings().petNoEmotes or GuildOS.Compat.IsIgnored(who) then return end
+    if who == s.foe or who == s.other then
+        if not s.watch then return end                    -- it came as a whisper as well
+        s.shown_ = true; emote(B, i, who == s.other); s.shown_ = nil      -- the host stands on the left
+        return
+    end
+    local t = clock()
+    if not open(s) or (heard["e:" .. who] and t - heard["e:" .. who] < 2.5) then return end
+    heard["e:" .. who] = t
+    act(who, i, SEAT)
+end
 function T:Heard(msg, sender)
     local kind, id, rest = msg:match("^(%u)|(%x+)|?(.*)$")
     local who = tostring(sender or ""):match("^([^-]+)")
@@ -127,6 +154,7 @@ function T:Heard(msg, sender)
         if who == s.foe then if not s.reads and s.talkId == id then send("O|" .. id) end; s.reads = true end
         return
     end
+    if kind == "E" then heardEmote(s, who, tonumber(rest)); return end
     if kind == "V" or kind == "N" then
         if not (s.watch and who == s.foe) then return end
         if kind == "N" then B:OnMessage(msg, sender); return end

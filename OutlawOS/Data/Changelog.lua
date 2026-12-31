@@ -5,7 +5,7 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "3.00.29",
+    version = "3.00.30",
     text = [[- New pet: the Cinder Whelp, a fire dragon in Pet Crates.
 - New: chat in pet battles, and a banner to watch guildmates fight.
 - New: solve all 3 weekly pet puzzles for a free Pet Crate.

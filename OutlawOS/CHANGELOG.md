@@ -1,3 +1,7 @@
+## 3.00.30 (31 Dec 2026) — [Fix] Watchers see emotes in pet battles
+
+- **Emotes for everybody:** guildmates who watch a pet battle see the fighters' emotes over their pets. Emote from your seat and it shows in the Battle Chat, for example "Somebody laughs".
+
 ## 3.00.29 (31 Dec 2026) — [Feature] Chat in pet battles, and a banner to come and watch
 
 - **Battle Chat:** a chat panel beside the pet battle, for the two who fight and everybody who watches. It isn't guild chat: only people with that battle open see it. **Hide chat** puts it away.
