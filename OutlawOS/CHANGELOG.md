@@ -1,3 +1,14 @@
+## 3.00.00 (30 Dec 2026) — [Feature] Outlaw Pets
+
+- **Do this:** close WoW fully, update, and start it again (new files). If you download the zip yourself, delete the old `OutlawOS` folder first. Your settings and pets are kept.
+- **Outlaw Pets are here:** pick a free first pet, open Pet Crates, and feed, dress up and level your pets. `/pets`
+- **Pet battles** with guildmates, one on one or in teams of two or three. Both players need this version.
+- **The Pet Arena:** monthly seasons, a Weekly Cup, a guild boss, battles to watch and trophies. `/petarena`
+- **Pet Adventures, pet homes and trading,** all on My Pets.
+- **Donor badges and the Donor Wall** for gold given to the guild bank. `/donors`
+- **The Matriarch's login** is announced to the guild again.
+- Everything since 2.46 in detail is in the sections below.
+
 ## 2.53.01 (30 Dec 2026) — [Fix] The Matriarch's login is announced again
 
 - **When the Guild Master logs in, the guild sees her banner again,** at most once an hour. Anyone can turn it off under Settings > Notices.
