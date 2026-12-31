@@ -527,6 +527,49 @@ function B:Invite(name)
     self.s = newBattle(newId(), true, name, "setup")
     self:Show(); self:Backdrop(settings().petArena or "hideout")
 end
+-- Guildmates who are online now, not my own characters. Those who show pets on their card come first: they have OutlawOS.
+local function online()
+    local M, K, out, has = GuildOS.Marks, GuildOS.Keepsakes, {}, {}
+    local mine, seen = M and M.MyFam and M:MyFam(), K and K.SeenPins and K:SeenPins() or {}
+    for i = 1, GetNumGuildMembers and GetNumGuildMembers() or 0 do
+        local n, _, _, _, _, _, _, _, on = GetGuildRosterInfo(i)
+        n = n and n:match("^([^-]+)")
+        if n and on and not (M and M.Fam and M:Fam(n) == mine) then
+            out[#out + 1] = n
+            local r = seen[n:lower()]; has[n] = type(r) == "table" and r.pets and true or false
+        end
+    end
+    table.sort(out, function(a, b) if has[a] ~= has[b] then return has[a] end return a:lower() < b:lower() end)
+    return out
+end
+-- What fits the letters typed so far: names that start with them, then a last name that does, then the rest.
+function B.Who(typed, most)
+    typed = (typed or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+    local a, b, c = {}, {}, {}
+    for _, n in ipairs(online()) do
+        local at = n:lower():find(typed, 1, true)
+        if n:lower() == typed then return {}, n end
+        if at == 1 then a[#a + 1] = n elseif at and n:sub(at - 1, at - 1) == " " then b[#b + 1] = n elseif at then c[#c + 1] = n end
+    end
+    for _, l in ipairs({ b, c }) do for _, n in ipairs(l) do a[#a + 1] = n end end
+    for i = #a, most + 1, -1 do a[i] = nil end
+    return a
+end
+-- The Battle button on My Toon: who shall it be? Then the usual choices (teams, rounds, arena) and the invite.
+function B:AskWho(start)
+    if self.s then say("You already have a pet battle open."); return end
+    if fighting() then say("Finish your fight first."); return end
+    if GuildOS.PetStarter and GuildOS.PetStarter:Open(function() B:AskWho() end) then return end
+    if GuildRoster then pcall(GuildRoster) elseif C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster) end
+    GuildOS.MarksPanel:Ask("Pet battle", "Type a name and pick one, or press Tab for the first. These guildmates are online now.", "Name", 40, function(v)
+        v = (v or ""):gsub("^%s+", ""):gsub("%s+$", "")
+        if v == "" then return end
+        local l, exact = B.Who(v, 5)
+        if exact or #l == 1 then B:Invite(exact or l[1])
+        elseif #l > 1 then say("More than one guildmate fits \"" .. v .. "\". Pick one."); B:AskWho(v)
+        else say("No guildmate called " .. v .. " is online right now."); B:AskWho(v) end
+    end, start, nil, B.Who, "Invite")
+end
 function B:SendInvite()
     local s, st = self.s, settings()
     if not (s and s.phase == "setup") then return end

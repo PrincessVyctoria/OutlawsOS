@@ -289,7 +289,7 @@ local function ensureAsk()
         d.chips[i] = b
     end
     function d.refresh()
-        local list = d.names and P:Suggest(value(d.input), 4) or {}
+        local list = d.source and d.source(value(d.input), 4) or d.names and P:Suggest(value(d.input), 4) or {}
         for i, b in ipairs(d.chips) do
             local nm = list[i]
             if nm then b.pick = nm; setLabel(b, nm); b:Show() else b.pick = nil; b:Hide() end
@@ -306,15 +306,21 @@ local function ensureAsk()
     return d
 end
 
-function P:Ask(title, prompt, placeholder, max, cb, start, presets)
+-- source(typed, max): names of its own for the type-ahead, also for an empty box. ok: another word on the button.
+function P:Ask(title, prompt, placeholder, max, cb, start, presets, source, ok)
     local d = ensureAsk()
+    d.source = source; setLabel(d.ok, ok or "OK")
     for i, b in ipairs(d.pre) do b:SetShown(presets and true or false) end
     d.title:SetText(title); d.prompt:SetText(prompt or "")
     if d.input.SetMaxLetters then d.input:SetMaxLetters(max or 40) end
     d.input:SetText(start or "")
     d.cb = cb
     d.names = (placeholder == "Name")
-    d:SetHeight((d.names or presets) and 226 or 190)
+    d:SetHeight(source and 254 or (d.names or presets) and 226 or 190)
+    for i, b in ipairs(d.chips) do      -- names from a source get twice the room: two rows of two
+        b:ClearAllPoints(); b:SetSize(source and 193 or 94, 24)
+        if source then b:SetPoint("TOPLEFT", 24 + ((i - 1) % 2) * 198, -132 - math.floor((i - 1) / 2) * 28) else b:SetPoint("TOPLEFT", 24 + (i - 1) * 99, -132) end
+    end
     d.refresh()
     d:Show()
     if d.input.SetFocus then d.input:SetFocus() end

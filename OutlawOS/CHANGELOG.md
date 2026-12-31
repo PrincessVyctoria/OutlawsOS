@@ -1,3 +1,8 @@
+## 3.00.36 (31 Dec 2026) — [Feature] Battle on My Toon invites a guildmate
+
+- **Battle** on My Toon asks who you want to battle. Start typing and names of guildmates who are online fill in. Click one, or press Tab for the first. Those who show pets on their card come first.
+- **Practice Battle** is still on My Pets.
+
 ## 3.00.35 (31 Dec 2026) — [Feature] New attacks for the Dreadfire Dragon
 
 - The **Dreadfire Dragon** has attacks of its own now. Its **Strike** leaves fiery claw marks, **Dragonfire** is a real stream of fire, and with **Inferno**, its Ultimate, it rises in a ring of fire, dives and explodes.

@@ -5,7 +5,7 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "3.00.35",
+    version = "3.00.36",
     text = [[- New pets from eggs: a raccoon, a duck, an armadillo and a three-headed pup.
 - New: pet eggs from dungeon and raid bosses, traits, several of the same pet, weather, draft battles and a first lesson.
 - 5 free Pet Crates for updating! /petcrate

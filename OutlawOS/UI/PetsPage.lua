@@ -707,7 +707,7 @@ function V:Strip(card, T, btn, gold, soft)
         b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     end
     s.b1 = btn(s, 140, 30, "ld_btn_gold", "My Pets", 15); s.b1:SetScript("OnClick", function() if V.open then V.open() end end)
-    s.b2 = btn(s, 140, 30, "ld_btn_gold", "Battle", 15); s.b2:SetScript("OnClick", function() B:Practice() end)
+    s.b2 = btn(s, 140, 30, "ld_btn_gold", "Battle", 15); s.b2:SetScript("OnClick", function() B:AskWho() end)
     s.pal:SetScript("OnClick", function() V.wave = V.st; if V.open and IsShiftKeyDown and IsShiftKeyDown() then V.open() end end)
     s:SetScript("OnUpdate", function(_, el) V:StripTick(el) end)
     s:SetScript("OnHide", function() s.tex:SetTexture(nil); s.key = nil; for _, b in ipairs(s.cells) do b.face:SetTexture(nil) end end)
