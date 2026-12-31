@@ -1,6 +1,8 @@
-## 3.00.03 (30 Dec 2026) — [Fix] Guild Boss and Quests get their own buttons
+## 3.00.03 (30 Dec 2026) — [Feature] Guild Boss and Quests buttons, and what stats and moves do
 
 - **Guild Boss** and **Quests** have their own buttons at the top of My Pets, next to Pet Arena and Pet Adventures.
+- **Moves on My Pets show their numbers:** damage from least to most and the chance to hit, and the Ultimate is listed too. Point at one for critical hits, combos, how it charges and what your perk adds.
+- **Point at a stat** to see what it does: how many Strikes your pet lasts, how much its Defense takes off, how often it goes first.
 - **Daily Challenge:** on days in the Hideout the page stopped halfway and had no Play button. It works every day now.
 - **Puzzles:** a long list of moves no longer runs into the line below it.
 - **Quests:** the names of the collection gifts are no longer cut off.

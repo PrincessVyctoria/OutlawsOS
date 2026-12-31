@@ -68,6 +68,60 @@ local HOW = {
     starter = "Comes with its mascot in the Shop, for 200 Marks.", rare = "Found in Pet Crates.", legendary = "A rare find in Pet Crates.",
 }
 function V.How(id) return P:HowText(id) or HOW[P.SPECIES[id][7]] or "" end
+local MOVE_KEYS = { "strike", "heavy", "guard", "special", "ultimate" }
+local function pc(k) return floor(k * 100 + 0.5) .. "%" end
+-- The line under a move, and what pointing at a stat or a move says. The numbers are P.Facts: against an average pet of its level.
+function V.MoveLine(q, k)
+    if k == "guard" then return "Blocks " .. pc(q.block) .. ", next hit 25% harder" end
+    local m = q.moves[k]
+    return m.lo .. " to " .. m.hi .. " damage, " .. (k == "ultimate" and "never misses" or k == "special" and "every 3rd turn" or pc(m.land) .. " to hit")
+end
+local function tip(at, title, lines)
+    if not GameTooltip then return end
+    GameTooltip:SetOwner(at, "ANCHOR_LEFT"); GameTooltip:SetText(title, 1, 0.84, 0.47)
+    for _, l in ipairs(lines) do
+        if type(l) == "table" then GameTooltip:AddDoubleLine(l[1], l[2], 0.80, 0.78, 0.72, 1, 1, 1) else GameTooltip:AddLine(l, 1, 1, 1, true) end
+    end
+    GameTooltip:AddLine("Against an average pet of the same level. The better type hits " .. floor((P.STRONG - 1) * 100 + 0.5) .. "% harder, the weaker one " .. floor((1 - P.WEAK) * 100 + 0.5) .. "% softer.", 0.62, 0.60, 0.55, true)
+    GameTooltip:Show()
+end
+local function facts() local id = V.sel; if id and P:Own(id) then return P.Facts(id, P:Level(id), P:Fit(id)), id end end
+function V:StatTip(at, i)
+    local q, id = facts()
+    if not q then return end
+    local s, b = q.moves.strike, P.PERK_BY[q.perk or ""]
+    local perk = b and ((i == 1 and q.perk == "heart") or (i == 4 and q.perk == "boot") or (i == 2 and q.perk == "claw")) and { b[2], b[3] } or nil
+    if i == 1 then tip(at, "Health: " .. floor(q.hp + 0.5), { "How much damage it can take. At 0 it is knocked out.", { "Lasts about", string.format("%.0f Strikes", q.lasts) }, perk })
+    elseif i == 2 then tip(at, "Power: " .. floor(q.pow + 0.5), { "How hard every attack hits.", { "A Strike does", s.lo .. " to " .. s.hi }, { "A Heavy does", q.moves.heavy.lo .. " to " .. q.moves.heavy.hi }, perk })
+    elseif i == 3 then tip(at, "Defense: " .. floor(q.grd + 0.5), { "Takes something off every hit, whether it guards or not.", { "Hits on it do", pc(q.soak) .. " less" }, { "With Guard as well", pc(1 - (1 - q.soak) * (1 - q.block)) .. " less" } })
+    else tip(at, "Speed: " .. floor(q.spd + 0.5), { "The faster pet attacks first, with a little luck each turn. If it knocks the other one out, that one doesn't get to hit back.", { "Goes first", "about " .. pc(q.first) .. " of the time" }, "Ultimates always go first, then specials. Heavy goes last.", perk }) end
+end
+function V:MoveTip(at, k)
+    local q, id = facts()
+    if not q then return end
+    local kind, fit, m = P.SPECIES[id][1], P:Fit(id), q.moves[k]
+    local out, name = {}, ({ strike = "Strike", heavy = "Heavy", guard = "Guard", special = P.SpecialOf(id, fit.alt), ultimate = P.ULT[kind] })[k]
+    if k == "strike" then out[1] = "A quick, steady hit."
+    elseif k == "heavy" then out[1] = "Hits 50% harder than a Strike, but goes last and can miss."
+    elseif k == "guard" then out[1] = "Blocks part of every hit this turn, and the next hit is stronger."
+    elseif k == "special" then out[1] = P.SpecialTip(id, fit.alt)
+    else out[1] = "Twice as hard as a Strike. It goes first and never misses." end
+    if m then
+        out[#out + 1] = { "Damage", m.lo .. " to " .. m.hi }
+        out[#out + 1] = { "Chance to hit", pc(m.land) }
+        out[#out + 1] = { "Critical hit", pc(q.crit) .. ", up to " .. m.crit }
+    else
+        out[#out + 1] = { "Blocks", pc(q.block) .. " of the damage" }
+        out[#out + 1] = { "Your next hit", "25% harder" }
+    end
+    if k == "special" then out[#out + 1] = { "Ready", "from turn 2, then every 3rd turn" }
+    elseif k == "ultimate" then out[#out + 1] = "Charge it to 100 first:"; out[#out + 1] = { "Landing a hit", "+" .. P.CHARGE.give }; out[#out + 1] = { "Being hit", "+" .. P.CHARGE.take }; out[#out + 1] = { "Guarding", "+" .. P.CHARGE.guard } end
+    local N = { strike = "Strike", heavy = "Heavy", guard = "Guard", special = "Special" }
+    for _, c in ipairs(P.COMBOS) do if c[4] == k then out[#out + 1] = "|cffbfefff" .. c[1] .. ": " .. N[c[2]] .. ", " .. N[c[3]] .. ", " .. N[c[4]] .. ".|r " .. c[5] end end
+    local b = P.PERK_BY[q.perk or ""]
+    if b and ((k == "strike" and q.perk == "claw") or (k == "heavy" and q.perk == "fist") or (k == "guard" and q.perk == "shield") or (k == "ultimate" and q.perk == "bolt") or (m and q.perk == "clover")) then out[#out + 1] = "|cffffd678" .. b[2] .. "|r counts here already." end
+    tip(at, name, out)
+end
 local SPECIAL_ICON = { fang = "i_eye", feather = "i_wing", shell = "i_shell" }
 
 
@@ -182,17 +236,23 @@ function V:Build(panel)
         local l = txt(s, 14, IVORY); l:SetPoint("TOPLEFT", 22, -54 - (i - 1) * 40); l:SetText(n)
         local v = txt(s, 14, SOFT, "RIGHT"); v:SetPoint("TOPRIGHT", -22, -54 - (i - 1) * 40)
         local b = barOf(s, "ui_st_frame", "ui_st_fill", 334, 14, 4); b:SetPoint("TOPLEFT", 21, -73 - (i - 1) * 40); b.v = v; r.stat[i] = b
+        local h = CreateFrame("Frame", nil, s); h:SetSize(338, 37); h:SetPoint("TOPLEFT", 19, -52 - (i - 1) * 40); h:EnableMouse(true); b.hover = h
+        h:SetScript("OnEnter", function() l:SetTextColor(GOLD[1], GOLD[2], GOLD[3]); V:StatTip(h, i) end)
+        h:SetScript("OnLeave", function() l:SetTextColor(IVORY[1], IVORY[2], IVORY[3]); if GameTooltip then GameTooltip:Hide() end end)
     end
     r.rec = txt(s, 14, SOFT); r.rec:SetPoint("TOPLEFT", 22, -219)
-    local mt = txt(s, 21, GOLD, "LEFT", true); mt:SetPoint("TOPLEFT", 22, -259); mt:SetText("Moves")
+    local mt = txt(s, 21, GOLD, "LEFT", true); mt:SetPoint("TOPLEFT", 22, -249); mt:SetText("Moves")
+    local hv = txt(s, 12, SOFT, "RIGHT"); hv:SetPoint("TOPRIGHT", -22, -254); hv:SetText("Point at one for more")
     r.mv = {}
-    for i, d in ipairs({ { "i_claws", "Strike", "A quick, steady hit" }, { "i_heavy", "Heavy", "Hits hard, can miss" }, { "i_shield", "Guard", "Blocks half the damage" }, { "i_eye", "", "Special, ready every 3 turns" } }) do
-        local o = CreateFrame("Frame", nil, s); o:SetSize(334, 40); o:SetPoint("TOPLEFT", 21, -293 - (i - 1) * 49); r.mv[i] = o
+    for i, d in ipairs({ { "i_claws", "Strike", "strike" }, { "i_heavy", "Heavy", "heavy" }, { "i_shield", "Guard", "guard" }, { "i_eye", "", "special" }, { "i_swords", "", "ultimate" } }) do
+        local o = CreateFrame("Frame", nil, s); o:SetSize(334, 40); o:SetPoint("TOPLEFT", 21, -279 - (i - 1) * 43); r.mv[i] = o; o:EnableMouse(true)
         o.sq = o:CreateTexture(nil, "BACKGROUND"); o.sq:SetSize(38, 38); o.sq:SetPoint("LEFT"); o.sq:SetColorTexture(0.05, 0.10, 0.17, 1)
         o.fr = o:CreateTexture(nil, "OVERLAY"); Item(o.fr, "ui_sq_plain", 40); o.fr:SetPoint("CENTER", o.sq)
         o.ic = icon(o, d[1], 26); o.ic:SetPoint("CENTER", o.sq)
         o.n = txt(o, 16, IVORY, "LEFT", true); o.n:SetPoint("TOPLEFT", 47, -1); o.n:SetText(d[2])
-        o.d = txt(o, 13, SOFT); o.d:SetPoint("TOPLEFT", 47, -21); o.d:SetText(d[3])
+        o.d = txt(o, 13, SOFT); o.d:SetPoint("TOPLEFT", 47, -21); o.d:SetWidth(288); o.d:SetWordWrap(false)
+        o:SetScript("OnEnter", function() o.n:SetTextColor(GOLD[1], GOLD[2], GOLD[3]); V:MoveTip(o, d[3]) end)
+        o:SetScript("OnLeave", function() o.n:SetTextColor(IVORY[1], IVORY[2], IVORY[3]); if GameTooltip then GameTooltip:Hide() end end)
     end
 
     -- friendship: five hearts on the stage, and what is left to the next one
@@ -441,9 +501,11 @@ function V:Paint()
         r.feed.label:SetText("Feed (" .. tn .. ")")
         self:PaintTray()
     end
-    local q = P.Stats(id, lv)
+    local q = P.Facts(id, lv, P:Fit(id))
     for i, v in ipairs({ q.hp, q.pow, q.grd, q.spd }) do r.stat[i]:Set(v / TOP[i]); r.stat[i].v:SetText(floor(v + 0.5)) end
     r.rec:SetText((own.w or 0) .. " wins, " .. (own.l or 0) .. " losses")
+    for i, k in ipairs(MOVE_KEYS) do r.mv[i].d:SetText(V.MoveLine(q, k)) end
+    r.mv[5].n:SetText(P.ULT[sp[1]])
     r.mv[4].n:SetText(P.SpecialOf(id, P:Fit(id).alt)); Item(r.mv[4].ic, "ui_" .. SPECIAL_ICON[sp[1]], 26)
     r.b2.label:SetText(d.pal == id and "Send Home" or "Set as Companion"); r.b3.label:SetText(inShow(id) and "Remove from Showcase" or "Add to Showcase")
 end

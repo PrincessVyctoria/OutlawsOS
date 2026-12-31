@@ -321,6 +321,30 @@ function P.Range(b, who, move)
     return floor(d * 0.8 + 0.5), floor(d * 1.2 + 0.5), missChance(b, s, move, c), c
 end
 
+-- What a pet's numbers come to, against an average pet of its level with neither type on top: for My Pets.
+local FACTS = {}
+function P.Facts(id, level, fit)
+    local key = id .. level .. (fit and fit.alt and "a" or "") .. (fit and fit.perk or "")
+    if FACTS.key == key then return FACTS.v end
+    local s, n, pow, grd, spd = side(id, level, fit), 0, 0, 0, 0
+    for k in pairs(P.SPECIES) do local q = P.Stats(k, level); n, pow, grd, spd = n + 1, pow + q.pow, grd + q.grd, spd + q.spd end
+    pow, grd, spd = pow / n, grd / n, spd / n
+    local b, foe = { turn = 1, at = {} }, { type = "", grd = grd }
+    local v = { hp = s.hp, pow = s.pow, grd = s.grd, spd = s.spd, moves = {}, crit = P.CRIT + (s.perk == "clover" and 0.05 or 0), block = 1 - blocks(b, s), perk = s.perk }
+    for _, m in ipairs({ "strike", "heavy", "special", "ultimate" }) do
+        local d = base(b, s, foe, (worth(s, m)))
+        v.moves[m] = { lo = floor(d * 0.8 + 0.5), hi = floor(d * 1.2 + 0.5), crit = floor(d * 1.2 * P.CRIT_MULT + 0.5), land = 1 - missChance(b, s, m) }
+    end
+    v.soak = 1 - 30 / (30 + s.grd)                                   -- how much its Defense takes off every hit
+    v.lasts = s.hp / (pow * 30 / (30 + s.grd))                       -- average Strikes until it is out
+    local first, all = 0, 0
+    for x = 0, 20 do for y = 0, 20 do all = all + 1; if s.spd * (0.8 + 0.02 * x) >= spd * (0.8 + 0.02 * y) then first = first + 1 end end end
+    v.first = first / all
+    v.burn = max(1, floor(100 * P.BURN + 0.5))
+    FACTS.key, FACTS.v = key, v
+    return v
+end
+
 local function hit(b, from, to, move, log, who)
     local mult, combo = worth(from, move)
     local lost = roll(b) < missChance(b, from, move, combo)
