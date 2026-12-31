@@ -1,3 +1,10 @@
+## 3.00.03 (30 Dec 2026) — [Fix] Guild Boss and Quests get their own buttons
+
+- **Guild Boss** and **Quests** have their own buttons at the top of My Pets, next to Pet Arena and Pet Adventures.
+- **Daily Challenge:** on days in the Hideout the page stopped halfway and had no Play button. It works every day now.
+- **Puzzles:** a long list of moves no longer runs into the line below it.
+- **Quests:** the names of the collection gifts are no longer cut off.
+
 ## 3.00.02 (30 Dec 2026) — [Feature] Raid sign-ups from the website
 
 - **Raid sign-ups on our website and under a raid's Discord post** now reach raids that were made in OutlawOS too. They come in at login or `/reload` on the PC the Discord bot runs on, and sync to the guild from there.

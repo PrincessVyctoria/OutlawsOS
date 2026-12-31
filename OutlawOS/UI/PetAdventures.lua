@@ -1,6 +1,6 @@
 -- UI/PetAdventures.lua: the Pet Adventures window (button on My Pets, or /petadventures). Story, ladder, survival, the daily
 -- challenge, puzzles, quests and achievements. What they are and what they pay is in Modules/PetSolo.lua; the fights play in
--- the battle window. Made when it is first opened; its pictures are let go when it closes.
+-- the battle window. The quests have their own button on My Pets: the same window, without the tabs (Open("quests")). Made when it is first opened; its pictures are let go when it closes.
 local GuildOS = _G.GuildOS
 local P, B, V, S = GuildOS and GuildOS.Pets, GuildOS and GuildOS.PetBattle, GuildOS and GuildOS.PetsPage, GuildOS and GuildOS.PetSolo
 if not (P and B and V and S) then return end
@@ -15,7 +15,7 @@ local self_                               -- the pet picked for Survival
 local function txt(p, size, col, just) return GuildOS.MarksPanel.txt(p, size, col, just or "CENTER", true) end
 local function plain(p, size, col, just) return GuildOS.MarksPanel.txt(p, size, col, just or "LEFT") end
 local function button(p, text, w, h, style, size) return GuildOS.MarksPanel.mkBtn(p, text, w, h, style or "dark", size or 14) end
-local TABS = { { "story", "Story" }, { "ladder", "Ladder" }, { "wave", "Survival" }, { "daily", "Daily Challenge" }, { "puzzle", "Puzzles" }, { "quests", "Quests" }, { "ach", "Achievements" } }
+local TABS = { { "story", "Story" }, { "ladder", "Ladder" }, { "wave", "Survival" }, { "daily", "Daily Challenge" }, { "puzzle", "Puzzles" }, { "ach", "Achievements" } }
 local HEAD = {
     story = { "Trouble in Town", "Twelve outlaws have had it all their own way for too long. Beat one to meet the next." },
     ladder = { "The Weekly Ladder", "Ten rungs, harder and harder. New opponents every week, the same for everybody. Losing costs nothing." },
@@ -81,7 +81,7 @@ local function row(f, i, w)
         r:SetScript("OnLeave", function() r.bg:SetColorTexture(0.08, 0.12, 0.20, 1) end)
     end
     r.w = w
-    r.n:SetWidth(w - 100); r.t:SetWidth(w - 24); r.back:SetWidth(w - 24)
+    r.n:SetWidth(w - (w < 250 and 66 or 100)); r.t:SetWidth(w - 24); r.back:SetWidth(w - 24)
     return r
 end
 local function line(r, x, y, h, name, have, need, text, col, go)
@@ -102,16 +102,16 @@ function A:Build()
     local e = f:CreateTexture(nil, "BACKGROUND"); e:SetAllPoints(); e:SetColorTexture(0.80, 0.62, 0.28, 1)
     local b = f:CreateTexture(nil, "BACKGROUND", nil, 1); b:SetPoint("TOPLEFT", 2, -2); b:SetPoint("BOTTOMRIGHT", -2, 2); b:SetColorTexture(0.04, 0.07, 0.13, 1)
     f.bg = f:CreateTexture(nil, "BORDER"); f.bg:SetPoint("TOPLEFT", 2, -2); f.bg:SetPoint("BOTTOMRIGHT", -2, 2); f.bg:SetAlpha(0.22)
-    local t = txt(f, 28, GOLD, "LEFT"); t:SetPoint("TOPLEFT", 24, -16); t:SetText("Pet Adventures")
+    local t = txt(f, 28, GOLD, "LEFT"); t:SetPoint("TOPLEFT", 24, -16); t:SetText("Pet Adventures"); f.title = t
     local x = button(f, "X", 34, 34); x:SetPoint("TOPRIGHT", -14, -14); x:SetScript("OnClick", function() A:Close() end)
     f.tabs = {}
     local at = 22
     for i, d in ipairs(TABS) do
-        local w = i == 4 and 146 or i == 7 and 132 or 108
+        local w = (d[1] == "daily" or d[1] == "ach") and 156 or 126
         local q = CreateFrame("Button", nil, f); f.tabs[i] = q; q:SetSize(w, 30); q:SetPoint("TOPLEFT", at, -58); at = at + w + 9
         q.bg = q:CreateTexture(nil, "ARTWORK"); q.bg:SetAllPoints()
         q.t = txt(q, 15, IVORY); q.t:SetPoint("CENTER"); q.t:SetText(d[2])
-        q:SetScript("OnClick", function() A.tab = d[1]; A:Paint() end)
+        q:SetScript("OnClick", function() A.tab, A.last = d[1], d[1]; A:Paint() end)
     end
     f.head = txt(f, 21, GOLD, "LEFT"); f.head:SetPoint("TOPLEFT", 26, -102)
     f.sub = plain(f, 13, SOFT); f.sub:SetPoint("TOPLEFT", 26, -128); f.sub:SetWidth(W - 52)
@@ -128,8 +128,8 @@ function A:Open(tab)
     if not next(P:DB() and P:DB().own or {}) then if GuildOS.PetStarter and GuildOS.PetStarter:Open(function() A:Open(tab) end) then return end end
     if B.s and not B.s.mode then return end
     if not self.f then self:Build() end
-    for _, d in ipairs(TABS) do if d[1] == tab then self.tab = tab end end
-    self.tab = self.tab or "story"
+    for _, d in ipairs(TABS) do if d[1] == tab then self.last = tab end end
+    self.tab = tab == "quests" and tab or self.last or "story"
     S:Check()
     self.f.bg:SetTexture(MEDIA .. "pg_hall")
     self.f:Show(); self.f:Raise(); self:Paint()
@@ -213,7 +213,7 @@ function PAGE.daily(f, s)
     show(card(f, 1), 40, 30, { id = d.mine.id, lv = 20, mirror = false }, "You play", P.NameOf(d.mine.id, 20), perkName(d.mine.perk), "next", nil, { P.NameOf(d.mine.id, 20), typ(d.mine.id) .. ", level 20", "Special: " .. P.SpecialOf(d.mine.id, d.mine.alt), "Perk: " .. perkName(d.mine.perk) })
     show(card(f, 2), 290, 30, { id = d.bot.id, lv = 20 }, "Against", P.NameOf(d.bot.id, 20), perkName(d.bot.fit.perk), nil, nil, { P.NameOf(d.bot.id, 20), typ(d.bot.id) .. ", level 20", "Special: " .. P.SpecialOf(d.bot.id, d.bot.fit.alt), "Perk: " .. perkName(d.bot.fit.perk) })
     text(1, 176, 110, 114, "VS", GOLD, "CENTER")
-    text(2, 40, 232, 386, B.ARENAS[d.arena].name .. ". " .. P.ARENA[d.arena].text, SOFT, "CENTER")
+    text(2, 40, 232, 386, B.ARENAS[d.arena].name .. ". " .. (P.ARENA[d.arena] and P.ARENA[d.arena].text or "No tricks here: a plain, fair fight."), SOFT, "CENTER")
     local n = S.TRIES - s.day.try
     go(n > 0 and (s.day.try == 0 and "Play" or "Try again (" .. n .. " left)") or "Back tomorrow", 233, 272, function() fight(S.DailyFight) end, n > 0)
     text(3, 40, 332, 386, s.day.try > 0 and "Your best today: " .. s.day.best or "Win for two treats. The more health you keep and the faster you are, the higher your score.", IVORY, "CENTER")
@@ -239,10 +239,10 @@ function PAGE.puzzle(f, s)
         local N, p = { strike = "Strike", heavy = "Heavy", guard = "Guard" }, {}
         for t, m in ipairs(z.plan) do p[t] = N[m] end
         text(6 + i, x, 258, 262, "They will: " .. table.concat(p, ", "), SOFT, "CENTER")
-        text(9 + i, x, 280, 262, done and "Solved!" or (i == 1 and "Worth a treat" or "Worth " .. i .. " treats"), done and GREEN or SOFT, "CENTER")
+        text(9 + i, x, 298, 262, done and "Solved!" or (i == 1 and "Worth a treat" or "Worth " .. i .. " treats"), done and GREEN or SOFT, "CENTER")
     end
-    mid("Nothing misses and there are no critical hits. Point at a move in the battle to see exactly what it does. Try as often as you like.", 424, 326, 700)
-    text(13, 0, 384, W - 52, "New puzzles in " .. left((S.Week() + 1) * 604800 - 3 * 86400 - now()) .. ".", SOFT, "CENTER")
+    mid("Nothing misses and there are no critical hits. Point at a move in the battle to see exactly what it does. Try as often as you like.", 424, 336, 700)
+    text(13, 0, 394, W - 52, "New puzzles in " .. left((S.Week() + 1) * 604800 - 3 * 86400 - now()) .. ".", SOFT, "CENTER")
 end
 function PAGE.quests(f, s)
     text(1, 0, 0, 410, "Today", GOLD); text(2, 438, 0, 410, "This week", GOLD)
@@ -272,6 +272,10 @@ function A:Paint()
     local f, s = self.f, S:DB()
     if not (f and f:IsShown() and s) then return end
     for i, d in ipairs(TABS) do local on = d[1] == self.tab; f.tabs[i].bg:SetColorTexture(on and 0.62 or 0.13, on and 0.46 or 0.17, on and 0.20 or 0.26, 1) end
+    local solo = self.tab == "quests"
+    for _, q in ipairs(f.tabs) do q:SetShown(not solo) end
+    f.title:SetText(solo and "Pet Quests" or "Pet Adventures"); f.head:SetShown(not solo); f:SetHeight(solo and 520 or H)
+    f.sub:ClearAllPoints(); f.sub:SetPoint("TOPLEFT", 26, solo and -58 or -128); f.page:ClearAllPoints(); f.page:SetPoint("TOPLEFT", 26, solo and -92 or -154)
     f.head:SetText(HEAD[self.tab][1]); f.sub:SetText(HEAD[self.tab][2])
     for _, c in ipairs(f.cards) do c:Hide(); c.tex:SetTexture(nil) end
     for _, r in ipairs(f.rows) do r:Hide(); r.go = nil end

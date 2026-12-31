@@ -108,7 +108,7 @@ function S:Note(ev, n)
             end
         end
     end
-    if goals and before < 3 and self:GoalsDone() == 3 then say("All three weekly pet goals are done! A free Pet Crate waits in Pet Adventures, under Quests.") end
+    if goals and before < 3 and self:GoalsDone() == 3 then say("All three weekly pet goals are done! A free Pet Crate waits on My Pets, under Quests.") end
     self:Check()
 end
 P.Note = function(_, ev, n) GuildOS:SafeCall(S.Note, S, ev, n) end

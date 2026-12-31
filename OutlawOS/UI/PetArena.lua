@@ -1,5 +1,6 @@
 -- UI/PetArena.lua: the Pet Arena window (button on My Pets, or /petarena). The season and its rewards, rankings and the belt, the
--- Weekly Cup, the guild boss, battles to watch, trophies, and for officers how each pet does. The numbers are in Modules/PetRank.lua.
+-- Weekly Cup, battles to watch, trophies, and for officers how each pet does. The numbers are in Modules/PetRank.lua.
+-- The guild boss has its own button on My Pets: the same window, without the tabs (Open("boss")).
 local GuildOS = _G.GuildOS
 local P, B, V, R, S = GuildOS and GuildOS.Pets, GuildOS and GuildOS.PetBattle, GuildOS and GuildOS.PetsPage, GuildOS and GuildOS.PetRank, GuildOS and GuildOS.PetSolo
 if not (P and B and V and R and S) then return end
@@ -13,7 +14,7 @@ local W, H = 900, 600
 local function txt(p, size, col, just) return GuildOS.MarksPanel.txt(p, size, col, just or "CENTER", true) end
 local function plain(p, size, col, just) return GuildOS.MarksPanel.txt(p, size, col, just or "LEFT") end
 local function button(p, t, w, h, style, size) return GuildOS.MarksPanel.mkBtn(p, t, w, h, style or "dark", size or 14) end
-local TABS = { { "season", "Season" }, { "board", "Rankings" }, { "cup", "Weekly Cup" }, { "boss", "Guild Boss" }, { "live", "Watch" }, { "troph", "Trophies" }, { "bal", "Balance" } }
+local TABS = { { "season", "Season" }, { "board", "Rankings" }, { "cup", "Weekly Cup" }, { "live", "Watch" }, { "troph", "Trophies" }, { "bal", "Balance" } }
 local function clock() return GetTime and GetTime() or 0 end
 local function left(sec) return sec >= 86400 and (floor(sec / 86400) .. "d " .. floor(sec % 86400 / 3600) .. "h") or (floor(sec / 3600) .. "h " .. floor(sec % 3600 / 60) .. "m") end
 local function now() return (GetServerTime and GetServerTime()) or time() end
@@ -25,13 +26,13 @@ function A:Build()
     local e = f:CreateTexture(nil, "BACKGROUND"); e:SetAllPoints(); e:SetColorTexture(0.80, 0.62, 0.28, 1)
     local b = f:CreateTexture(nil, "BACKGROUND", nil, 1); b:SetPoint("TOPLEFT", 2, -2); b:SetPoint("BOTTOMRIGHT", -2, 2); b:SetColorTexture(0.04, 0.07, 0.13, 1)
     f.bg = f:CreateTexture(nil, "BORDER"); f.bg:SetPoint("TOPLEFT", 2, -2); f.bg:SetPoint("BOTTOMRIGHT", -2, 2); f.bg:SetAlpha(0.22)
-    local t = txt(f, 28, GOLD, "LEFT"); t:SetPoint("TOPLEFT", 24, -16); t:SetText("Pet Arena")
+    local t = txt(f, 28, GOLD, "LEFT"); t:SetPoint("TOPLEFT", 24, -16); t:SetText("Pet Arena"); f.title = t
     local x = button(f, "X", 34, 34); x:SetPoint("TOPRIGHT", -14, -14); x:SetScript("OnClick", function() f:Hide() end)
     f.tabs = {}
     for i, d in ipairs(TABS) do
         local q = CreateFrame("Button", nil, f); f.tabs[i] = q; q:SetSize(112, 30); q:SetPoint("TOPLEFT", 22 + (i - 1) * 122, -58)
         q.bg = q:CreateTexture(nil, "ARTWORK"); q.bg:SetAllPoints(); q.t = txt(q, 15, IVORY); q.t:SetPoint("CENTER"); q.t:SetText(d[2])
-        q:SetScript("OnClick", function() A.tab = d[1]; A:Paint() end)
+        q:SetScript("OnClick", function() A.tab, A.last = d[1], d[1]; A:Paint() end)
     end
     f.p = CreateFrame("Frame", nil, f); f.p:SetPoint("TOPLEFT", 26, -102); f.p:SetSize(W - 52, H - 118)
     f.txt, f.bar, f.ic, f.btn = {}, {}, {}, {}
@@ -43,7 +44,8 @@ end
 function A:Open(tab)
     if B.s and not B.s.mode then return end
     if not self.f then self:Build() end
-    self.tab = tab or self.tab or "season"
+    self.tab = tab or self.last or "season"
+    if self.tab ~= "boss" then self.last = self.tab end
     R:CupWinner(); R:BossGifts()
     self.f.bg:SetTexture(MEDIA .. "pg_hall"); self.f:Show(); self.f:Raise(); self:Paint()
     self.f:SetScript("OnUpdate", function(_, el)
@@ -134,7 +136,7 @@ function PAGE.boss(f, r)
     local done, who = R:BossDone()
     f.key = B.Sheet(b[2], 30); f.pet:SetTexture(MEDIA .. "pet_" .. f.key); f.pet.outfit = b[5]; f.box:ClearAllPoints(); f.box:SetPoint("TOPLEFT", 0, -56); f.box:Show(); B.Put(f.pet, f.box, f.key, 1, 130, 228, 226, true)
     T(b[1], 0, 0, 500, 26, GOLD, "LEFT", true); T("\"" .. b[3] .. "\"", 0, 34, 500, 14, SOFT)
-    T("Guild boss of the week", 300, 70, 540, 18, IVORY, "LEFT", true)
+    T("This week's boss", 300, 70, 540, 18, IVORY, "LEFT", true)
     Bar(300, 104, 540, 24, 1 - done / R.BOSS_HP, { 0.72, 0.28, 0.24 })
     T(done >= R.BOSS_HP and "Beaten!" or (R.BOSS_HP - done) .. " / " .. R.BOSS_HP .. " health left", 300, 108, 540, 14, IVORY, "CENTER")
     T((who == 0 and "Nobody has hit it yet." or who .. (who == 1 and " member has" or " members have") .. " hit it.") .. "  Your damage: " .. r.boss.d, 300, 138, 540, 14, SOFT)
@@ -182,8 +184,11 @@ function A:Paint()
     local f, r = self.f, R:DB()
     if not (f and f:IsShown() and r) then return end
     local officer = GuildOS:IsOfficer() and true or false
+    local solo = self.tab == "boss"
+    f.title:SetText(solo and "Guild Boss" or "Pet Arena"); f:SetHeight(solo and 500 or H)
+    f.p:ClearAllPoints(); f.p:SetPoint("TOPLEFT", 26, solo and -72 or -102)
     if self.tab == "bal" and not officer then self.tab = "season" end
-    for i, d in ipairs(TABS) do local on = d[1] == self.tab; f.tabs[i]:SetShown(d[1] ~= "bal" or officer); f.tabs[i].bg:SetColorTexture(on and 0.62 or 0.13, on and 0.46 or 0.17, on and 0.20 or 0.26, 1) end
+    for i, d in ipairs(TABS) do local on = d[1] == self.tab; f.tabs[i]:SetShown(not solo and (d[1] ~= "bal" or officer)); f.tabs[i].bg:SetColorTexture(on and 0.62 or 0.13, on and 0.46 or 0.17, on and 0.20 or 0.26, 1) end
     n = { t = 0, i = 0, b = 0, g = 0 }
     for _, pool in pairs(f.txt) do pool.at = 0; for _, l in ipairs(pool) do l:Hide() end end
     for _, i in ipairs(f.ic) do i:Hide() end

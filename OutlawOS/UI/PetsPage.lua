@@ -83,9 +83,15 @@ function V:Build(panel)
     r:SetSize(DW, DH); r:Hide(); r:SetFrameLevel(panel:GetFrameLevel() + 4); r:EnableMouse(true)
     local paw = icon(r, "i_paw", 38); paw:SetPoint("TOPLEFT", 2, -4)
     local ti = txt(r, 34, GOLD, "LEFT", true); ti:SetPoint("LEFT", paw, "RIGHT", 10, 0); ti:SetText("My Pets")
-    local back = GuildOS.MarksPanel.mkBtn(r, "Back to My Toon", 170, 32, "dark", 14); back:SetPoint("TOPRIGHT", 0, -10); back:SetScript("OnClick", function() V:Hide() end)
+    local back = GuildOS.MarksPanel.mkBtn(r, "Back to My Toon", 150, 32, "dark", 13); back:SetPoint("TOPRIGHT", 0, -10); back:SetScript("OnClick", function() V:Hide() end)
 
-    r.adv = GuildOS.MarksPanel.mkBtn(r, "Pet Adventures", 230, 40, "gold", 17); r.adv:SetPoint("RIGHT", back, "LEFT", -14, 0); r.adv:SetScript("OnClick", function() if GuildOS.PetAdventures then GuildOS.PetAdventures:Open() end end)
+    -- the four big doors, from the right
+    local side = back
+    for _, q in ipairs({ { "adv", "Pet Adventures", 160, function() if GuildOS.PetAdventures then GuildOS.PetAdventures:Open() end end }, { "arena", "Pet Arena", 126, function() if GuildOS.PetArena then GuildOS.PetArena:Open() end end },
+        { "boss", "Guild Boss", 130, function() if GuildOS.PetArena then GuildOS.PetArena:Open("boss") end end }, { "quests", "Quests", 106, function() if GuildOS.PetAdventures then GuildOS.PetAdventures:Open("quests") end end } }) do
+        local b = GuildOS.MarksPanel.mkBtn(r, q[2], q[3], 38, "gold", 15); r[q[1]] = b
+        b:SetPoint("RIGHT", side, "LEFT", side == back and -10 or -5, 0); b:SetScript("OnClick", q[4]); side = b
+    end
 
     local c = panelBox(r, 0, 376); r.col = c
     local cp = icon(c, "i_paw", 20); cp:SetPoint("TOPLEFT", 23, -24)
@@ -97,12 +103,11 @@ function V:Build(panel)
     local function step(list, cur) for i, k in ipairs(list) do if k[1] == cur then return list[i % #list + 1][1] end end return list[1][1] end
     r.flt = small(84, -20, function(d) d.flt = step(V.FILTER, d.flt or "all") end)
     r.srt = small(96, -108, function(d) d.sort = step(V.SORT, d.sort or "guide") end)
-    r.arena = GuildOS.MarksPanel.mkBtn(r, "Pet Arena", 170, 40, "gold", 17); r.arena:SetPoint("RIGHT", r.adv, "LEFT", -8, 0); r.arena:SetScript("OnClick", function() if GuildOS.PetArena then GuildOS.PetArena:Open() end end)
     -- the rest of a pet's life
     local last
     for _, q in ipairs({ { "Home", function() GuildOS.PetHome:Open() end }, { "Diary", function() GuildOS.PetBook:Open("diary") end }, { "Compare", function() GuildOS.PetCompare:Open() end }, { "Guide", function() GuildOS.PetBook:Open("guide") end } }) do
-        local b = GuildOS.MarksPanel.mkBtn(r, q[1], 98, 34, "dark", 14); b:SetPoint("TOPLEFT", last and last.x or 212, -9); b.x = nil
-        b:SetScript("OnClick", q[2]); last = { x = (last and last.x or 212) + 103 }
+        local b = GuildOS.MarksPanel.mkBtn(r, q[1], 84, 32, "dark", 13); b:SetPoint("TOPLEFT", last and last.x or 206, -10); b.x = nil
+        b:SetScript("OnClick", q[2]); last = { x = (last and last.x or 206) + 87 }
     end
     r.pg = txt(c, 14, SOFT, "CENTER"); r.pg:SetPoint("TOPRIGHT", -46, -28); r.pg:SetWidth(44)
     local function arrow(x, flip, d)
