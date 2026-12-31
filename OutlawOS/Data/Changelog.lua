@@ -5,21 +5,20 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "2.50.00",
-    text = [[- New: raids made with /createraid in Discord join the calendar, and the reactions fill the sign-up.
+    version = "2.51.00",
+    text = [[- New: donor badges and the Donor Wall. Gold you put in the guild bank counts, past gold too. /donors
+- New: raids made with /createraid in Discord join the calendar, and the reactions fill the sign-up.
 - New: Outlaw Pets. Pick your free first pet: compare them, try their special move and name it. /pets
 - New: Pet Crates in the Shop, treats, and friendship. Feed and dress up your pets on My Pets.
 - New: Pet Adventures on My Pets: a story, a ladder, survival, a daily challenge, puzzles, quests and titles.
 - New: deeper pet battles: Ultimates, combos, second specials and perks. Both players need this version.
 - Fixed: Marks from an officer took minutes to show up. Guild sync loses far fewer messages.
 - Fixed: gifted crates that said "The crate did not open". Try them again, nothing was lost.
-- New: drag your mascot anywhere on My Toon. Right-click it to put it back.
 - Fixed: "No player named..." flooding your chat when somebody logs off.
 - Need staff? Type !officer or !recruiter and what you need in guild chat. It pings them on Discord.
 - New: our website, ekoutlaws.com, is on the Now page under the Discord link.
 - Officers: Set Rank and Promote now move OutlawOS out of the way of the guild panel.
 - Much less sent and unpacked when somebody logs in.
-- It works best when everybody is on this version: please update.
 - New for leadership: Staff Kit (/outlawos staff). How-tos, a first-week checklist, event numbers, gold and member history.
 - The calendar warns when a new event overlaps another one.
 - Discord names and rank roles can now follow your main and your rank in game.]],

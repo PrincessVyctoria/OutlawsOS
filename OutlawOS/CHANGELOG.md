@@ -1,3 +1,12 @@
+## 2.51.00 (30 Dec 2026) — [Feature] Donor badges and the Donor Wall
+
+- **Do this:** restart WoW fully after updating (new files). Then type `/donors`.
+- **Five donor badges** for gold put in the guild bank: Copper 25g, Silver 50g, Gold 100g, Ruby 500g, Legendary 1,000g. It adds up over time, and all your characters count together.
+- Your badge shows on your member card, and your plaque hangs on the **Donor Wall**.
+- **Past gold counts too:** everything the bank's ledger in OutlawOS has seen counts by itself.
+- **Officers:** Manage on the wall adds gold from before the ledger, a line on somebody's plaque, or the special sign at the top. A number below 0 takes off deposits that were the guild's own.
+- The wall shows badges, not amounts. Officers can point at a plaque to see the total.
+
 ## 2.50.00 (30 Dec 2026) — [Feature] Pet Adventures
 
 - **Do this:** restart WoW fully after updating (new files). Then My Pets > **Pet Adventures**, or type `/petadventures`.

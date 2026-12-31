@@ -2287,6 +2287,7 @@ local function populateArt(data)
             if not okT and not f.tfWarned then f.tfWarned = true; GuildOS:Print("Member card flair: " .. tostring(eT)) end
         end
         if GuildOS.PetNews then pcall(GuildOS.PetNews.Card, GuildOS.PetNews, f, data.name) end
+        if GuildOS.DonorWall then pcall(GuildOS.DonorWall.Card, GuildOS.DonorWall, f, data.name) end
     end
     -- a title worn after the name pushes the status line along, and keeps it clear of the buttons
     do

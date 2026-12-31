@@ -821,6 +821,11 @@ local function buildLedger(p)
     topNote:SetPoint("BOTTOMLEFT", 0, 0)
     topNote:SetPoint("RIGHT", side, "RIGHT", 0, 0)
     topNote:SetJustifyH("LEFT")
+    if GuildOS.DonorWall then
+        local wall = UI:CreateButton(side, "Donor Wall", 96, 24)
+        wall:SetPoint("LEFT", range, "RIGHT", 8, 0)
+        wall:SetScript("OnClick", function() GuildOS.DonorWall:Open() end)
+    end
 
     p.Draw = function()
         local rows = {}
