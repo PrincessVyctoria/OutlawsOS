@@ -1,3 +1,7 @@
+## 3.00.23 (31 Dec 2026) — [Feature] Raids changed in Discord reach the calendar
+
+- **For raid leaders:** a raid that was changed with `/editraid` in Discord gets its new name, time, size, roles and notes on the calendar too, for that raid or for every week after it. Everybody who signed up stays on the list.
+
 ## 3.00.22 (31 Dec 2026) — [Feature] Officer Activity shows more
 
 - **For the Guild Master and officers:** Inner Circle > People > Officer Activity counts more: prizes paid, notes, raids they came to, mentoring, events planned, how many recruits stayed, days they talked in guild chat, and when they were last on. Polls and the rest are still there.

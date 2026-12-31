@@ -4,6 +4,7 @@
 -- The reactions under the Discord post come along as sign-ups: a role is a seat, ? is standby, taking it back is "can't come".
 -- The newest answer counts, wherever it was given: in OutlawOS, on Discord or on the website. A Discord or website answer only counts when it is newer than the seat they have (a seat
 -- from Discord keeps the time of the reaction), so any number of officers can bring the same list in and a leader's own changes stay.
+-- A raid changed with /editraid carries `edit`, when that was: each change is applied once (db.discordEdits), so a later one made here stays.
 -- The raid has the same event id for all of them, so it is one event, and one that was deleted stays deleted.
 local GuildOS = _G.GuildOS
 if not GuildOS then return end
@@ -64,6 +65,24 @@ function M:Seats(d, r)
     return added, off, own
 end
 
+-- A raid changed in Discord (3.00.23): name, time, length, size, roles and note. `r.all`: every later date of its series too. The sign-ups stay.
+function M:Edit(id, r)
+    local cal, n = GuildOS.Calendar, tonumber(r.edit)
+    local e = type(id) == "string" and cal:GetEvents()[id]
+    if not (n and e) or e.canceled then return end
+    GuildOS.db.discordEdits = GuildOS.db.discordEdits or {}
+    local seen = GuildOS.db.discordEdits
+    if (tonumber(seen[id]) or 0) >= n or not cal:MayEdit(e) then return end
+    local title, when = type(r.title) == "string" and r.title or e.title, tonumber(r.when) or e.when
+    local x = cal.ExtraOf(e)
+    x.dur, x.slots = tonumber(r.dur) or x.dur, { TANK = r.tanks, HEALER = r.healers, DPS = r.dps }
+    local note = type(r.note) == "string" and r.note:sub(1, 400) or e.note
+    if r.all and cal.UpdateSeries then cal:UpdateSeries(id, title, when, r.size, note, e.kind, nil, x) else cal:Update(id, title, when, r.size, note, e.kind, nil, x) end
+    seen[id] = n
+    say(title .. " was changed in Discord. The calendar has the new details.")
+    return true
+end
+
 function M:Import()
     local list, cal = _G.OutlawOSDiscordRaids, GuildOS.Calendar
     if type(list) ~= "table" then list = {} end
@@ -71,6 +90,7 @@ function M:Import()
     GuildOS.db.discordRaids = GuildOS.db.discordRaids or {}
     local done, n, now = GuildOS.db.discordRaids, 0, GetServerTime and GetServerTime() or time()
     for id, d in pairs(done) do if type(d) ~= "table" or (d.when or 0) < now - 30 * 86400 then done[id] = nil end end
+    for id, at in pairs(GuildOS.db.discordEdits or {}) do if (tonumber(at) or 0) < now - 60 * 86400 then GuildOS.db.discordEdits[id] = nil end end
     for _, r in ipairs(list) do
         local id, title, when = r and r.id, r and r.title, r and tonumber(r.when)
         if type(id) == "string" and type(title) == "string" and when and not done[id] and when > now - 3600 then
@@ -84,11 +104,15 @@ function M:Import()
                 local ok
                 if r.weekly and cal.CreateSeries then ok = cal:CreateSeries(title, when, r.size, note, "RAID", nil, "weekly", extra, "D15C" .. id:upper())
                 else ok = cal:Create(title, when, r.size, note, "RAID", nil, extra, eid) end
-                if ok then n = n + 1; had = cal:GetEvents()[eid] and eid or self:Find(title, when) end
+                if ok then
+                    n = n + 1; had = cal:GetEvents()[eid] and eid or self:Find(title, when)
+                    if had and tonumber(r.edit) then GuildOS.db.discordEdits = GuildOS.db.discordEdits or {}; GuildOS.db.discordEdits[had] = tonumber(r.edit) end      -- made as it is now
+                end
             end
             if had or gone then done[id] = { when = when, ev = had or eid, seen = {} } end      -- refused (rank not known yet): tried again next login
         end
         local d = id and done[id]
+        if d and r.edit and self:Edit(d.ev, r) then d.when = when or d.when end
         if d and when and when > now - 3600 then
             local a, off, own = self:Seats(d, r)
             if a + off > 0 then
@@ -101,6 +125,7 @@ function M:Import()
     for _, r in ipairs(type(_G.OutlawOSDiscordSeats) == "table" and _G.OutlawOSDiscordSeats or {}) do
         local id, when = type(r) == "table" and r.ev, type(r) == "table" and tonumber(r.when)
         local e = type(id) == "string" and cal:GetEvents()[id]
+        if e and r.edit then self:Edit(id, r) end
         if e and not e.canceled and when and e.when == when and when > now - 3600 then
             done["S:" .. id] = type(done["S:" .. id]) == "table" and done["S:" .. id] or { when = when, ev = id, seen = {} }
             local a, off = self:Seats(done["S:" .. id], r)
