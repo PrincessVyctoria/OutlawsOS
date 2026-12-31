@@ -3,6 +3,7 @@
 - **Do this:** close WoW fully, update, and start it again (new pictures). Pet battles need this version on both sides.
 - **The Matriarch's Throne:** a one on one battle with the Phoenix Empress is fought before her throne. No arena tricks there.
 - **Her own effects:** Royal Gale sends a wave of golden feathers, and her Ultimate raises a golden sun over the other pet. Feathers circle her on My Pets, and she has her own frame.
+- **Founder's pets** have a new painted frame and badge.
 - **A badge for the Matriarch's Trial:** beat her phoenix and it shows on My Pets. Call your pets "the Worthy" and it shows in battles too.
 
 ## 3.00.05 (30 Dec 2026) — [Feature] The Matriarch's Trial

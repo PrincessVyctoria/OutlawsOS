@@ -79,6 +79,8 @@ GuildOS.PetArt = {
 
 
 GuildOS.PetArt.items = {
+    frames_founder = { "phoenixui", 0, 304, 206, 201 },
+    ui_founder = { "phoenixui", 214, 304, 189, 200 },
     frames_phoenix = { "phoenixui", 0, 0, 300, 296 },
     ui_trial = { "phoenixui", 306, 0, 200, 197 },
     ui_sq_plain = { "petui", 0, 0, 108, 108 },
@@ -156,8 +158,6 @@ GuildOS.PetArt.items = {
     frames_iron = { "items", 314, 0, 137, 138 },
     frames_bronze = { "items", 314, 141, 138, 138 },
     frames_silver = { "items", 164, 151, 137, 138 },
-    frames_founder = { "petui", 0, 384, 128, 128 },
-        ui_founder = { "petui", 132, 384, 96, 120 },
         frames_gold = { "items", 0, 162, 138, 138 },
     frames_royal = { "items", 0, 0, 160, 159 },
     trophies_gold = { "items", 372, 282, 68, 79 },

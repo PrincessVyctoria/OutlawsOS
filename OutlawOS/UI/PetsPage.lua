@@ -496,7 +496,7 @@ function V:Paint()
             local fr = own and P:Outfit(id); fr = fr and fr.r or own and own.f and "founder" or own and id == "phoenix" and "phoenix"
             if not b.badge then b.badge = b:CreateTexture(nil, "OVERLAY", nil, 5); b.badge:SetPoint("TOPLEFT", -3, 5) end
             Item(b.badge, own and own.f and "ui_founder" or nil, 34)
-            if fr then Item(b.frame, "frames_" .. fr, fr == "phoenix" and 140 or 112) end
+            if fr then Item(b.frame, "frames_" .. fr, fr == "phoenix" and 140 or fr == "founder" and 116 or 112) end
             b.frame:SetAlpha(own and 1 or 0.6)
             b.back:SetColorTexture(lg and own and 0.16 or 0.05, 0.10, lg and own and 0.14 or 0.17, 1)
             b.glow:SetShown(own and (sel or lg) or false); b.glow:SetVertexColor(1, sel and 0.80 or 0.45, sel and 0.36 or 0.10); b.glow:SetAlpha(sel and 1 or 0.7)
