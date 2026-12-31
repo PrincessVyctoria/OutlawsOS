@@ -1,3 +1,10 @@
+## 3.00.29 (31 Dec 2026) — [Feature] Chat in pet battles, and a banner to come and watch
+
+- **Battle Chat:** a chat panel beside the pet battle, for the two who fight and everybody who watches. It isn't guild chat: only people with that battle open see it. **Hide chat** puts it away.
+- **Come and watch:** when two guildmates start a pet battle, a banner says so. Click it to take a seat. It comes every 3 minutes at most, and never in combat, in an instance or during your own battle.
+- As many guildmates as like can watch a battle now. It was 10.
+- Both can be turned off under Options in a battle: **Battle chat** and **Pop-up: battles to watch**. **Guildmates can watch** still keeps your own battles private.
+
 ## 3.00.28 (31 Dec 2026) — [Feature] A new pet: the Cinder Whelp
 
 - **The Cinder Whelp:** a tiny orange dragon that hiccups fire. At level 10 it is an Ashfire Drake, at level 25 a Dreadfire Dragon. It is a Feather pet with a move of its own, Dragonfire, and the first legendary that evolves twice.

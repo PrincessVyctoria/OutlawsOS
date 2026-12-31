@@ -546,7 +546,11 @@ end
 function B:Close(tell)
     local s = self.s
     self.s = nil
-    if s and s.eyes and s.phase ~= "over" then for who in pairs(s.eyes) do reply(who, "N|" .. s.id) end end
+    if s and s.eyes and s.phase ~= "over" then 
+        local crowd
+        for who, how in pairs(s.eyes) do if how == true then reply(who, "N|" .. s.id) else crowd = true end end
+        if crowd and GuildOS.PetTalk then GuildOS.PetTalk:Over(s) end
+    end
     if s then
         if tell and not s.practice and s.phase ~= "setup" and not s.gone then
             self.s = s; raw((s.watch and "X|" or "N|") .. s.id .. (s.phase == "over" and "|bye" or "")); self.s = nil
@@ -757,7 +761,13 @@ function B:OnMessage(text, sender)
     if s and s.id == id and kind == "W" and s.host and not s.practice and not s.watch then
         if settings().petNoWatch or not (GuildOS.Marks and GuildOS.Marks:Fam(who)) then return end
         s.eyes = s.eyes or {}
-        local n = 0; for _ in pairs(s.eyes) do n = n + 1 end
+        -- 3.00.29 and later hear the tape on the guild's addon channel, once for all of them (UI/PetTalk.lua)
+        if rest == "2" and GuildOS.PetTalk then
+            if not s.eyes[who] and s.phase ~= "over" and GuildOS.PetTalk.Line then GuildOS.PetTalk:Line(nil, who .. " is watching.") end
+            s.eyes[who] = "g"; GuildOS.PetTalk:Serve(s); self:PaintHud()
+            return
+        end
+        local n = 0; for _, how in pairs(s.eyes) do if how == true then n = n + 1 end end
         if n >= B.WATCHERS or s.eyes[who] then return end
         s.eyes[who] = true
         for i, l in ipairs(s.tape or {}) do reply(who, "V|" .. id .. "|" .. i .. "|" .. l) end
@@ -765,6 +775,7 @@ function B:OnMessage(text, sender)
         return
     end
     if s and s.id == id and kind == "X" and s.eyes then s.eyes[who] = nil; self:PaintHud(); return end
+    if kind == "W" and not (s and s.id == id) then reply(who, "N|" .. id); return end      -- came too late
     if not s or s.id ~= id or (not s.practice and who ~= s.foe) then return end
     if s.watch then
         if kind == "V" then
@@ -998,7 +1009,9 @@ function B:Tape(line)
     local s = self.s
     if not s.tape then return end
     s.tape[#s.tape + 1] = line
-    for who in pairs(s.eyes or {}) do reply(who, "V|" .. s.id .. "|" .. #s.tape .. "|" .. line) end
+    local crowd
+    for who, how in pairs(s.eyes or {}) do if how == true then reply(who, "V|" .. s.id .. "|" .. #s.tape .. "|" .. line) else crowd = true end end
+    if crowd and GuildOS.PetTalk then GuildOS.PetTalk:Tape(s, #s.tape) end
 end
 function B:Air(seed)
     local s = self.s
@@ -1008,14 +1021,14 @@ function B:Air(seed)
     for i, q in ipairs(s.mineT) do self:Tape("P|a|" .. i .. "|" .. one(q)) end
     for i, q in ipairs(s.hisT) do self:Tape("P|b|" .. i .. "|" .. one(q)) end
     self:Tape("S|" .. seed .. "|" .. s.place .. "|" .. (s.n or 1) .. "|" .. (s.match and 1 or 0) .. "|" .. s.foe)
-    if first and not settings().petNoWatch and GuildOS.PetRank then GuildOS.PetRank:Live(s.id, s.foe) end
+    if first and not settings().petNoWatch and GuildOS.PetRank then GuildOS.PetRank:Live(s.id, s.foe, s.mine.id) end
 end
 function B:Watch(host, id)
     if self.s then say("Close your pet battle first."); return end
     self.s = newBattle(id, true, host, "watch")
     self.s.watch, self.s.reel, self.s.next = true, {}, 1
     self:Show(); self:Backdrop("hideout")
-    reply(host, "W|" .. id)
+    reply(host, "W|" .. id .. "|2")
 end
 local function readPet(t)
     local q = cut(t)

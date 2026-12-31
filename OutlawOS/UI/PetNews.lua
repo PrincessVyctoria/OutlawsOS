@@ -198,6 +198,21 @@ function N:HeardTrial(sender)
     GuildOS:Print("|cffffd070The Matriarch's Trial is open!|r Beat " .. who .. "'s phoenix in a pet battle: right-click her name and pick Invite to Pet Battle.")
     if not busy() then self:Pop({ trial = true, id = "phoenix", lv = P.MAX_LEVEL, who = who, at = now(), go = function() B:Invite(who) end }, 0) end
 end
+-- Two guildmates started a battle: a banner, and a click sits you down to watch (3.00.29). Calm as well: one every FIGHT_GAP
+-- at most, FIGHT_HOUR an hour, and the same two once in FIGHT_PAIR. One that comes too soon is left out: it is on the
+-- Watch page of the Pet Arena anyway.
+local FIGHT_GAP, FIGHT_HOUR, FIGHT_PAIR = 180, 6, 1800
+local fights, pairAt = {}, {}
+function N:HeardFight(a, b, id, pet)
+    local t, st = now(), GuildOS.db.settings or {}
+    if P.Off("petNoFightNews") or st.quietMode or busy() or t - started < LOGIN_QUIET then return end
+    for i = #fights, 1, -1 do if t - fights[i] >= 3600 then table.remove(fights, i) end end
+    local key = a < b and a .. "/" .. b or b .. "/" .. a
+    if (fights[1] and t - fights[1] < FIGHT_GAP) or #fights >= FIGHT_HOUR or (pairAt[key] and t - pairAt[key] < FIGHT_PAIR) or t - last < 15 then return end
+    pairAt[key] = t; table.insert(fights, 1, t); last = t
+    self:Pop({ fight = true, id = pet or "cat", lv = 1, who = a, foe = b, at = t, go = function() B:Watch(a, id) end }, 0)
+    return true
+end
 -- A pet I earned (Modules/PetWear.lua).
 function N:Joined(id) self:Pop({ mine = true, id = id, lv = 1, at = now() }, 0) end
 function N:Pop(e, more)
@@ -223,10 +238,11 @@ function N:Pop(e, more)
         f.t:SetText(e.who .. " opened a Pet Crate")
         f.s:SetText("and found the " .. (e.lg and more == 0 and "legendary " or "") .. P.NameOf(e.id, 1) .. "!" .. (more > 0 and ("  (+" .. more .. " more)") or ""))
     elseif own then f.t:SetText(own[1]); f.s:SetText(own[2]) else f.t:SetText(e.who .. "'s " .. (P.SPECIES[e.id][2][st - 1] or new)) end
-    if not own and not e.crate then f.s:SetText("is evolving into " .. new .. "!" .. (more > 0 and ("  (and " .. more .. " more)") or "")) end
+    if not own and not e.crate and not e.fight then f.s:SetText("is evolving into " .. new .. "!" .. (more > 0 and ("  (and " .. more .. " more)") or "")) end
     if e.trial then f.t:SetText("The Matriarch's Trial is open!"); f.s:SetText(e.go and "Click to challenge her phoenix and win a title." or "Your guild sees this banner now.") end
+    if e.fight then f.t:SetText(e.who .. " and " .. e.foe); f.s:SetText("are having a pet battle! Click here to watch.") end
     f.go = e.go
-    local t, STAY = 0, e.trial and 15 or STAY
+    local t, STAY = 0, e.trial and 15 or e.fight and 12 or STAY
     f:SetAlpha(0); f:Show()
     f:SetScript("OnUpdate", function(_, el)
         t = t + el

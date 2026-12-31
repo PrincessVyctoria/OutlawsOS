@@ -44,7 +44,7 @@ local OPTIONS = {
     { "petCalm", "Moving backgrounds", true }, { "petColor", "Colorblind health bars" },
     { "petNoEmotes", "Emotes", true }, { "petNoKeys", "Keys 1 to 5 for moves", true },
     { "petNoEvoNews", "Guildmates' pet news", true }, { "petNoHint", "Warn when their special is ready", true },
-    { "petNoWatch", "Guildmates can watch", true }, { "petNoCheer", "Companion cheers for you", true }, { "petNoVisit", "Guildmates' pets visit", true },
+    { "petNoWatch", "Guildmates can watch", true }, { "petNoTalk", "Battle chat", true }, { "petNoFightNews", "Pop-up: battles to watch", true }, { "petNoCheer", "Companion cheers for you", true }, { "petNoVisit", "Guildmates' pets visit", true },
 }
 local HELP = {
     "|cffffd678Taking turns|r\nYou both pick a move at the same time. You can change it until the other player locks in. After 30 seconds your pet uses Strike.",
@@ -105,8 +105,8 @@ function B:Panel(kind)
         for i, o in ipairs(OPTIONS) do
             local b = p.opt[i]
             if not b then
-                b = button(p, "", 266, 42, "dark", 13); p.opt[i] = b
-                b:SetPoint("TOPLEFT", 27 + ((i - 1) % 2) * 280, -58 - floor((i - 1) / 2) * 49)
+                b = button(p, "", 266, 36, "dark", 13); p.opt[i] = b
+                b:SetPoint("TOPLEFT", 27 + ((i - 1) % 2) * 280, -56 - floor((i - 1) / 2) * 42)
                 function b.Show_() local on = settings()[o[1]] and true or false; if o[3] then on = not on end
                     b.label:SetText(o[2] .. ": " .. (on and "|cff9fe09fOn|r" or "|cffff9f8fOff|r")) end
                 b:SetScript("OnClick", function()
@@ -201,6 +201,7 @@ function B:Extras(f)
     local NUM = { ["1"] = 1, ["2"] = 2, ["3"] = 3, ["4"] = 4, ["5"] = 5, NUMPAD5 = 5, NUMPAD1 = 1, NUMPAD2 = 2, NUMPAD3 = 3, NUMPAD4 = 4 }
     f:SetScript("OnKeyDown", function(_, key)
         local i, s = NUM[key], B.s
+        if GuildOS.PetTalk and GuildOS.PetTalk:Typing() then return end
         if not i or not s or s.phase ~= "fight" or (InCombatLockdown and InCombatLockdown()) or (IsModifierKeyDown and IsModifierKeyDown()) then return end
         f:SetPropagateKeyboardInput(false)
         GuildOS.Compat.After(0, function() if not (InCombatLockdown and InCombatLockdown()) then f:SetPropagateKeyboardInput(true) end end)

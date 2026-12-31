@@ -160,10 +160,11 @@ function R:Heard(act, sender, x)
         if type(x.id) ~= "string" or not x.id:match("^%x+$") or #x.id > 12 then return end
         r.live = type(r.live) == "table" and r.live or {}
         r.live[who] = { id = x.id, foe = low(x.f) or "?", at = now() }
+        if low(x.f) and GuildOS.PetNews and GuildOS.PetNews.HeardFight then GuildOS.PetNews:HeardFight(name(who), name(low(x.f)), x.id, P.SPECIES[x.p] and x.p or nil) end
     end
     if R.onNews then pcall(R.onNews) end
 end
-function R:Live(id, foe) if GuildOS.SyncService then pcall(GuildOS.SyncService.Publish, GuildOS.SyncService, "keepsake", "plive", { id = id, f = low(foe) }, { priority = "NORMAL" }) end end
+function R:Live(id, foe, pet) if GuildOS.SyncService then pcall(GuildOS.SyncService.Publish, GuildOS.SyncService, "keepsake", "plive", { id = id, f = low(foe), p = pet }, { priority = "NORMAL" }) end end
 function R:LiveNow()
     local r, out = self:DB(), {}
     for who, e in pairs(r.live or {}) do if now() - e.at < 600 then out[#out + 1] = { who = who, foe = e.foe, id = e.id, at = e.at } else r.live[who] = nil end end

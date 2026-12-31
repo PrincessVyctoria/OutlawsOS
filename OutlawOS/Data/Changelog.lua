@@ -5,8 +5,9 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "3.00.28",
+    version = "3.00.29",
     text = [[- New pet: the Cinder Whelp, a fire dragon in Pet Crates.
+- New: chat in pet battles, and a banner to watch guildmates fight.
 - New: solve all 3 weekly pet puzzles for a free Pet Crate.
 - New: pets off switch in Settings.
 - New: Pet Crates also hold outfits and home items. Legendary pets are rarer.
@@ -15,8 +16,8 @@ GuildOS.RELEASE_NOTES = {
 - The Donor Wall has a button on Bank.
 - New: donor badges and the Donor Wall. Past gold counts too. /donors
 - New: raids made with /createraid in Discord join the calendar, and the reactions fill the sign-up.
-- New: Outlaw Pets. Pick your free first pet. Had a mascot? It is a gilded Founder's pet now. /pets
-- New: treats and friendship. Feed and dress up your pets on My Pets.
+- New: Outlaw Pets. Pick your free first pet. /pets
+- New: feed and dress up your pets on My Pets.
 - New: Pet Adventures on My Pets: a story, a ladder, survival, a daily challenge, puzzles and quests.
 - New: the Pet Arena: seasons, a weekly cup, a guild boss, teams, and battles to watch.
 - New: pet homes to decorate and visit, diaries, treats for guildmates' pets, and trading.
