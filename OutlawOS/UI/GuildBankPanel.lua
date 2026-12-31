@@ -1080,20 +1080,48 @@ local function buildRequests(p)
     local noteBox = UI:CreateInput(form, 120, FIELD_H, { max = 80 })
     noteBox:SetPoint("LEFT", noteLabel, "RIGHT", 8, 0)
     noteBox:SetPoint("RIGHT", ask, "LEFT", -8, 0)
+    -- What the form has to say is said under it: the chat window is behind this one (3.00.13).
+    local told = UI:CreateText(p, "", 12)
+    told:SetPoint("TOPLEFT", form, "BOTTOMLEFT", 0, -6)
+    told:SetPoint("RIGHT", p, "RIGHT", -GAP, 0)
+    told:SetJustifyH("LEFT"); told:SetWordWrap(false)
+    local function tell(text, c) c = c or C.textSoft; told:SetText(text); told:SetTextColor(c.r, c.g, c.b) end
+    local HINT = L["Type part of a name, or right-click an item in the bank list. Then press Ask the officers, or Enter."]
+    tell(HINT)
     local function submit()
-        local id = B:ParseItemInput(item:GetText())
-        if not id then GuildOS:Print(L["That names no item. Shift-click one, or type a name the bank holds."]); return end
-        local n = tonumber(qty:GetText()) or 1
-        if B:Request(id, n, noteBox:GetText()) then
-            item:SetText(""); qty:SetText(""); noteBox:SetText("")
-            GuildOS:Print(L["Request sent to the officers."])
+        local text = strtrim(item:GetText() or "")
+        if text == "" then tell(L["Type the item's name first."], C.danger); item:SetFocus(); return end
+        local id, loading = B:ParseItemInput(text)
+        if not id then
+            tell(loading and L["The bank's item names are still loading. Try again in a few seconds."]
+                or L["The bank has no item by that name. Check the bank list, or right-click the item there."], C.danger)
+            return
         end
+        local n, name = tonumber(qty:GetText()) or 1, B:ItemInfo(id).name or text
+        local ok, why = B:Request(id, n, noteBox:GetText())
+        if not ok then tell(why or L["That did not work. Try again."], C.danger); return end
+        item:SetText(""); qty:SetText(""); noteBox:SetText("")
+        item:ClearFocus(); qty:ClearFocus(); noteBox:ClearFocus()
+        tell(string.format(L["Sent to the officers: %d x %s. It is in the list below."], n, name), C.ok)
+        if p.Draw then p.Draw() end
     end
     ask:SetScript("OnClick", submit)
-    qty:HookScript("OnEnterPressed", submit)
+    for _, box in ipairs({ item, qty, noteBox }) do box:HookScript("OnEnterPressed", submit) end
+    item:HookScript("OnTabPressed", function() qty:SetFocus() end)
+    qty:HookScript("OnTabPressed", function() noteBox:SetFocus() end)
+    noteBox:HookScript("OnTabPressed", function() item:SetFocus() end)
+    -- While a name is typed: which item it finds, and how many the bank has.
+    item:HookScript("OnTextChanged", function(self, user)
+        if not user then return end
+        local text = strtrim(self:GetText() or "")
+        if #text < 3 then tell(HINT); return end
+        local id = B:ParseItemInput(text)
+        if id then tell(string.format(L["Found: %s. The bank has %d."], B:ItemInfo(id).name or text, B:CountOf(id)))
+        else tell(L["Nothing in the bank by that name yet."]) end
+    end)
 
     local head = UI:CreateTableHeader(p, HEAD_H)
-    head:SetPoint("TOPLEFT", form, "BOTTOMLEFT", 0, -GAP)
+    head:SetPoint("TOPLEFT", form, "BOTTOMLEFT", 0, -GAP - 22)
     head:SetPoint("RIGHT", p, "RIGHT", -GAP, 0)
     headerText(head, L["WHEN"], 8)
     headerText(head, L["WHO"], 76)

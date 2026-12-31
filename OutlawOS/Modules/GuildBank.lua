@@ -1228,12 +1228,12 @@ end
 -- Ask the officers for `n` of an item.
 function GuildBank:Request(id, n, note)
     id, n = tonumber(id), tonumber(n)
-    if not id or id <= 0 or id >= MAX_ITEM_ID or not n or n <= 0 then return false end
+    if not id or id <= 0 or id >= MAX_ITEM_ID then return false, L["That names no item. Shift-click one, or type a name the bank holds."] end
+    if not n or n <= 0 then return false, L["Quantity must be 1 or more."] end
     local open = 0
     for _, x in pairs(self:Store().requests) do if x.st == "open" and self:IsMe(x.who) then open = open + 1 end end
     if open >= REQ_OPEN_PER then
-        GuildOS:Print(string.format(L["You already have %d open requests."], open))
-        return false
+        return false, string.format(L["You already have %d open requests."], open)
     end
     local r = { id = newId(), who = keyName(GuildOS.Compat.PlayerName()), item = id, n = math.min(math.floor(n), MAX_COUNT),
                 note = cleanText(note, NOTE_MAX), ts = now(), at = now(), st = "open" }
@@ -1848,17 +1848,18 @@ function GuildBank:ParseItemInput(text)
     if text == "" then return nil end
     local id = parseLink(text) or tonumber(text:match("^%d+$") and text)
     if id then return id end
-    local want = text:lower()
-    local prefix
+    local want = text:lower():gsub("^%[", ""):gsub("%]$", "")
+    local prefix, inside, loading
     for _, e in ipairs(self:Index().list) do
         local name = GuildOS.Compat.ItemDetails(e.l or e.id)
         if name then
             name = name:lower()
             if name == want then return e.id end
             if not prefix and name:sub(1, #want) == want then prefix = e.id end
-        end
+            if not inside and #want >= 3 and name:find(want, 1, true) then inside = e.id end
+        else loading = true end   -- the game fetches it now; the next look has the name
     end
-    return prefix
+    return prefix or inside, loading
 end
 
 -- The class of a name from the ledger, by the roster the addon keeps, or nil.

@@ -1,3 +1,8 @@
+## 3.00.13 (31 Dec 2026) — [Fix] Guild bank requests always answer
+
+- **Asking for an item from the bank:** the form now tells you right there whether your request was sent, or what is missing. Before, that was only in the chat window behind it.
+- Enter sends it from every box, part of an item's name is enough, and you see which item was found while you type.
+
 ## 3.00.12 (31 Dec 2026) — [Fix] The Donor Wall is easy to find
 
 - The Bank page has a **Donor Wall** button at the top right. Before, it was only inside View ledger, or `/donors`.
