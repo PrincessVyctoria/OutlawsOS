@@ -264,8 +264,8 @@ function S:Paint()
     else
         f.title:SetText("Welcome, " .. called(c) .. "!")
         f.sub:SetText(pv .. "Win battles to level it up. It grows into " .. (P.NameOf(c.id, P.EVOLVE[1]):find("^[AEIOU]") and "an " or "a ") .. P.NameOf(c.id, P.EVOLVE[1]) .. " at level " .. P.EVOLVE[1] .. ".")
-        f.yes.label:SetText(self.preview and "Close the preview" or self.after and "Continue" or "Try a practice battle")
-        f.yes.go = function() local go, was = S.after, S.preview; S:Close(); if was then return end; if go then go() else B:Practice() end end
+        f.yes.label:SetText(self.preview and "Close the preview" or self.after and "Continue" or "Play the first lesson")
+        f.yes.go = function() local go, was = S.after, S.preview; S:Close(); if was then return end; if go then go() elseif GuildOS.PetWeather then GuildOS.PetWeather:Lesson() else B:Practice() end end
         f.no.label:SetText("Close"); f.no.go = function() S:Close() end
         f.pal.label:SetText(self.friend and "It's by your side!" or "Set as Companion"); f.pal:SetEnabled(not self.friend)
     end

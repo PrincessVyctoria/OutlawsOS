@@ -1,3 +1,18 @@
+## 3.00.33 (31 Dec 2026) — [Feature] Pet eggs, traits, weather and draft battles
+
+Pet battles have new rules, so both players need this version to fight or watch each other.
+
+- **Pet eggs:** dungeon bosses leave an egg 3% of the time, raid bosses 10%. Your nest holds five. The egg you carry gets warmer with every battle you win and every boss you beat, and then you hatch it: **My Pets > Eggs**, or `/peteggs`.
+- **Inside** is a random pet. Dungeon eggs hold common and rare pets. A quarter of all raid eggs hold a legendary.
+- **Several of the same pet:** each one has its own name, level, outfit and trait. Hatched pets also differ by up to 5% in health, power, defense and speed. You can keep 40 pets. **Set Free** lets a hatched or traded one go, and it leaves three treats. You can trade for a kind you already have.
+- **Traits:** every pet has one now, also the ones you had. There are eight, such as Hasty, Lazy and Grumpy. Point at it on My Pets to see what it does.
+- **Weather:** four in ten battles get rain, fog, a blizzard or blazing sun for three turns, the same for both pets.
+- **Ultimates of their own** for the legendaries. The Cinder Whelp's Inferno burns, the Ghost Wolf and the Gryphon leave the other pet dizzy, and the Crystal Drake and the Toad King chill it. They hit a little softer for it.
+- **Draft battles:** you both choose from the same five pets, all level 20. Switch it on before you send an invite. Pets learn nothing in a draft.
+- **First lesson:** a coach talks you through your first battle. After your first pet, on the practice screen, or `/petlesson`.
+- **A new guild boss:** Dreadfire, from Monday.
+- Your own battles from before this version can't be played back any more.
+
 ## 3.00.32 (31 Dec 2026) — [Fix] Pet trades, treats and watching battles
 
 - **Fixed: pet trades and treats for guildmates' pets** never arrived, because the game writes our names with a last name. Both players need this version.

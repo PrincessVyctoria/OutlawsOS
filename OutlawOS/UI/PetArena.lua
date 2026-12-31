@@ -156,7 +156,7 @@ function PAGE.live(f, r)
     for i = 1, min(5, #l) do
         local e = l[i]
         T(R.Name(e.who) .. "  against  " .. R.Name(e.foe), 0, y, 300, 14, IVORY, "LEFT", true); T("Started " .. ago(e.at), 0, y + 18, 290, 12, SOFT)
-        Go("Watch", 306, y, 96, function() A.f:Hide(); B:Watch(R.Name(e.who), e.id) end); y = y + 44
+        Go(e.r == P.RULES and "Watch" or "Other version", 306, y, e.r == P.RULES and 96 or 130, function() A.f:Hide(); B:Watch(R.Name(e.who), e.id) end, e.r == P.RULES); y = y + 44
     end
     y = max(y + 14, 150)
     T("Looking for a battle", 0, y, 400, 20, GOLD, "LEFT", true); y = y + 34

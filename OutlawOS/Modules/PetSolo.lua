@@ -124,7 +124,7 @@ P.Note = function(_, ev, n) GuildOS:SafeCall(S.Note, S, ev, n) end
 ----------------------------------------------------------------------
 -- Achievements. Some come with a title for your pets.
 ----------------------------------------------------------------------
-local function pets() local n, top, stars, bond = 0, 0, 0, 0; for id, o in pairs(P:DB().own) do if P.SPECIES[id] then n = n + 1; top = max(top, P:Level(id)); stars = max(stars, P:Stars(id)); bond = max(bond, (P.BondOf(o.b))) end end return n, top, stars, bond end
+local function pets() local n, top, stars, bond = 0, 0, 0, 0; n = P:Kinds(); for id, o in pairs(P:DB().own) do if P.SPECIES[id] then top = max(top, P:Level(id)); stars = max(stars, P:Stars(id)); bond = max(bond, (P.BondOf(o.b))) end end return n, top, stars, bond end
 local function of(ev) return function(s) return s.n[ev] or 0 end end
 S.ACH = {
     { "first",    "First Blood",        "Win a pet battle.", 1, of("win") },
@@ -429,7 +429,7 @@ do
         C.RegisterEvent(f, "ENCOUNTER_END")
         f:SetScript("OnEvent", function(_, _, _, _, _, _, success)
             if C.IsSecret and C.IsSecret(success) then return end
-            GuildOS:SafeCall(S.Boss, S, success)
+            GuildOS:SafeCall(function() S:Boss(success) end)
         end)
     end
 end

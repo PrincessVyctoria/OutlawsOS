@@ -15,7 +15,7 @@ local function me() return GuildOS.Compat.PlayerName() end
 ----------------------------------------------------------------------
 -- Keeping them
 ----------------------------------------------------------------------
-local function pet(q) return table.concat({ q.id, q.lv, q.name, P.OutfitCode(q.w), q.alt and 2 or 1, q.perk or "", q.ti or "" }, ":") end
+local function pet(q) return table.concat({ P.Base(q.id), q.lv, q.name, P.OutfitCode(q.w), q.alt and 2 or 1, q.perk or "", q.ti or "", q.q or "", q.g or "" }, ":") end
 local begin = B.Begin
 function B:Begin(seed)
     local s = self.s
@@ -115,7 +115,7 @@ local TIPS = { "Three moves in a row can make a combo: try Strike, Guard, Strike
 function Q.Recap(s)
     local mine, his, out = s.me, s.me == "a" and "b" or "a", {}
     local dealt, taken, best, crit, spec, miss, blocked, ouch, turns = 0, 0, nil, 0, 0, 0, nil, nil, 0
-    local function named(l) local id = l.pid or (l.who == mine and s.mine or s.his).id; return NAME[l.move] or l.move == "ultimate" and P.ULT[P.SPECIES[id][1]] or l.move == "special" and P.SpecialOf(id, l.alt) or l.move end
+    local function named(l) local id = l.pid or (l.who == mine and s.mine or s.his).id; return NAME[l.move] or l.move == "ultimate" and P.UltOf(id) or l.move == "special" and P.SpecialOf(id, l.alt) or l.move end
     for _, l in ipairs(s.said or {}) do
         turns = math.max(turns, (l.turn or 0))
         local hit = l.move == "strike" or l.move == "heavy" or l.move == "special" or l.move == "ultimate"

@@ -112,7 +112,7 @@ function H:Say(t, bad) local m = self.f.msg; m:SetText(t); local c = bad and RED
 function H:Treat()
     local d = self.list[self.sel or 1]
     if not (self.who and d) then return end
-    local ok, t = L:Send(self.who, d.id)
+    local ok, t = L:Send(self.who, d.id, d)
     self:Say(t, not ok)
 end
 L.onSent = function(ok) if H.f and H.f:IsShown() and H.who and ok then local p = H.f.pets[H.sel or 1]; if p then p.joy = clock() end H:Paint(); H:Say("It loved the treat!") end end
@@ -248,7 +248,7 @@ function H:Offers()
     f.hint:SetShown(true); f.hint:ClearAllPoints(); f.hint:SetPoint("BOTTOMLEFT", 16, BAR - 28); f.hint:SetWidth(RW - 30)
     f.hint:SetText("Which of yours do you offer for |cffffd070" .. d.name .. "|r (" .. P.NameOf(d.id, d.lv) .. ", level " .. d.lv .. ")? Click another pet in the room to ask for that one.")
     local own = {}
-    for _, id in ipairs(P.ORDER) do if P:Own(id) then own[#own + 1] = id end end
+    for _, id in ipairs(P:All()) do own[#own + 1] = id end
     local pages = math.ceil(#own / (PER - 1))
     for i = 1, PER do
         local c, id = cell(f, i), i < PER and own[(self.page - 1) * (PER - 1) + i] or nil
@@ -259,7 +259,7 @@ function H:Offers()
             c.go = function()
                 if self.ask ~= id .. d.id then self.ask = id .. d.id; self:Say("Offer " .. P:Called(id) .. " for " .. d.name .. "? Click it again to send. Its clothes stay with you."); return end
                 self.ask = nil
-                local ok, why = GuildOS.PetTrade:Offer(self.who, id, d.id)
+                local ok, why = GuildOS.PetTrade:Offer(self.who, id, d.id, d)
                 self:Say(why, not ok); if ok then self.swap = nil; self:Paint() end
             end
         elseif c:IsShown() then B.Item(c.ic, "ui_arrow", 40); c.ic:SetAlpha(1); c.t:SetText("More"); c.tip = nil; c.go = function() self.page = self.page % pages + 1; self:Paint() end end

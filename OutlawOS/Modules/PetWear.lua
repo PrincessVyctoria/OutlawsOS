@@ -30,7 +30,7 @@ P.WEAR_BY = {}
 for s, l in pairs(P.WEAR) do for _, w in ipairs(l) do P.WEAR_BY[s .. ":" .. w[1]] = { slot = s, id = w[1], name = w[2], price = w[3], art = w[4] } end end
 P.DYES = {}
 for _, w in ipairs(P.WEAR.c) do if not w[5] then P.DYES[#P.DYES + 1] = w[1] end end      -- a gift is never in a crate
-P.NOHAT = { toad = true, phoenix = true }      -- the king and the Empress keep their crowns
+P.NOHAT = P.PerKind { toad = true, phoenix = true }      -- the king and the Empress keep their crowns
 
 function P:WearOwned()
     local M = GuildOS.Marks

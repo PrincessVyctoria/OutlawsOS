@@ -21,7 +21,7 @@ function N:Mine()
     if not d then return out end
     for _, id in ipairs(P:Shown()) do
         local o = d.own[id]
-        if o and #out < MAX then out[#out + 1] = table.concat({ id, P.LevelOf(o.x), o.f and 1 or 0, P.OutfitCode(P:Outfit(id)), o.n or "" }, ":") end
+        if o and #out < MAX then out[#out + 1] = table.concat({ P.Base(id), P.LevelOf(o.x), o.f and 1 or 0, P.OutfitCode(P:Outfit(id)), o.n or "" }, ":") end
     end
     return out
 end
@@ -30,7 +30,7 @@ local function read(list)
     for i = 1, type(list) == "table" and min(#list, MAX) or 0 do
         local id, lv, f, w, n = tostring(list[i]):match("^(%l+):(%d+):([01]):([%l%.]*):(.*)$")
         lv = tonumber(lv)
-        if id and P.SPECIES[id] and not seen[id] and lv >= 1 and lv <= P.MAX_LEVEL then seen[id] = true; out[#out + 1] = { id = id, lv = lv, f = f == "1" or nil, w = P.ReadOutfit(w), name = P.CleanName(n) or P.NameOf(id, lv) } end
+        if id and P.SPECIES[id] and (seen[id] or 0) < MAX and lv >= 1 and lv <= P.MAX_LEVEL then seen[id] = (seen[id] or 0) + 1; out[#out + 1] = { id = id, lv = lv, f = f == "1" or nil, w = P.ReadOutfit(w), name = P.CleanName(n) or P.NameOf(id, lv) } end
     end
     return out
 end
@@ -107,7 +107,7 @@ local GAP, STAY, PER, KEEP = 60, 6, 3600, 600
 local wait, last, from = {}, -999, {}
 function N:Tell(id, lv)
     local S = GuildOS.SyncService
-    if S then pcall(S.Publish, S, "keepsake", "evo", { k = id, l = lv }, { priority = "NORMAL" }) end
+    if S then pcall(S.Publish, S, "keepsake", "evo", { k = P.Base(id), l = lv }, { priority = "NORMAL" }) end
     self:Changed()
 end
 local function busy() return (InCombatLockdown and InCombatLockdown()) or (IsInInstance and IsInInstance()) or B.s ~= nil end
@@ -227,7 +227,7 @@ function N:Look(on)
     if (self:LookLeft() ~= nil) == on then return end
     mineTill = on and now() + LOOK or nil
     local d = P:DB()
-    if GuildOS.SyncService then pcall(GuildOS.SyncService.Publish, GuildOS.SyncService, "keepsake", "plfg", { o = on and 1 or 0, p = d and d.pal, t = floor(now()) }, { priority = "NORMAL" }) end
+    if GuildOS.SyncService then pcall(GuildOS.SyncService.Publish, GuildOS.SyncService, "keepsake", "plfg", { o = on and 1 or 0, p = d and d.pal and P.Base(d.pal), t = floor(now()) }, { priority = "NORMAL" }) end
     if on then
         GuildOS:Print("Your guild knows you're looking for a pet battle. It stands for 10 minutes.")
         local l = self:Looking(); if l[1] then self:Challenge(l[1]) end      -- somebody is waiting already

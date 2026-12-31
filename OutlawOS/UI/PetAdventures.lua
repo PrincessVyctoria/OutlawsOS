@@ -258,7 +258,7 @@ function PAGE.quests(f, s)
     text(3, 0, 214, 410, "Experience goes to your companion, or to your best pet. A pet that is behind the others learns 25% faster.", SOFT)
     f.lines[3]:SetWordWrap(true)
     local have = 0
-    for id in pairs(P:DB().own) do if P.SPECIES[id] then have = have + 1 end end
+    have = P:Kinds()
     text(4, 0, 276, 800, "Your collection", GOLD)
     for i, g in ipairs(S.GIFTS) do line(row(f, 6 + i, 202), (i - 1) * 215, 302, 50, g[2], have, g[1], g[1] .. " pets") end
     text(5, 0, 372, W - 52, "Your companion also learns from dungeon and raid bosses you beat together: " .. (s.day.boss or 0) .. " of " .. S.BOSS.day .. " experience today.", SOFT)

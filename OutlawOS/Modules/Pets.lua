@@ -52,6 +52,14 @@ P.SPECIES = {
     whelp   = { "feather", { "Cinder Whelp", "Ashfire Drake", "Dreadfire Dragon" },                  97, 21.2, 10.4, 14.5, "legendary" },
     toad    = { "shell",   { "Toad King" },                                                         112, 19.8, 12, 6,  "legendary" },
 }
+----------------------------------------------------------------------
+-- More than one of a kind (3.00.33). The first of a species keeps its name as its key in d.own ("cat"); the next ones are
+-- "cat_2", "cat_3". Everything that is looked up by species takes such a key too; what leaves this computer is P.Base(id).
+----------------------------------------------------------------------
+function P.Base(id) return type(id) == "string" and id:match("^(%l+)_%d+$") or id end
+function P.PerKind(t) return setmetatable(t, { __index = function(_, k) local b = type(k) == "string" and k:match("^(%l+)_%d+$"); return b and rawget(t, b) or nil end }) end
+P.PerKind(P.SPECIES); P.PerKind(P.SPECIAL); P.PerKind(P.SPECIAL_FX)
+P.MOST = 40                                          -- pets in all
 P.ORDER = { "cat", "crow", "turtle", "fox", "owl", "hog", "wolf", "gryphon", "drake", "hare", "dove", "beetle", "bat", "golem", "badger", "toad", "stoat", "phoenix", "whelp" }      -- new ones at the end: puzzles count from the front
 P.WILD = 16                                          -- how many of them, from the front, turn up as opponents: not the secret one, not the Matriarch's
 
@@ -146,6 +154,7 @@ function P:CrateLeft() local n, got = 0, self:Crates().got; for _, k in ipairs(P
 ----------------------------------------------------------------------
 P.FAV = { cat = "fish", crow = "berries", turtle = "berries", fox = "meat", owl = "cookie", hog = "cheese", wolf = "meat", gryphon = "fish", drake = "cupcake",
     hare = "berries", dove = "cookie", beetle = "cupcake", bat = "berries", golem = "cheese", badger = "meat", stoat = "cheese", toad = "cupcake", phoenix = "berries", whelp = "meat" }
+P.PerKind(P.FAV)
 P.BOND = { 0, 20, 60, 130, 230, 360 }                -- friendship points for 0 to 5 hearts
 P.BOND_NAME = { "New friend", "Friend", "Good friend", "Close friend", "Best friend", "Inseparable" }
 P.CARE = { treat = 5, fav = 10, pet = 3, full = 5, happy = 86400, xp = 1.10, first = 30 }
@@ -199,6 +208,18 @@ function P:Listed()
         if ((k ~= "secret" and k ~= "matriarch") or (d and d.own[id])) and id ~= "whelp" then out[#out + 1] = id end
         if id == "drake" then out[#out + 1] = "whelp" end      -- the two dragons side by side
     end
+    if d then      -- the others of its kind stand behind the first; one that is only there as a second takes its place
+        local more = {}
+        for id in pairs(d.own) do local b = P.Base(id); if b ~= id then more[b] = more[b] or {}; table.insert(more[b], id) end end
+        local l = {}
+        for _, id in ipairs(out) do
+            local m = more[id]
+            if m then table.sort(m, function(x, y) return tonumber(x:match("%d+$")) < tonumber(y:match("%d+$")) end) end
+            if d.own[id] or not m then l[#l + 1] = id end
+            for _, k in ipairs(m or {}) do l[#l + 1] = k end
+        end
+        out = l
+    end
     return out
 end
 
@@ -248,7 +269,61 @@ end
 --   Items      one a battle, instead of a move: a snack heals 22%, a smoke bomb makes their attack miss,
 --              a horn fills the Ultimate and makes the next hit stronger.
 ----------------------------------------------------------------------
-P.RULES = 5
+-- Rules 6 (3.00.33): traits, stats that differ a little, weather, and an Ultimate of its own for every legendary.
+P.RULES = 6
+-- Traits: small, and one for each pet for good. { key, name, what it does, how it behaves }
+P.TRAITS = {
+    { "brave", "Brave", "Hits 8% harder when it is badly hurt.", "stands in front of you when something growls" }, { "sneaky", "Sneaky", "Critical hits come 3% more often.", "is never where you last saw it" },
+    { "lazy", "Lazy", "Heals 3% whenever it guards.", "naps on your bags" }, { "stubborn", "Stubborn", "Takes 6% less from a Heavy or an Ultimate.", "won't leave until it wants to" },
+    { "hasty", "Hasty", "6% more speed.", "is already at the door" }, { "careful", "Careful", "Guard blocks 4% more.", "looks twice before every step" },
+    { "cheerful", "Cheerful", "The Ultimate charges 8% faster.", "hums on the road" }, { "grumpy", "Grumpy", "Strikes hit 4% harder.", "had a bad morning, every morning" },
+}
+P.TRAIT_BY = {}
+for _, t in ipairs(P.TRAITS) do P.TRAIT_BY[t[1]] = t end
+-- What sets one apart from the next of its kind: health, power, defense and speed, each -5 to 5 in a hundred, and together
+-- always 0. Health and power win the most battles, so those two together stay within 5 too.
+P.GENES = { "hp", "pow", "grd", "spd" }
+function P.ReadGenes(s)
+    if type(s) ~= "string" then return nil end
+    local a, b, c, d = s:match("^(%-?%d),(%-?%d),(%-?%d),(%-?%d)$")
+    a, b, c, d = tonumber(a), tonumber(b), tonumber(c), tonumber(d)
+    if not d or a + b + c + d ~= 0 or max(a, b, c, d) > 5 or min(a, b, c, d) < -5 or math.abs(a + b) > 5 then return nil end
+    return { hp = a, pow = b, grd = c, spd = d }
+end
+function P.RollGenes()
+    local r = math.random
+    while true do
+        local a, b, c = r(-5, 5), r(-5, 5), r(-5, 5)
+        local d = -(a + b + c)
+        if d >= -5 and d <= 5 and math.abs(a + b) <= 5 then return table.concat({ a, b, c, d }, ",") end
+    end
+end
+-- Weather: four in ten battles have some, for three turns, the same for both. It comes from the battle's seed.
+P.WEATHER = {
+    rain = { "Rain", "Burns go out, and Heavy misses more often.", heavy = 0.08 }, fog = { "Fog", "Every attack misses more often.", miss = 0.08 },
+    snow = { "Blizzard", "The slower pet goes first." }, sun = { "Blazing sun", "Ultimates charge a third faster.", charge = 1.33 },
+}
+P.WEATHERS = { "rain", "fog", "snow", "sun" }
+function P.Weather(seed)
+    local h = (floor(tonumber(seed) or 0) % 2147483647 * 48271 + 12345) % 2147483647
+    if h % 100 >= 40 then return nil end
+    local from = 3 + floor(h / 100) % 3
+    return { k = P.WEATHERS[floor(h / 1000) % 4 + 1], from = from, to = from + 2 }
+end
+function P.WxNow(b) local w = b.wx; return w and b.turn >= w.from and b.turn <= w.to and P.WEATHER[w.k] or nil, w and w.k end
+-- The legendaries' own Ultimates: a little weaker, and they leave something behind.
+P.SIGN = P.PerKind({ wolf = { "Spirit Howl", "dizzy", "bite", "Leaves them dizzy." }, gryphon = { "Stormbreaker", "dizzy", "lightning", "Leaves them dizzy." }, drake = { "Prism Shatter", "chill", "crystal", "Leaves them chilled." },
+    toad = { "Royal Cannonball", "chill", "bulwark", "Leaves them chilled." }, whelp = { "Inferno", "burn", "fire", "Sets them on fire." }, phoenix = { "Dawn of the Empress" } })
+function P.UltOf(id) return P.SIGN[id] and P.SIGN[id][1] or P.ULT[P.SPECIES[id][1]] end
+-- A draft: five pets out of the battle's own number, the same for both players, all level 20.
+P.DRAFT_LV = 20
+function P.Draft(id)
+    local h, out, used = 7, {}, {}
+    for i = 1, #id do h = (h * 131 + id:byte(i)) % 2147483647 end
+    while #out < 5 do h = (h * 48271 + 11) % 2147483647; local k = P.ORDER[floor(h / 7) % P.WILD + 1]; if not used[k] then used[k] = true; out[#out + 1] = k end end
+    return out
+end
+function P.DraftFit(id) return { lv = P.DRAFT_LV, alt = nil, perk = "heart" } end
 P.ALT_AT, P.PERK_AT = 5, 3
 P.ALT = { fang = "Searing Claws", feather = "Dizzying Dive", shell = "Frozen Slam" }
 P.ALT_FX = { fang = "fire", feather = "gale", shell = "crystal" }
@@ -280,15 +355,18 @@ P.CHARGE = { give = 15, take = 11, guard = 10 }
 P.BURN, P.DIZZY, P.CHILL = 0.04, 0.35, 0.80
 
 -- opt: { alt = true, perk = "claw" }, only what the level allows
-function P.CleanOpt(level, alt, perk)
-    return { alt = (alt and level >= P.ALT_AT) or nil, perk = level >= P.PERK_AT and P.PERK_BY[perk or ""] and perk or nil }
+function P.CleanOpt(level, alt, perk, q, g)
+    return { q = P.TRAIT_BY[q or ""] and q or nil, g = P.ReadGenes(g) and g or nil, alt = (alt and level >= P.ALT_AT) or nil, perk = level >= P.PERK_AT and P.PERK_BY[perk or ""] and perk or nil }
 end
 local function side(id, level, opt)
     local s = P.Stats(id, level)
     local tough, from = opt and opt.hpk, opt and opt.from           -- only in Pet Adventures
-    opt = P.CleanOpt(level, opt and opt.alt, opt and opt.perk)
+    opt = P.CleanOpt(level, opt and opt.alt, opt and opt.perk, opt and opt.q, opt and opt.g)
+    local g = P.ReadGenes(opt.g)
+    if g then s.hp = floor(s.hp * (1 + g.hp / 100) + 0.5); for _, k in ipairs({ "pow", "grd", "spd" }) do s[k] = s[k] * (1 + g[k] / 100) end end
+    if opt.q == "hasty" then s.spd = s.spd * 1.06 end
     if tough then s.hp = floor(s.hp * tough + 0.5) end
-    s.id, s.level, s.alt, s.perk = id, level, opt.alt, opt.perk
+    s.id, s.level, s.alt, s.perk, s.q = P.Base(id), level, opt.alt, opt.perk, opt.q
     if s.perk == "heart" then s.hp = floor(s.hp * 1.04 + 0.5) elseif s.perk == "boot" then s.spd = s.spd * 1.08 end
     s.max, s.ready, s.charge, s.burn, s.dizzy, s.chill = s.hp, 2, 0, 0, 0, 0
     if from then s.hp = max(1, floor(s.max * from + 0.5)) end
@@ -333,16 +411,17 @@ end
 function P.Combo(s, move)
     for _, c in ipairs(P.COMBOS) do if c[4] == move and c[3] == s.m1 and c[2] == s.m2 then return c end end
 end
-local function charge(b, s, n) s.charge = min(100, s.charge + n * (b.at.charge or 1) * (s.perk == "bolt" and 1.2 or 1)) end
+local function charge(b, s, n) s.charge = min(100, s.charge + n * (b.at.charge or 1) * (s.perk == "bolt" and 1.2 or 1) * (s.q == "cheerful" and 1.08 or 1) * ((P.WxNow(b) or b).charge or 1)) end
 local function base(b, from, to, mult)
     local k = 1
     if P.BEATS[from.type] == to.type then k = P.STRONG elseif P.BEATS[to.type] == from.type then k = P.WEAK end
     local late = b.turn - P.SUDDEN * (b.long or 1)
     if late > 0 then mult = mult * (1 + 0.25 * late) end
     if from.chill > 0 then mult = mult * P.CHILL end
+    if from.q == "brave" and from.hp < from.max * 0.4 then mult = mult * 1.08 end
     return from.pow * mult * k * (b.at.all or 1) * (30 / (30 + to.grd)), k
 end
-local function blocks(b, s) return 0.5 - (s.perk == "shield" and 0.1 or 0) - (b.at.guard or 0) end
+local function blocks(b, s) return 0.5 - (s.perk == "shield" and 0.1 or 0) - (s.q == "careful" and 0.04 or 0) - (b.at.guard or 0) end
 -- What each move is worth against a full Strike.
 local MULT = { strike = 1, heavy = 1.5, ultimate = 2 }
 local function worth(s, move)
@@ -350,14 +429,16 @@ local function worth(s, move)
     if move == "special" then
         if s.alt then m = s.type == "fang" and 1.12 or s.type == "feather" and 0.92 or 0.8
         else m = s.type == "fang" and 1.4 or s.type == "feather" and 0.8 or 0.75 end
-    elseif move == "strike" and s.perk == "claw" then m = 1.08 end
+    elseif move == "strike" then m = (s.perk == "claw" and 1.08 or 1) * (s.q == "grumpy" and 1.04 or 1)
+    elseif move == "ultimate" and P.SIGN[s.id] and P.SIGN[s.id][2] then m = 1.85 end
     local c = P.Combo(s, move)
     if c then m = m * (move == "heavy" and 1.15 or 1.2) end
     return m, c
 end
 local function missChance(b, s, move, combo)
     if move == "ultimate" then return 0 end
-    local n = b.at.sand or 0
+    local wx = P.WxNow(b)
+    local n = (b.at.sand or 0) + (wx and wx.miss or 0) + (wx and move == "heavy" and not combo and wx.heavy or 0)
     if move == "heavy" and not combo then n = n + (s.perk == "fist" and 0.15 or 0.25) + (b.at.heavy or 0) end
     if s.dizzy > 0 then n = n + P.DIZZY end
     return min(0.75, n)
@@ -375,13 +456,13 @@ end
 -- What a pet's numbers come to, against an average pet of its level with neither type on top: for My Pets.
 local FACTS = {}
 function P.Facts(id, level, fit)
-    local key = id .. level .. (fit and fit.alt and "a" or "") .. (fit and fit.perk or "")
+    local key = id .. level .. (fit and fit.alt and "a" or "") .. (fit and fit.perk or "") .. (fit and fit.q or "") .. (fit and fit.g or "")
     if FACTS.key == key then return FACTS.v end
     local s, n, pow, grd, spd = side(id, level, fit), 0, 0, 0, 0
     for k in pairs(P.SPECIES) do local q = P.Stats(k, level); n, pow, grd, spd = n + 1, pow + q.pow, grd + q.grd, spd + q.spd end
     pow, grd, spd = pow / n, grd / n, spd / n
     local b, foe = { turn = 1, at = {} }, { type = "", grd = grd }
-    local v = { hp = s.hp, pow = s.pow, grd = s.grd, spd = s.spd, moves = {}, crit = P.CRIT + (s.perk == "clover" and 0.05 or 0), block = 1 - blocks(b, s), perk = s.perk }
+    local v = { hp = s.hp, pow = s.pow, grd = s.grd, spd = s.spd, moves = {}, crit = P.CRIT + (s.perk == "clover" and 0.05 or 0) + (s.q == "sneaky" and 0.03 or 0), block = 1 - blocks(b, s), perk = s.perk }
     for _, m in ipairs({ "strike", "heavy", "special", "ultimate" }) do
         local d = base(b, s, foe, (worth(s, m)))
         v.moves[m] = { lo = floor(d * 0.8 + 0.5), hi = floor(d * 1.2 + 0.5), crit = floor(d * 1.2 * P.CRIT_MULT + 0.5), land = 1 - missChance(b, s, m) }
@@ -404,8 +485,9 @@ local function hit(b, from, to, move, log, who)
     d = d * (0.8 + 0.4 * roll(b))
     local guarded = to.guarding or nil
     if guarded then d = d * blocks(b, to) end
+    if to.q == "stubborn" and (move == "heavy" or move == "ultimate") then d = d * 0.94 end
     if to.dodge and (move ~= "ultimate" or to.smoke) then to.dodge = nil; lost = true end
-    local crit = roll(b) < P.CRIT + (from.perk == "clover" and 0.05 or 0) + (b.at.crit or 0)
+    local crit = roll(b) < P.CRIT + (from.perk == "clover" and 0.05 or 0) + (from.q == "sneaky" and 0.03 or 0) + (b.at.crit or 0)
     if crit then d = d * P.CRIT_MULT end
     d = lost and 0 or floor(d + 0.5)
     to.hp = max(0, to.hp - d)
@@ -445,7 +527,7 @@ function P.Turn(b, moveA, moveB)
             mv[w] = "rest"
         end
         s.guarding, s.thorns = mv[w] == "guard", nil
-        if mv[w] == "guard" then log[#log + 1] = { who = w, move = "guard" }; charge(b, s, P.CHARGE.guard) end
+        if mv[w] == "guard" then log[#log + 1] = { who = w, move = "guard" }; charge(b, s, P.CHARGE.guard); if s.q == "lazy" and s.hp > 0 then s.hp = min(s.max, s.hp + floor(s.max * 0.03 + 0.5)) end end
         if mv[w] == "special" then
             s.ready = b.turn + 3
             if s.type == "shell" and not s.alt then s.thorns, s.guarding = true, true end
@@ -457,6 +539,9 @@ function P.Turn(b, moveA, moveB)
         return p
     end
     local pa, pb = pace("a"), pace("b")
+    local _, wk = P.WxNow(b)
+    if P.WxNow(b) and wk == "snow" and mv.a ~= "ultimate" and mv.b ~= "ultimate" then pa, pb = pb, pa end
+    local wet = P.WxNow(b) and wk == "rain"
     local order = pa >= pb and { "a", "b" } or { "b", "a" }
     local fresh = {}
     for _, w in ipairs(order) do
@@ -473,10 +558,17 @@ function P.Turn(b, moveA, moveB)
                     log[#log + 1] = { who = w == "a" and "b" or "a", move = "gets", what = k }
                 elseif not s.alt and s.type == "feather" then s.dodge = true end
             end
+            local sg = mv[w] == "ultimate" and landed and t.hp > 0 and P.SIGN[s.id]
+            if sg and sg[2] and not (sg[2] == "burn" and wet) then
+                t[sg[2]] = max(t[sg[2]], 2 - (t.perk == "moon" and 1 or 0))
+                if sg[2] ~= "burn" then fresh[t] = sg[2] end
+                log[#log + 1] = { who = w == "a" and "b" or "a", move = "gets", what = sg[2] }
+            end
         end
     end
     for _, w in ipairs(order) do
         local s, t = b[w], b[w == "a" and "b" or "a"]
+        if wet then s.burn = 0 end
         if s.burn > 0 then
             s.burn = s.burn - 1
             if s.hp > 0 and t.hp > 0 then
@@ -597,6 +689,45 @@ function P:Give(id)
     d.own[id] = { x = 0, w = 0, l = 0, at = now() }
     return true
 end
+-- Every pet I have, in the order of the guide.
+function P:All()
+    local d, out = self:DB(), {}
+    if not d then return out end
+    local at = {}; for i, id in ipairs(P.ORDER) do at[id] = i end
+    for id in pairs(d.own) do if P.SPECIES[id] then out[#out + 1] = id end end
+    table.sort(out, function(a, b)
+        local x, y = at[P.Base(a)] or 99, at[P.Base(b)] or 99
+        if x ~= y then return x < y end
+        return (tonumber(a:match("%d+$")) or 1) < (tonumber(b:match("%d+$")) or 1)
+    end)
+    return out
+end
+-- One more of a species, whether there is one or not. Returns its key, or nil when the house is full.
+function P:GiveMore(id, o)
+    local d = self:DB()
+    if not (d and P.SPECIES[id]) or #self:All() >= P.MOST then return nil end
+    id = P.Base(id)
+    local n = 2      -- the first place stays free for the one from a crate, the Shop or a feat: that one would be lost otherwise
+    while d.own[id .. "_" .. n] do n = n + 1 end
+    local key = id .. "_" .. n
+    o = o or {}
+    d.own[key] = { x = o.x or 0, sx = o.sx, b = o.b, n = o.n, w = 0, l = 0, at = now(), q = o.q or P.TRAITS[math.random(1, #P.TRAITS)][1], g = o.g or P.RollGenes(), tr = o.tr }
+    return key
+end
+-- Everybody gets a trait; the numbers of pets from before stay as they were.
+function P:Traits()
+    local d = self:DB()
+    for id, o in pairs(d and d.own or {}) do if type(o) == "table" and not P.TRAIT_BY[o.q or ""] then o.q = P.TRAITS[math.random(1, #P.TRAITS)][1] end end
+end
+-- Which of mine they mean: of several of a kind, the one they saw.
+function P:MineOf(id, lv, nm)
+    local best
+    for _, k in ipairs(P:Shown()) do if P.Base(k) == id and P:Own(k) then if P:Level(k) == lv and P:Called(k) == nm then return k end best = best or k end end
+    if best then return best end
+    for _, k in ipairs(P:All()) do if P.Base(k) == id then return k end end
+end
+function P:Has(id) for k in pairs(self:DB().own) do if P.Base(k) == id then return true end end return false end
+function P:Kinds() local n, had = 0, {}; for id in pairs(self:DB().own) do local b = P.Base(id); if P.SPECIES[id] and not had[b] then had[b] = true; n = n + 1 end end return n end
 function P:Level(id) local o = self:Own(id); return o and (P.LevelOf(o.x)) or 1 end
 
 function P.CleanName(n)
@@ -624,7 +755,7 @@ end
 function P:Playable()
     self:Sync()
     local d, out = self:DB(), {}
-    if d then for _, id in ipairs(P.ORDER) do if d.own[id] then out[#out + 1] = id end end end
+    if d then out = self:All() end
     if #out > 0 then return out, false end
     for i, id in ipairs(P.STARTERS) do out[i] = id end
     return out, true
@@ -634,12 +765,12 @@ end
 function P:Fit(id)
     local o = self:Own(id)
     if not o then return {} end
-    return P.CleanOpt(P.LevelOf(o.x), o.sp == 2, o.pk)
+    return P.CleanOpt(P.LevelOf(o.x), o.sp == 2, o.pk, o.q, o.g)
 end
 function P.SpecialOf(id, alt) return alt and P.ALT[P.SPECIES[id][1]] or P.SPECIAL[id] end
 function P.SpecialTip(id, alt) return (alt and P.ALT_TIP or P.SPECIAL_TIP)[P.SPECIES[id][1]] end
 P.ULT = { fang = "Outlaw's Fury", feather = "Skyfall", shell = "Earthshaker" }
-function P.RandomFit(level) return P.CleanOpt(level, math.random() < 0.5, P.PERKS[math.random(1, #P.PERKS)][1]) end
+function P.RandomFit(level) return P.CleanOpt(level, math.random() < 0.5, P.PERKS[math.random(1, #P.PERKS)][1], P.TRAITS[math.random(1, #P.TRAITS)][1]) end
 
 -- Experience, for whatever reason. After level 30 it turns into stars, up to five. A pet that is behind all the others
 -- learns a quarter faster. Returns what it got, and the level before and after.

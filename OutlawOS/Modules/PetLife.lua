@@ -106,7 +106,7 @@ L.SEND, L.GET = 3, 5
 local waiting
 local function publish(act, data) local S = GuildOS.SyncService; if S then pcall(S.Publish, S, "keepsake", act, data, { priority = "ALERT" }) end end
 function L:Left() local d = P:DB(); return L.SEND - (d and type(d.gave) == "table" and d.gave.d == today() and d.gave.n or 0) end
-function L:Send(who, id)
+function L:Send(who, id, seen)
     local d, to = P:DB(), low(who)
     if not (d and to and P.SPECIES[id]) or to == me() then return false, "Pick a guildmate's pet." end
     if waiting then return false, "One moment." end
@@ -117,7 +117,7 @@ function L:Send(who, id)
     if not best then return false, "You have no treats to give." end
     waiting = { to = to, k = best, id = id }
     local w = waiting
-    publish("ptreat", { to = to, k = best, id = id })
+    publish("ptreat", { to = to, k = best, id = id, lv = seen and seen.lv or nil, n = seen and seen.name or nil })
     GuildOS.Compat.After(8, function() if waiting == w then waiting = nil; say(proper(to) .. " is not online right now, so you kept the treat.") if L.onSent then pcall(L.onSent) end end end)
     return true, "Sending a " .. P.TREAT_NAME[best]:lower() .. "..."
 end
@@ -137,6 +137,7 @@ function L:Heard(act, sender, x)
     elseif act == "ptreat" then
         if not (P.TREAT_NAME[x.k] and type(x.id) == "string") then return end
         if type(d.got) ~= "table" or d.got.d ~= today() then d.got = { d = today(), n = 0, from = {} } end
+        x.id = P:MineOf(x.id, tonumber(x.lv), x.n) or x.id
         local o = d.own[x.id]
         if not o or d.got.n >= L.GET or d.got.from[who] then publish("ptreatok", { to = who, no = 1 }); return end
         d.got.n = d.got.n + 1; d.got.from[who] = true

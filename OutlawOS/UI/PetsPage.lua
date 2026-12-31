@@ -102,12 +102,12 @@ function V:MoveTip(at, k)
     local q, id = facts()
     if not q then return end
     local kind, fit, m = P.SPECIES[id][1], P:Fit(id), q.moves[k]
-    local out, name = {}, ({ strike = "Strike", heavy = "Heavy", guard = "Guard", special = P.SpecialOf(id, fit.alt), ultimate = P.ULT[kind] })[k]
+    local out, name = {}, ({ strike = "Strike", heavy = "Heavy", guard = "Guard", special = P.SpecialOf(id, fit.alt), ultimate = P.UltOf(id) })[k]
     if k == "strike" then out[1] = "A quick, steady hit."
     elseif k == "heavy" then out[1] = "Hits 50% harder than a Strike, but goes last and can miss."
     elseif k == "guard" then out[1] = "Blocks part of every hit this turn, and the next hit is stronger."
     elseif k == "special" then out[1] = P.SpecialTip(id, fit.alt)
-    else out[1] = "Twice as hard as a Strike. It goes first and never misses." end
+    else out[1] = P.SIGN[id] and P.SIGN[id][4] and "Nearly twice as hard as a Strike. It goes first and never misses. " .. P.SIGN[id][4] or "Twice as hard as a Strike. It goes first and never misses." end
     if m then
         out[#out + 1] = { "Damage", m.lo .. " to " .. m.hi }
         out[#out + 1] = { "Chance to hit", pc(m.land) }
@@ -275,6 +275,20 @@ function V:Build(panel)
         GameTooltip:Show()
     end)
     h:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    -- its trait, and what sets it apart from the next of its kind
+    local tb = CreateFrame("Frame", nil, m); r.trait = tb; tb:SetSize(140, 28); tb:SetPoint("BOTTOMLEFT", h, "TOPLEFT", 0, 4); tb:SetFrameLevel(m:GetFrameLevel() + 4); tb:EnableMouse(true)
+    local tbb = tb:CreateTexture(nil, "BACKGROUND"); tbb:SetAllPoints(); tbb:SetColorTexture(0.03, 0.05, 0.10, 0.72)
+    tb.t = txt(tb, 14, GOLD, "LEFT", true); tb.t:SetPoint("LEFT", 10, 0)
+    tb:SetScript("OnEnter", function()
+        local own = P:Own(V.sel or "")
+        local tr = own and P.TRAIT_BY[own.q or ""]
+        if not (tr and GameTooltip) then return end
+        GameTooltip:SetOwner(tb, "ANCHOR_TOP"); GameTooltip:SetText("Trait: " .. tr[2], 1, 0.84, 0.47)
+        GameTooltip:AddLine(tr[3], 1, 1, 1, true); GameTooltip:AddLine(P:Called(V.sel) .. " " .. tr[4] .. ".", 0.75, 0.78, 0.85, true)
+        if GuildOS.PetNest then GameTooltip:AddLine("Stats: " .. GuildOS.PetNest.Genes(own), 0.6, 0.92, 0.6, true) end
+        GameTooltip:Show()
+    end)
+    tb:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     -- click the pet to pet it
     r.hit = CreateFrame("Button", nil, m); r.hit:SetSize(230, 190); r.hit:SetPoint("BOTTOM", m, "TOPLEFT", 252, -296); r.hit:SetFrameLevel(m:GetFrameLevel() + 2)
     r.hit:SetScript("OnClick", function() V:Stroke() end)
@@ -284,8 +298,17 @@ function V:Build(panel)
     self:Tray(m)
     r.dress = GuildOS.MarksPanel.mkBtn(m, "Dress Up", 120, 32, "gold", 14); r.dress:SetPoint("BOTTOM", r.feed, "TOP", 0, 6); r.dress:SetFrameLevel(m:GetFrameLevel() + 4)
     r.dress:SetScript("OnClick", function() if GuildOS.PetWardrobe then GuildOS.PetWardrobe:Open() end end)
+    r.free = GuildOS.MarksPanel.mkBtn(m, "Set Free", 120, 26, "dark", 12); r.free:SetPoint("BOTTOM", r.dress, "TOP", 0, 6); r.free:SetFrameLevel(m:GetFrameLevel() + 4)
+    r.free:SetScript("OnClick", function()
+        local E, id = GuildOS.PetEggs, V.sel
+        local ok, why = E:MaySetFree(id)
+        if not ok then say(why); return end
+        if V.freeing ~= id then V.freeing = id; V:Paint(); return end
+        V.freeing, V.sel = nil, nil; E:SetFree(id); V:Paint()
+    end)
     r.puff = m:CreateTexture(nil, "OVERLAY"); r.puff:SetBlendMode("ADD"); r.puff:Hide()
-    r.b0 = GuildOS.MarksPanel.mkBtn(r, "Pet Crates", 230, 40, "gold", 16); r.b0:SetPoint("TOPLEFT", 40, -568); r.b0:SetScript("OnClick", function() if GuildOS.PetCrate then GuildOS.PetCrate:Open() end end)
+    r.egg = GuildOS.MarksPanel.mkBtn(r, "Eggs", 126, 40, "gold", 16); r.egg:SetPoint("TOPLEFT", 160, -568); r.egg:SetScript("OnClick", function() if GuildOS.PetNest then GuildOS.PetNest:Open() end end)
+    r.b0 = GuildOS.MarksPanel.mkBtn(r, "Pet Crates", 140, 40, "gold", 16); r.b0:SetPoint("TOPLEFT", 12, -568); r.b0:SetScript("OnClick", function() if GuildOS.PetCrate then GuildOS.PetCrate:Open() end end)
     r.b1 = button(r, "Practice Battle", 166, function() B:Practice() end); r.b1:SetPoint("TOPLEFT", 301, -572)
     r.b2 = button(r, "", 166, function() local d = P:DB(); d.pal = d.pal ~= V.sel and V.sel or nil; V:Paint(); GuildOS.PetPal:Refresh(); if d.pal then GuildOS.PetPal:Greet() end end); r.b2:SetPoint("LEFT", r.b1, "RIGHT", 10, 0)
     r.b3 = button(r, "", 166, function() V:Show_(V.sel) end); r.b3:SetPoint("LEFT", r.b2, "RIGHT", 10, 0)
@@ -477,9 +500,9 @@ function V:Paint()
     if not (r and r:IsShown()) then return end
     P:Sync()
     local d, n, all = P:DB(), 0, P:Listed()
-    for _, id in ipairs(all) do if d.own[id] then n = n + 1 end end
+    n = P:Kinds(); local kinds, had = 0, {}; for _, id in ipairs(all) do local b = P.Base(id); if not had[b] then had[b] = true; kinds = kinds + 1 end end
     if not (self.sel and d.own[self.sel]) then self.sel = d.pal and d.own[d.pal] and d.pal or nil; for _, id in ipairs(all) do if not self.sel and d.own[id] then self.sel = id end end end
-    r.found:SetText(n .. " of " .. #all .. " found"); r.foundBar:Set(n / #all)
+    r.found:SetText(n .. " of " .. kinds .. " kinds"); r.foundBar:Set(n / kinds)
     all = V.Sorted(all)
     r.flt.label:SetText(nameOf(V.FILTER, d.flt or "all")); r.srt.label:SetText(nameOf(V.SORT, d.sort or "guide"))
     self.pages = max(1, math.ceil(#all / PER)); self.page = max(1, min(self.pages, self.page or 1))
@@ -507,7 +530,12 @@ function V:Paint()
     end
     local id = self.sel
     local own = id and d.own[id]
-    for _, o in ipairs({ r.pet, r.shadow, r.xp, r.pen, r.b2, r.b3, r.b4, r.bond, r.hit, r.feed, r.dress, r.b5 }) do o:SetShown(own ~= nil) end
+    for _, o in ipairs({ r.pet, r.shadow, r.xp, r.pen, r.b2, r.b3, r.b4, r.bond, r.hit, r.feed, r.dress, r.b5, r.trait }) do o:SetShown(own ~= nil) end
+    if self.freeing ~= id then self.freeing = nil end
+    r.free:SetShown(own ~= nil and P.Base(id) ~= id); r.free.label:SetText(self.freeing and "Really? Click again" or "Set Free")
+    local tr = own and P.TRAIT_BY[own.q or ""]; r.trait.t:SetText(tr and tr[2] or "")
+    local nest = GuildOS.PetEggs and GuildOS.PetEggs:DB().list or {}
+    r.egg.label:SetText(nest[1] and GuildOS.PetEggs:Ready(nest[1]) and "Hatch!" or #nest > 0 and "Eggs (" .. #nest .. ")" or "Eggs")
     if not own then r.tray:Hide() end
     local Sk = GuildOS.PetSkills
     if Sk and Sk.f and Sk.f:IsShown() then if own then Sk:Paint() else Sk:Hide() end end
@@ -534,7 +562,7 @@ function V:Paint()
         if i <= forms then
             e:ClearAllPoints(); e:SetPoint("CENTER", r.mid, "TOPLEFT", 252 + (i - (forms + 1) / 2) * 141, -426)
             local got = i <= at
-            V.Face(e.face, id .. i .. (B.Sheet(id, lv, own.f):match("f$") or ""), e.round and 64 or 48); e.face:SetVertexColor(got and 1 or 0.22, got and 1 or 0.24, got and 1 or 0.30)
+            V.Face(e.face, P.Base(id) .. i .. (B.Sheet(id, lv, own.f):match("f$") or ""), e.round and 64 or 48); e.face:SetVertexColor(got and 1 or 0.22, got and 1 or 0.24, got and 1 or 0.30)
             Item(e.ring, i == at and "ui_ci_gold" or got and "ui_ci_plain" or "ui_ci_lock", i == at and 80 or 76)
             e.lock:SetShown(not got); e.t:SetText("Level " .. when[i]); e.tip = got and sp[2][i] or (sp[2][i] .. " at level " .. when[i])
             local c = got and IVORY or SOFT; e.t:SetTextColor(c[1], c[2], c[3])
@@ -553,7 +581,7 @@ function V:Paint()
     local nextM = P.MASTERY[P:Mastery(id) + 1]
     r.rec:SetText((own.w or 0) .. " wins, " .. (own.l or 0) .. " losses" .. (nextM and ".  " .. nextM[2] .. " badge at " .. nextM[1] .. " wins" or ".  Gold Mastery!"))
     for i, k in ipairs(MOVE_KEYS) do r.mv[i].d:SetText(V.MoveLine(q, k)) end
-    r.mv[5].n:SetText(P.ULT[sp[1]])
+    r.mv[5].n:SetText(P.UltOf(id))
     r.mv[4].n:SetText(P.SpecialOf(id, P:Fit(id).alt)); Item(r.mv[4].ic, "ui_" .. SPECIAL_ICON[sp[1]], 26)
     r.b2.label:SetText(d.pal == id and "Send Home" or "Set as Companion"); r.b3.label:SetText(inShow(id) and "Remove from Showcase" or "Add to Showcase")
 end

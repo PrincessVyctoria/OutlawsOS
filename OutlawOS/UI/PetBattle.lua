@@ -55,6 +55,7 @@ local function playSong(name)
     B.song = name; pcall(PlayMusic, MEDIA .. "mus_" .. name .. ".mp3")
 end
 local VOICE = { phoenix = "gryphon", cat = "cat", crow = "crow", turtle = "turtle", fox = "fox", owl = "owl", hog = "hog", wolf = "wolf", gryphon = "gryphon", drake = "dragon", hare = "fox", dove = "owl", beetle = "hog", bat = "owl", golem = "turtle", badger = "wolf", stoat = "fox", toad = "turtle", whelp = "dragon" }
+P.PerKind(VOICE)
 B.VOICE = VOICE
 
 
@@ -63,7 +64,7 @@ B.VOICE = VOICE
 -- A Founder's pet (f) has its own pictures: the same poses, in gold. Only the first three pets have them.
 local GILDED = { cat = 3, crow = 3, turtle = 3 }
 for id, n in pairs(GILDED) do for i = 1, n do for _, t in ipairs({ ART.pets, ART.head or {}, ART.ears or {} }) do t[id .. i .. "f"] = t[id .. i .. "f"] or t[id .. i] end end end
-local function sheet(id, level, f) return id .. P.Stage(id, level) .. (f and GILDED[id] and "f" or "") end
+local function sheet(id, level, f) id = P.Base(id); return id .. P.Stage(id, level) .. (f and GILDED[id] and "f" or "") end
 B.Sheet = sheet
 
 function B.Item(tex, key, h)
@@ -321,7 +322,7 @@ function B:Build()
             tipOf(b, function() return B.s and B.s.mine and P.SpecialOf(B.s.mine.id, B.s.mine.alt) or "Special" end,
                 function() local mine = B.s and B.s.mine; return (mine and P.SpecialTip(mine.id, mine.alt) or "") .. " Ready from turn 2, then every third turn." .. B:RangeText(m) end)
         elseif m == "ultimate" then
-            tipOf(b, function() return B.s and B.s.mine and P.ULT[P.SPECIES[B.s.mine.id][1]] or "Ultimate" end, function() return "Twice as hard as a Strike, goes first and never misses. Charges when you hit, get hit or guard." .. B:RangeText(m) end)
+            tipOf(b, function() return B.s and B.s.mine and P.UltOf(B.s.mine.id) or "Ultimate" end, function() local sg = B.s and B.s.mine and P.SIGN[B.s.mine.id]; return (sg and sg[4] and sg[4] .. " " or "") .. "Nearly twice as hard as a Strike, goes first and never misses. Charges when you hit, get hit or guard." .. B:RangeText(m) end)
         else b.label:SetText(NAME[m]); tipOf(b, NAME[m], function() return TIP[m] .. B:RangeText(m) end) end
     end
     f.close = button(f, "X", 34, 34, "dark"); f.close:SetPoint("BOTTOMRIGHT", -14, 26); f.close:SetScript("OnClick", function() B:Close(true) end)
@@ -431,6 +432,7 @@ function B:Paint()
         f.status:SetText(s.slow and "No answer yet. They may be busy, or need the newest OutlawOS." or "")
     elseif s.phase == "pick" then
         local list, loan = P:Playable()
+        if s.draft then list, loan = P.Draft(s.id), false end
         f.banner:SetText(""); f.sub:SetText(""); f.place:SetText((s.n or 1) > 1 and "Choose " .. min(s.n, #list) .. " pets" or "Choose your pet")
         f.status:SetText(loan and "You have no pets yet, so these are on loan. They fight, but they do not learn." or s.practice and ("Next up: " .. (s.bot.gold and "a rare golden " or "") .. (s.bot.name or P.NameOf(s.bot.id, s.bot.lv)) .. ", level " .. s.bot.lv .. ", " .. P.TYPE_NAME[P.SPECIES[s.bot.id][1]] .. ".") or ("Against " .. s.foe .. ". " .. B.RulesText(s)))
         local foeType = s.practice and P.SPECIES[s.bot.id][1]
@@ -441,10 +443,11 @@ function B:Paint()
             local col, row = (i - 1) % per, floor((i - 1) / per)
             local inRow = min(per, #list - row * per)
             c:ClearAllPoints(); c:SetPoint("CENTER", f.hud, "CENTER", (col - (inRow - 1) / 2) * 150, -10 + ((rows - 1) / 2 - row) * 156)
-            local lv = P:Level(id)
-            c.id = id; c.tex.outfit = P:Outfit(id); c.tex:SetTexture(MEDIA .. "pet_" .. sheet(id, lv, P:Founder(id))); B.Put(c.tex, c, sheet(id, lv, P:Founder(id)), 1, 70, 88, 92)
+            local lv = s.draft and P.DRAFT_LV or P:Level(id)
+            local fo = not s.draft and P:Founder(id) or nil
+            c.id = id; c.tex.outfit = not s.draft and P:Outfit(id) or nil; c.tex:SetTexture(MEDIA .. "pet_" .. sheet(id, lv, fo)); B.Put(c.tex, c, sheet(id, lv, fo), 1, 70, 88, 92)
             local nth; for k, v in ipairs(s.picks or {}) do if v == id then nth = k end end
-            c.name:SetText((nth and nth .. ". " or "") .. P:Called(id)); c.lv:SetText("Level " .. lv .. ", " .. P.TYPE_NAME[P.SPECIES[id][1]])
+            c.name:SetText((nth and nth .. ". " or "") .. (s.draft and P.NameOf(id, lv) or P:Called(id))); c.lv:SetText("Level " .. lv .. ", " .. P.TYPE_NAME[P.SPECIES[id][1]])
             local ty = P.SPECIES[id][1]
             local good, bad = foeType and P.BEATS[ty] == foeType, foeType and P.BEATS[foeType] == ty
             c.tip:SetText(good and "Strong here!" or bad and "Weak here" or ("Strong against " .. P.TYPE_NAME[P.BEATS[ty]]))
@@ -465,7 +468,7 @@ end
 function B.PlanText(s)
     local m = s.mode
     if m and m.turns then return "Turn " .. s.b.turn .. " of " .. m.turns end
-    if not (m and m.plan) then return nil end
+    if not (m and m.plan and m.limit) then return nil end
     local N, t = { strike = "Strike", heavy = "Heavy", guard = "Guard" }, {}
     for i = s.b.turn, m.limit do t[#t + 1] = N[m.plan[i]] end
     local left = m.limit - s.b.turn + 1
@@ -528,12 +531,13 @@ function B:SendInvite()
     local s, st = self.s, settings()
     if not (s and s.phase == "setup") then return end
     s.need, s.match, s.n = st.petBest3 and 2 or 1, st.petMatch or nil, max(1, min(3, tonumber(st.petTeam) or 1))
+    s.draft = st.petDraft or nil; if s.draft then s.n, s.match = 1, nil end
     s.phase, s.at = "wait", tnow()
-    raw("I|" .. s.id .. "|" .. P.RULES .. "|" .. (s.need == 2 and "3" or "1") .. (s.match and "m" or "-") .. s.n)
+    raw("I|" .. s.id .. "|" .. P.RULES .. "|" .. (s.need == 2 and "3" or "1") .. (s.match and "m" or "-") .. s.n .. (s.draft and "d" or ""))
     self:Paint()
 end
 function B.RulesText(s)
-    return ((s.n or 1) == 3 and "Teams of three. " or s.n == 2 and "Two on two. " or "") .. (s.need == 2 and "Best of 3. " or "") .. (s.match and "Even levels." or "")
+    return ((s.n or 1) == 3 and "Teams of three. " or s.n == 2 and "Two on two. " or "") .. (s.need == 2 and "Best of 3. " or "") .. (s.match and "Even levels." or "") .. (s.draft and "Draft: you both choose from the same five pets." or "")
 end
 function B:Backdrop(key) if self.arena ~= key then self:SetArena(key) end; playAmb(key) end
 function B:Accept()
@@ -558,7 +562,7 @@ function B:Close(tell)
             if s.phase == "fight" and s.mine and not s.loan and not s.watch then P:Learn(s.mine.id, false, false) end
         end
     end
-    if s and s.mode and GuildOS.PetAdventures then GuildOS.Compat.After(0, function() if B.s then return end if s.mode.kind == "boss" then GuildOS.PetArena:Open("boss") else GuildOS.PetAdventures:Open(s.mode.kind) end end) end
+    if s and s.mode and GuildOS.PetAdventures then GuildOS.Compat.After(0, function() if B.s or s.mode.kind == "lesson" then return end if s.mode.kind == "boss" then GuildOS.PetArena:Open("boss") else GuildOS.PetAdventures:Open(s.mode.kind) end end) end
     stopAmb(); stopSong(); self.arena = nil
     local f = self.f
     if f then
@@ -621,6 +625,7 @@ local PICKS = { 0, 97, 98 }                     -- the numbers a team's pets are
 function B:Pick(id, lent)
     local s = self.s
     if not (s and s.phase == "pick" and P.SPECIES[id]) then return end
+    if s.draft and not lent then local ok = false; for _, k in ipairs(P.Draft(s.id)) do ok = ok or k == id end; if not ok then return end; lent = P.DraftFit(id) end
     if (s.n or 1) > 1 and not lent then
         s.picks = s.picks or {}
         for i, k in ipairs(s.picks) do if k == id then table.remove(s.picks, i); self:Paint(); return end end
@@ -646,11 +651,11 @@ function B:Spec(id, lent)
     local o = P:Own(id)
     s.loan = loan or lent ~= nil
     local fit = lent or P:Fit(id)
-    local m = { id = id, lv = P:Level(id), name = P:Called(id), f = o and o.f or nil, w = P:Outfit(id), alt = fit.alt, perk = fit.perk }
+    local m = { q = fit.q, g = fit.g, id = id, lv = P:Level(id), name = P:Called(id), f = o and o.f or nil, w = P:Outfit(id), alt = fit.alt, perk = fit.perk }
     if lent then m.lv, m.name, m.f, m.w = lent.lv, P.NameOf(id, lent.lv), nil, nil end
     m.from = s.mode and s.mode.from
     m.ti = GuildOS.PetSolo and not lent and GuildOS.PetSolo:Title() or nil
-    return m, table.concat({ id, m.lv, random(1, 2147483000), random(1, 2147483000), m.f and 1 or 0, settings().petArena or "", not lent and o and o.n or "", P.OutfitCode(m.w), fit.alt and 2 or 1, fit.perk or "", m.ti or "" }, ":")
+    return m, table.concat({ P.Base(id), m.lv, random(1, 2147483000), random(1, 2147483000), m.f and 1 or 0, settings().petArena or "", not lent and o and o.n or "", P.OutfitCode(m.w), fit.alt and 2 or 1, fit.perk or "", m.ti or "", fit.q or "", fit.g or "" }, ":")
 end
 function B:Choose(move)
     local s = self.s
@@ -707,7 +712,9 @@ function B:Step(n)
         if P.SPECIES[theirs[1]][7] == "matriarch" and not s.practice and P.IsMatriarch(s.foe) == false then say("Only the Matriarch has that pet."); self:Void(); return end
         s.pickN[slot] = true
         local h = { id = theirs[1], lv = lv, name = P.CleanName(theirs[7]) or P.NameOf(theirs[1], lv), f = theirs[5] == "1" or nil, gold = s.bot and s.bot.gold, w = P.ReadOutfit(theirs[8]) }
-        local fit = P.CleanOpt(lv, theirs[9] == "2", theirs[10])
+        if s.draft then local ok = lv == P.DRAFT_LV; local has = false; for _, k in ipairs(P.Draft(s.id)) do has = has or k == theirs[1] end; if not (ok and has) then self:Void(); return end end
+        local fit = P.CleanOpt(lv, theirs[9] == "2", theirs[10], theirs[12], theirs[13])
+        h.q, h.g = fit.q, fit.g
         h.alt, h.perk, h.hpk = fit.alt, fit.perk, s.bot and s.bot.hpk
         h.ti = P.TitleOf and P.TitleOf(theirs[11]) and theirs[11] or nil
         s.hisT[slot] = h
@@ -754,9 +761,9 @@ function B:OnMessage(text, sender)
         if s and s.phase == "over" and not s.evo and not s.practice and who == s.foe and not P.Off("petNoInvites") then self:Close(false); s = nil end
         if s or fighting() or inside or P.Off("petNoInvites") or not f or f == M:MyFam() then reply(who, "N|" .. id .. "|busy"); return end
         self.s = newBattle(id, false, who, "asked")
-        local best, even = rest:match("|([13])([m%-])[123]$")
+        local best, even = rest:match("|([13])([m%-])[123]d?$")
         self.s.need, self.s.match = best == "3" and 2 or 1, even == "m" or nil
-        self.s.n = tonumber(rest:match("([123])$")) or 1
+        self.s.n = tonumber(rest:match("([123])d?$")) or 1; self.s.draft = rest:match("d$") and true or nil
         snd("start"); self:Show(); self:Backdrop("hideout")
         return
     end
@@ -764,7 +771,8 @@ function B:OnMessage(text, sender)
         if settings().petNoWatch or not (GuildOS.Marks and GuildOS.Marks:Fam(who)) then return end
         s.eyes = s.eyes or {}
         -- 3.00.29 and later hear the tape on the guild's addon channel, once for all of them (UI/PetTalk.lua)
-        if rest == "2" and GuildOS.PetTalk then
+        if not rest:find("r" .. P.RULES .. "$") then reply(who, "N|" .. id); return end      -- they would work it out by other rules
+        if rest:sub(1, 1) == "2" and GuildOS.PetTalk then
             if not s.eyes[who] and s.phase ~= "over" and GuildOS.PetTalk.Line then GuildOS.PetTalk:Line(nil, who .. " is watching.") end
             s.eyes[who] = "g"; GuildOS.PetTalk:Serve(s); self:PaintHud()
             return
@@ -849,7 +857,7 @@ bot = function(msg)
         if n % 100 == 99 then text = table.concat({ "go", random(1, 2147483000), random(1, 2147483000), s.bot.lv }, ":")
         elseif n == 0 or n == 97 or n == 98 then
             local q = n == 0 and s.bot or s.bots and s.bots[n - 95]
-            text = q and table.concat({ q.id, q.lv, random(1, 2147483000), random(1, 2147483000), 0, "", q.name or "", P.OutfitCode(q.w), q.fit.alt and 2 or 1, q.fit.perk or "" }, ":") or "-"
+            text = q and table.concat({ q.id, q.lv, random(1, 2147483000), random(1, 2147483000), 0, "", q.name or "", P.OutfitCode(q.w), q.fit.alt and 2 or 1, q.fit.perk or "", "", q.fit.q or "" }, ":") or "-"
         else text = table.concat({ s.mode and s.mode.plan and s.mode.plan[s.b.turn] or P.Think(s.b, "b", s.mode and s.mode.det and (s.mode.det * (s.b.turn + 3) * 31 % 9973) / 9973 or random(), s.skill), random(1, 2147483000), random(1, 2147483000) }, ":") end
         s.botText = s.botText or {}; s.botText[n] = text
         answer("C|" .. s.id .. "|" .. n .. "|" .. T.Hash(n .. "/" .. text))
@@ -953,17 +961,19 @@ function B:Begin(seed)
         local function team(l)
             local top, out = 0, {}
             for _, L_ in ipairs({ s.mineT, s.hisT }) do for _, q in ipairs(L_) do top = max(top, q.lv) end end
-            for i, q in ipairs(l) do out[i] = { id = q.id, lv = s.match and top or q.lv, alt = q.alt, perk = q.perk } end
+            for i, q in ipairs(l) do out[i] = { id = q.id, lv = s.match and top or q.lv, alt = q.alt, perk = q.perk, q = q.q, g = q.g } end
             return out
         end
         s.b = P.NewTeams(seed, team(s.host and s.mineT or s.hisT), team(s.host and s.hisT or s.mineT), s.place)
     end
+    if not s.mode then s.b.wx = P.Weather(seed) end
     if s.host and not s.practice and not s.watch then self:Air(seed) end
     if s.mode and s.mode.det then s.b.noItems = true end
     if s.mode and s.mode.det then s.b.rng = s.mode.det % 2147483646 + 1 end
     if s.mode and s.mode.setup then s.mode.setup(s.b) end
     s.phase, s.at = "fight", tnow()
     s.hp = { a = s.b.a.hp, b = s.b.b.hp }; s.shown = { a = s.hp.a, b = s.hp.b }
+    s.wxNow = nil
     s.guard, s.q, s.busy, s.wait, s.pend, s.late, s.asked_ = {}, {}, true, nil, nil, nil, nil
     s.ko, s.kot, s.e, s.end_, s.evo, s.shake, s.hist = nil, nil, nil, nil, nil, nil, s.hist or {}
     f.area:SetPoint("TOPLEFT", 4, -4); f.rays:Hide(); f.flash:SetAlpha(0); f.evo:SetText(""); f.banner:SetPoint("CENTER", f.area, "TOP", 0, -132)
@@ -1019,7 +1029,7 @@ function B:Air(seed)
     local s = self.s
     local first = not s.tape
     s.tape = s.tape or {}
-    local function one(q) return table.concat({ q.id, q.lv, q.name, P.OutfitCode(q.w), q.alt and 2 or 1, q.perk or "", q.ti or "" }, ":") end
+    local function one(q) return table.concat({ P.Base(q.id), q.lv, q.name, P.OutfitCode(q.w), q.alt and 2 or 1, q.perk or "", q.ti or "", q.q or "", q.g or "" }, ":") end
     for i, q in ipairs(s.mineT) do self:Tape("P|a|" .. i .. "|" .. one(q)) end
     for i, q in ipairs(s.hisT) do self:Tape("P|b|" .. i .. "|" .. one(q)) end
     self:Tape("S|" .. seed .. "|" .. s.place .. "|" .. (s.n or 1) .. "|" .. (s.match and 1 or 0) .. "|" .. s.foe)
@@ -1030,7 +1040,7 @@ function B:Watch(host, id)
     self.s = newBattle(id, true, host, "watch")
     self.s.watch, self.s.reel, self.s.next = true, {}, 1
     self:Show(); self:Backdrop("hideout")
-    reply(host, "W|" .. id .. "|2")
+    reply(host, "W|" .. id .. "|2r" .. P.RULES)
 end
 function B:Film(rec)      -- an old battle, from UI/PetReplay.lua: watched like any other, without a word to anybody
     if self.s then say("Close your pet battle first."); return end
@@ -1045,8 +1055,8 @@ local function readPet(t)
     local q = cut(t)
     local lv = tonumber(q[2])
     if not (P.SPECIES[q[1]] and lv and lv >= 1 and lv <= P.MAX_LEVEL and lv == floor(lv)) then return nil end
-    local fit = P.CleanOpt(lv, q[5] == "2", q[6])
-    return { id = q[1], lv = lv, name = P.CleanName(q[3]) or P.NameOf(q[1], lv), w = P.ReadOutfit(q[4]), alt = fit.alt, perk = fit.perk, ti = P.TitleOf and P.TitleOf(q[7]) and q[7] or nil }
+    local fit = P.CleanOpt(lv, q[5] == "2", q[6], q[8], q[9])
+    return { q = fit.q, g = fit.g, id = q[1], lv = lv, name = P.CleanName(q[3]) or P.NameOf(q[1], lv), w = P.ReadOutfit(q[4]), alt = fit.alt, perk = fit.perk, ti = P.TitleOf and P.TitleOf(q[7]) and q[7] or nil }
 end
 -- Plays the next piece of tape. Coming in late: everything up to the last turn is worked out at once.
 function B:Reel()
@@ -1124,7 +1134,7 @@ function B:Play(log)
             e.slow = (l.move == "heavy" or ult) and HEAVY or 1
             if id == "phoenix" then e.slow = LONG_SLOW[l.move] or e.slow end
             e.hit = (DUR[1] + DUR[2]) * e.slow + DUR[3] + DUR[4]
-            e.fx = ult and (id == "phoenix" and "dawn" or "lightning") or l.move == "special" and (l.alt and P.ALT_FX[P.SPECIES[id][1]] or P.SPECIAL_FX[id]) or l.move == "heavy" and "heavy" or "strike"
+            e.fx = ult and (id == "phoenix" and "dawn" or P.SIGN[id] and P.SIGN[id][3] or "lightning") or l.move == "special" and (l.alt and P.ALT_FX[P.SPECIES[id][1]] or P.SPECIAL_FX[id]) or l.move == "heavy" and "heavy" or "strike"
             if l.guarded and l.move ~= "special" and not ult then e.fx = "block" elseif l.crit and l.move ~= "special" and not ult then e.fx = "crit" end
             if e.fx == "bulwark" then e.own = true end
             local lead = max(0, (ART.hit[e.fx] or 0) - e.hit)
@@ -1333,7 +1343,10 @@ function B:Next()
     s.guard.a, s.guard.b = nil, nil
     if s.phase == "fight" then
         if s.b.over then self:Finish() elseif s.busy then
-            s.busy = nil; s.at = tnow(); snd("turn"); self:States(); self:Paint()
+            s.busy = nil; s.at = tnow(); snd("turn")
+            local wt, ws; if GuildOS.PetWeather then wt, ws = GuildOS.PetWeather:Turn(s) end
+            self:States(); self:Paint()
+            if wt then banner(f, s, wt, ws, IVORY, 2.2) end
             if s.b.turn == P.SUDDEN + 1 then banner(f, s, "Sudden death!", "Every hit grows stronger now.", RED, 2) end
             self:Step(s.base + s.b.turn)
         end
@@ -1466,7 +1479,7 @@ end
 
 
 
-local TINT = { cat = { 1, 0.78, 0.47 }, fox = { 1, 0.55, 0.20 }, phoenix = { 1, 0.78, 0.30 }, hog = { 0.51, 0.90, 0.43 }, drake = { 0.75, 0.59, 1 }, crow = { 0.67, 0.55, 1 }, turtle = { 0.35, 0.90, 0.82 }, owl = { 1, 0.84, 0.47 }, wolf = { 0.59, 0.86, 1 }, gryphon = { 0.51, 0.75, 1 }, hare = { 1, 0.80, 0.35 }, dove = { 1, 0.55, 0.65 }, beetle = { 1, 0.70, 0.30 }, bat = { 1, 0.60, 0.25 }, golem = { 1, 0.80, 0.35 }, badger = { 1, 0.45, 0.40 }, stoat = { 0.60, 0.68, 1 }, toad = { 1, 0.84, 0.40 }, whelp = { 1, 0.52, 0.16 } }
+local TINT = P.PerKind { cat = { 1, 0.78, 0.47 }, fox = { 1, 0.55, 0.20 }, phoenix = { 1, 0.78, 0.30 }, hog = { 0.51, 0.90, 0.43 }, drake = { 0.75, 0.59, 1 }, crow = { 0.67, 0.55, 1 }, turtle = { 0.35, 0.90, 0.82 }, owl = { 1, 0.84, 0.47 }, wolf = { 0.59, 0.86, 1 }, gryphon = { 0.51, 0.75, 1 }, hare = { 1, 0.80, 0.35 }, dove = { 1, 0.55, 0.65 }, beetle = { 1, 0.70, 0.30 }, bat = { 1, 0.60, 0.25 }, golem = { 1, 0.80, 0.35 }, badger = { 1, 0.45, 0.40 }, stoat = { 0.60, 0.68, 1 }, toad = { 1, 0.84, 0.40 }, whelp = { 1, 0.52, 0.16 } }
 function B:Evolve(id, from, to)
     local s, f = self.s, self.f
     if not s.loan and GuildOS.PetNews then GuildOS.PetNews:Tell(id, to) end
@@ -1572,7 +1585,7 @@ function B:Tick(el)
         if wait > ASK_SEC then say(s.foe .. " did not answer."); self:Close(true); return end
     elseif (s.phase == "pick" or s.phase == "ready") and not s.practice and wait > GONE_SEC * 1.5 then say(s.foe .. " is gone."); self:Close(true); return end
     if s.watch and not s.replay and not s.b then
-        if wait > 5 and not s.knock then s.knock = true; reply(s.foe, "W|" .. s.id); f.sub:SetText("Still looking for a seat...") end
+        if wait > 5 and not s.knock then s.knock = true; reply(s.foe, "W|" .. s.id .. "|1r" .. P.RULES); f.sub:SetText("Still looking for a seat...") end
         if wait > 14 then
             say(s.foe .. "'s battle isn't on any more, or they are busy. It's off the list.")
             if GuildOS.PetRank and GuildOS.PetRank.Ended then GuildOS.PetRank:Ended(s.foe, s.id) end

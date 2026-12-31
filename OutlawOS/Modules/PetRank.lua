@@ -89,7 +89,7 @@ function R:Result(b, win, draw)
         b.belt = true
     elseif win and r.belt.h == me() then r.belt.t = now() end
     if win then
-        local x = { w = b.mine.id, l = b.his.id, lo = foe, st = STREAK[r.k] and r.k or nil, bn = b.belt and r.belt.n or nil }
+        local x = { w = P.Base(b.mine.id), l = b.his.id, lo = foe, st = STREAK[r.k] and r.k or nil, bn = b.belt and r.belt.n or nil }
         self:Tally(r, x)
         if GuildOS.SyncService then pcall(GuildOS.SyncService.Publish, GuildOS.SyncService, "keepsake", "pres", x, { priority = "NORMAL" }) end
     elseif r.belt.h == me() then r.belt = { h = foe, n = (r.belt.n or 0) + 1, t = now() } end
@@ -160,12 +160,12 @@ function R:Heard(act, sender, x)
     elseif act == "plive" then
         if type(x.id) ~= "string" or not x.id:match("^%x+$") or #x.id > 12 then return end
         r.live = type(r.live) == "table" and r.live or {}
-        r.live[who] = { id = x.id, foe = low(x.f) or "?", at = now() }
-        if low(x.f) and GuildOS.PetNews and GuildOS.PetNews.HeardFight then GuildOS.PetNews:HeardFight(name(who), name(low(x.f)), x.id, P.SPECIES[x.p] and x.p or nil) end
+        r.live[who] = { id = x.id, foe = low(x.f) or "?", at = now(), r = tonumber(x.r) or 5 }
+        if low(x.f) and GuildOS.PetNews and GuildOS.PetNews.HeardFight and tonumber(x.r) == P.RULES then GuildOS.PetNews:HeardFight(name(who), name(low(x.f)), x.id, P.SPECIES[x.p] and x.p or nil) end
     end
     if R.onNews then pcall(R.onNews) end
 end
-function R:Live(id, foe, pet) if GuildOS.SyncService then pcall(GuildOS.SyncService.Publish, GuildOS.SyncService, "keepsake", "plive", { id = id, f = low(foe), p = pet }, { priority = "NORMAL" }) end end
+function R:Live(id, foe, pet) if GuildOS.SyncService then pcall(GuildOS.SyncService.Publish, GuildOS.SyncService, "keepsake", "plive", { id = id, f = low(foe), p = P.Base(pet), r = P.RULES }, { priority = "NORMAL" }) end end
 -- It is over: off everybody's list at once (3.00.32). Said once, by the one who announced it.
 function R:Off(s) if not s.offAir then s.offAir = true; if GuildOS.SyncService then pcall(GuildOS.SyncService.Publish, GuildOS.SyncService, "keepsake", "pover", { id = s.id }, { priority = "NORMAL" }) end end end
 function R:Ended(who, id)
@@ -174,7 +174,7 @@ function R:Ended(who, id)
 end
 function R:LiveNow()
     local r, out = self:DB(), {}
-    for who, e in pairs(r.live or {}) do if now() - e.at < 600 then out[#out + 1] = { who = who, foe = e.foe, id = e.id, at = e.at } else r.live[who] = nil end end
+    for who, e in pairs(r.live or {}) do if now() - e.at < 600 then out[#out + 1] = { who = who, foe = e.foe, id = e.id, at = e.at, r = e.r } else r.live[who] = nil end end
     table.sort(out, function(a, b) return a.at > b.at end)
     return out
 end
@@ -212,7 +212,15 @@ R.BOSS_HP, R.BOSS_CAP, R.BOSS_TRIES, R.BOSS_TURNS = 15000, 12000, 3, 10
 R.BOSSES = { { "Old Mossback", "turtle", "This hill was here before your guild was.", "clearing", {} }, { "The Hollow Bat", "bat", "I smell candy. And fear.", "grave", { h = "pumpkin" } }, { "Goldmaw", "drake", "All of it is mine. ALL of it.", "vault", { h = "crown" } }, { "Emberking", "beetle", "You are standing in my oven.", "forge", { h = "knight" } },
     { "Grandfather Frost-Tooth", "wolf", "The cold remembers every one of you.", "snow", { h = "winter" } }, { "Stormmother", "gryphon", "Come closer. The sky is hungry.", "canyon", {} }, { "Admiral Croak", "toad", "Ribbit, you landlubbers.", "deck", { f = "patch" } }, { "The Bramble Lord", "hog", "Mind the thorns. Or do not.", "clearing", { h = "flowers" } } }
 R.STEPS = { { 0.25, 2 }, { 0.50, 2 }, { 0.75, 3 }, { 1, 5 } }
-function R:Boss() return R.BOSSES[S.Week() % #R.BOSSES + 1] end
+-- From the week after 3.00.33 the Dreadfire Dragon is one of them, and it is the first to come.
+R.NEW_FROM = 2975
+R.DREAD = { "Dreadfire", "whelp", "You brought snacks. How kind. YOU are the snacks.", "forge", {} }
+function R:Boss(week)
+    local w, n = week or S.Week(), #R.BOSSES
+    if w < R.NEW_FROM then return R.BOSSES[w % n + 1] end
+    local i = (w - R.NEW_FROM) % (n + 1)
+    return i == 0 and R.DREAD or R.BOSSES[i]
+end
 function R:BossDone()
     local r = self:DB()
     local sum, who = r.boss.d, r.boss.d > 0 and 1 or 0
@@ -254,7 +262,7 @@ if T and T.Register then
     T:Register("pets.rank", function()
         if R.RankOf(1000)[2] ~= "Scrapper" or R.RankOf(1300)[2] ~= "Kingpin" or R.RankOf(100)[2] ~= "Stray" then return false, "ranks" end
         if R.SeasonName(R.Season(1798675200)) ~= "December 2026" then return false, "season" end
-        for _, b in ipairs(R.BOSSES) do if not (P.SPECIES[b[2]] and GuildOS.PetBattle and GuildOS.PetBattle.ARENAS[b[4]]) then return false, b[1] end end
+        for i = 0, 8 do local b = R:Boss(R.NEW_FROM + i) if not (P.SPECIES[b[2]] and GuildOS.PetBattle and GuildOS.PetBattle.ARENAS[b[4]]) then return false, b[1] end end
         return true
     end)
 end

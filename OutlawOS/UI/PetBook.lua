@@ -20,6 +20,9 @@ K.GUIDE = {
     { "Conditions", { "Burning: hurts at the end of each turn. Dizzy: a third of its attacks miss. Chilled: weaker and slower.", "They last two turns. The Cool Head perk makes them wear off a turn sooner." } },
     { "Arenas" }, { "Finding pets" },
     { "Friendship", { "Feed your pets on My Pets, or click one once a day. Every pet has a favorite treat, worth twice as much.", "A happy pet learns 10% faster for a day. Friendship never goes down.", "Treats come in Pet Crates, from quests, from your first win each day and from petting. You can also send one to a guildmate's pet." } },
+    { "Eggs", { "Dungeon bosses leave an egg 3% of the time, raid bosses 10%. Your nest holds five.", "The egg you carry gets warmer with every battle you win and every boss you beat. Then you hatch it on My Pets, under Eggs.", "Inside is a random pet, also one you have already. Only raid eggs hold legendaries.", "Set one free on My Pets when you have too many: it leaves three treats." } },
+    { "Traits", { "Every pet has one trait, for good. It's a small edge: Hasty is quicker, Lazy heals when it guards.", "Hatched pets also differ by up to 5% in health, power, defense and speed. What one has more of, it has less of somewhere else.", "Point at the trait on My Pets to see it all." } },
+    { "Weather and drafts", { "Four in ten battles get weather, for three turns. Rain puts out burns, fog makes attacks miss, a blizzard lets the slower pet go first, and the sun charges Ultimates.", "In a draft you and your opponent choose from the same five pets, all level 20. It's fair for everybody, and nobody learns from it." } },
     { "Levels", { "Pets learn from every battle, up to level 30. Most evolve at level 10 and 25; legendary and earned pets once, at 25 (the Cinder Whelp twice).", "A pet that is behind all the others learns 25% faster. Your companion also learns from dungeon and raid bosses.", "After level 30, experience turns into stars, up to five." } },
     { "Arena and trades", { "Battles with guildmates count for the season: climb the ranks, win the Weekly Cup, take the champion's belt. It is all in the Pet Arena.", "In teams of two or three, swapping takes your turn. Once a battle an item can be used instead of a move.", "The Guild Boss button on My Pets: every week the whole guild fights one boss together, with three tries a day each.", "To trade, visit a guildmate's pet home and offer one of yours. A pet keeps its level, stars and name." } },
     { "Company", { "Your companion stands on the OutlawOS window. It cheers when you level or loot something epic, and naps while you are away.", "Every day another guildmate's pet comes to visit. Shift-click it to share a treat.", "Shift-click a pet on My Pets to show it in chat." } },
@@ -28,7 +31,7 @@ local function chapter(c)
     if c[2] then return c[2] end
     local t = {}
     if c[1] == "Arenas" then for _, k in ipairs({ "clearing", "deck", "canyon", "snow", "forge", "grave", "vault" }) do t[#t + 1] = B.ARENAS[k].name .. ". " .. P.ARENA[k].text end
-    else for _, id in ipairs(P:Listed()) do t[#t + 1] = (P:Own(id) and "|cff4a7a2a" or "|cff43290f") .. P.NameOf(id, 1) .. "|r: " .. (P:Own(id) and "found." or V.How(id)) end end
+    else local had = {}; for _, k in ipairs(P:Listed()) do local id = P.Base(k); if not had[id] then had[id] = true; t[#t + 1] = (P:Has(id) and "|cff4a7a2a" or "|cff43290f") .. P.NameOf(id, 1) .. "|r: " .. (P:Has(id) and "found." or V.How(id)) end end end
     return t
 end
 
@@ -46,7 +49,7 @@ function K:Build()
     f.s = ink(f, 13, FAINT, "CENTER"); f.s:SetPoint("TOP", f.pet, "BOTTOM", 0, -28); f.s:SetWidth(235); f.s:SetWordWrap(true); if f.s.SetSpacing then f.s:SetSpacing(2) end
     f.ch = {}
     for i, c in ipairs(K.GUIDE) do
-        local b = CreateFrame("Button", nil, f); f.ch[i] = b; b:SetSize(210, 32); b:SetPoint("TOPLEFT", 668, -50 - (i - 1) * 35)
+        local b = CreateFrame("Button", nil, f); f.ch[i] = b; b:SetSize(210, 25); b:SetPoint("TOPLEFT", 668, -50 - (i - 1) * 26)
         b.t = ink(b, 18, INK, "LEFT", true); b.t:SetPoint("LEFT", 6, 0); b.t:SetText(c[1])
         b.u = b:CreateTexture(nil, "ARTWORK"); b.u:SetPoint("BOTTOMLEFT", 4, 3); b.u:SetSize(150, 1); b.u:SetColorTexture(0.60, 0.20, 0.10, 0.8)
         b:SetScript("OnClick", function() K.at, K.page = i, 1; K:Paint() end)
@@ -83,7 +86,7 @@ function K:Turn(d)
     if self.page + d >= 1 and self.page + d <= self.pages then self.page = self.page + d; self:Paint(); return end
     if self.kind == "guide" then self.at = (self.at - 1 + d) % #K.GUIDE + 1; self.page = 1; self:Paint(); return end
     local own = {}
-    for _, id in ipairs(P.ORDER) do if P:Own(id) then own[#own + 1] = id end end
+    for _, id in ipairs(P:All()) do own[#own + 1] = id end
     for i, id in ipairs(own) do if id == self.id then self.id = own[(i - 1 + d) % #own + 1]; break end end
     self.page = 1; self:Paint()
 end
