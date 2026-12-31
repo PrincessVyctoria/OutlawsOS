@@ -1,3 +1,9 @@
+## 3.00.11 (31 Dec 2026) — [Feature] Buttons under the bug reports in Discord
+
+- **Do this:** close WoW fully, update, and start it again (new file).
+- **Bug reports in Discord have buttons:** Me Too, Add Details, Still Broken on a fixed one, and Set Status for staff. What is pressed reaches the report Inbox in OutlawOS.
+- **The Winter Veil greeting** counts down to the day the globes close (end of January 1), not to the day the tab goes away.
+
 ## 3.00.10 (31 Dec 2026) — [Fix] Purchases stay with you when your main changes
 
 - **Showcase slots locked again:** Marks purchases were filed under your main, so when your main changed to another of your characters they stayed behind. They now come along: Showcase slots, styles, frames, keepsakes, the Season Pass, crates and leftover Marks.

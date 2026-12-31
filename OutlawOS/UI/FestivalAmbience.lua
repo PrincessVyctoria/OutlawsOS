@@ -664,7 +664,7 @@ function A:Countdown()
     local steps = {}
     if id == "winterveil" then
         local WV = GuildOS.WinterVeil
-        if WV then steps = { { WV.JOIN_UNTIL, "the draw" }, { WV.WRAP_UNTIL, "wrapping closes" }, { WV.OPEN_AT, "Opening Day" }, { WV.SHOW_UNTIL, "the end" } } end
+        if WV then steps = { { WV.JOIN_UNTIL, "the draw" }, { WV.WRAP_UNTIL, "wrapping closes" }, { WV.OPEN_AT, "Opening Day" }, { WV.CLAIM_UNTIL, "globes close" } } end
     elseif id == "newyear" then
         local NY = GuildOS.NewYear
         if NY then

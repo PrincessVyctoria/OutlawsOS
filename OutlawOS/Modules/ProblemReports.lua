@@ -285,9 +285,9 @@ function P:Take(rec)
     return t, true
 end
 
-function P:People(t)
+function P:People(t, game)   -- `game`: without those who only pressed a button in Discord; OutlawBot counts them itself
     local seen, n = {}, 0
-    for _, r in pairs(t.r) do if not seen[r.n] then seen[r.n] = true; n = n + 1 end end
+    for _, r in pairs(t.r) do if not seen[r.n] and not (game and r.ds) then seen[r.n] = true; n = n + 1 end end
     return n, seen
 end
 
@@ -337,6 +337,44 @@ function P:Set(t, field)
     changed()
 end
 
+-- What was pressed under the reports in Discord (3.00.11). OutlawBot writes DiscordBugs.lua on this PC: a status staff
+-- set there, and who pressed Me Too or added details. A status counts when it is newer than the one here.
+function P:FromDiscord()
+    local list, d = _G.OutlawOSDiscordBugs, self:DB()
+    if type(list) ~= "table" or not d or not self:IsStaff() then return 0, 0 end
+    local set, more = 0, 0
+    for _, b in ipairs(list) do
+        local t = type(b) == "table" and type(b.id) == "string" and self:Find(b.id)
+        if t then
+            local new = 0
+            for _, x in ipairs(type(b.said) == "table" and b.said or {}) do
+                if type(x) == "table" and type(x.id) == "string" and #x.id <= 40 and type(x.n) == "string" and not t.r[x.id] then
+                    local at = math.min(tonumber(x.at) or now(), now())
+                    t.r[x.id] = { n = clean(x.n, 40), v = "Discord", at = at, t = clean(x.t or "", P.TEXT_MAX), ds = 1 }
+                    t.last = math.max(t.last or 0, at)
+                    new = new + 1
+                end
+            end
+            local at = tonumber(b.at) or 0
+            if P.STATUS[b.st] and at > 0 and at <= now() + 300 and at * 100 > (t.srev or 0) and (t.st ~= b.st or (b.ver and t.ver ~= b.ver)) then
+                if b.st ~= "fixed" then t.ver = nil end
+                self:Set(t, { st = b.st, ver = type(b.ver) == "string" and b.ver:match("^%d+%.%d+%.%d+$") or t.ver })
+                set = set + 1
+            elseif new > 0 then
+                t.rev = newRev()
+                share(t)
+            end
+            more = more + new
+        end
+    end
+    if set + more > 0 then
+        changed()
+        GuildOS:Print(string.format("|cffffb347Problem reports from Discord:|r %d status change%s, %d answer%s from members. Click the bug icon in OutlawOS to read them.",
+            set, set == 1 and "" or "s", more, more == 1 and "" or "s"))
+    end
+    return set, more
+end
+
 -- "Need more info": the question goes to everyone who reported it, now or when they next log in.
 function P:Ask(t, q)
     q = clean(q or "", 200)
@@ -344,7 +382,7 @@ function P:Ask(t, q)
     local d, t0 = self:DB(), now()
     local asked = {}
     for rid, r in pairs(t.r) do
-        if not asked[r.n] and not same(r.n, me()) then
+        if not r.ds and not asked[r.n] and not same(r.n, me()) then
             asked[r.n] = true
             d.out["q" .. rid] = { act = "q", to = r.n, data = { id = rid, q = q }, at = t0 }
         end
@@ -428,7 +466,7 @@ function P:ForDiscord()
                 for i = 1, math.min(#said, P.OUT_WORDS) do texts[i] = { t = said[i].t, v = said[i].v } end
                 out[#out + 1] = { id = t.id, also = t.al and #t.al > 0 and t.al or nil, kind = P.KIND_TEXT[t.k], page = t.p,
                     title = t.pub and t.title or nil, st = t.st == "info" and "look" or t.st, ver = t.ver, at = t.at,
-                    people = (self:People(t)), said = texts }
+                    people = (self:People(t, true)), said = texts }
             end
         end
     end
@@ -537,7 +575,7 @@ local function readTicket(d)
     if d.pub ~= nil then t.pub = d.pub and true or false end
     for id, r in pairs(d.r) do
         if type(id) == "string" and type(r) == "table" and type(r.n) == "string" then
-            t.r[id] = { n = clean(r.n, 40), v = str(r.v, 12) or "?", at = tonumber(r.at) or t.at, t = str(r.t, P.TEXT_MAX) or "", a = str(r.a, P.TEXT_MAX), dc = r.dc == 1 and 1 or nil }
+            t.r[id] = { n = clean(r.n, 40), v = str(r.v, 12) or "?", at = tonumber(r.at) or t.at, t = str(r.t, P.TEXT_MAX) or "", a = str(r.a, P.TEXT_MAX), dc = r.dc == 1 and 1 or nil, ds = r.ds == 1 and 1 or nil }
         end
     end
     for _, a in ipairs(type(d.al) == "table" and d.al or {}) do if type(a) == "string" then t.al[#t.al + 1] = a end end
@@ -651,12 +689,14 @@ if GuildOS.SyncService then
     local f = CreateFrame("Frame")
     f:RegisterEvent("PLAYER_LOGIN")
     f:SetScript("OnEvent", function()
+        C_Timer.After(20, function() GuildOS:SafeCall(P.FromDiscord, P) end)
         C_Timer.After(75, function()
             GuildOS:SafeCall(function()
                 if not GuildOS:InEKO() or not P:DB() then return end
                 P:Fixed()
                 P:Flush()
                 if P:IsStaff() then
+                    P:FromDiscord()      -- again: right after a login the guild rank may not be known yet
                     P:Prune()
                     local since = 0
                     for _, t in pairs(P:DB().tickets) do since = math.max(since, t.rev or 0) end

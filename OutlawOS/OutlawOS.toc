@@ -2,7 +2,7 @@
 ## Title: |cffFFD700OutlawOS|r |cff888888Guild Manager|r
 ## Notes: Guild manager for WoW: Forever and Retail: roster, raid attendance, cores, recruitment and professions
 ## Author: Chehul (danielcosta42)
-## Version: 3.00.10
+## Version: 3.00.11
 ## SavedVariables: GuildOSDB, OutlawOSExport
 ## DefaultState: enabled
 ## IconTexture: Interface\AddOns\OutlawOS\Media\minimap-logo
@@ -30,6 +30,8 @@ Inbox.lua
 DiscordInbox.lua
 # Raids made with /createraid in Discord (Modules\DiscordRaids.lua adds them to the calendar)
 DiscordRaids.lua
+# What was pressed under the bug reports in Discord (Modules\ProblemReports.lua takes it in)
+DiscordBugs.lua
 
 # Core
 Core\Config.lua
