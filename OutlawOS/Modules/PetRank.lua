@@ -149,6 +149,8 @@ function R:Heard(act, sender, x)
         r.board[who] = { s = int(x.s, 0, 99999) or 0, p = int(x.p, 100, 3000) or R.START, w = int(x.w, 0, 9999) or 0, l = int(x.l, 0, 9999) or 0, k = int(x.k, 0, 999) or 0, wk = int(x.wk, 0, 99999) or 0, wp = int(x.wp, 0, 999) or 0,
             ow = int(x.ow, 0, 99999), op = int(x.op, 0, 999), bw = int(x.bw, 0, 99999), bd = int(x.bd, 0, R.BOSS_CAP), at = now() }
         belt(r, x.bh, x.bn, x.bt)
+        local e = r.board[who]
+        if e.bw == r.boss.w and (e.bd or 0) > 0 then self:BossKnow(r, who, e.bd) end
     elseif act == "pres" then
         if not (P.SPECIES[x.w] and P.SPECIES[x.l]) then return end
         self:Tally(r, x)
@@ -221,11 +223,75 @@ function R:Boss(week)
     local i = (w - R.NEW_FROM) % (n + 1)
     return i == 0 and R.DREAD or R.BOSSES[i]
 end
+-- Everybody's damage this week, by character: what each told us, and what others know of them (r.boss.all). It only ever goes up.
+-- The most there can be by now: three tries a day at the boss's whole health.
+local function most() return min(R.BOSS_CAP, (floor((now() + 3 * 86400) % 604800 / 86400) + 2) * R.BOSS_TRIES * 1400) end
+function R:BossKnow(r, who, d)
+    r.boss.all = type(r.boss.all) == "table" and r.boss.all or {}
+    d = int(d, 0, R.BOSS_CAP)
+    if not (who and d) or d <= 0 or d > most() or who == me() or d <= (r.boss.all[who] or 0) or not member(who) then return false end
+    r.boss.all[who] = d
+    return true
+end
+local function known(r)
+    local out = {}
+    for n, e in pairs(r.board) do if e.bw == r.boss.w and (e.bd or 0) > 0 and n ~= me() then out[n] = e.bd end end
+    for n, d in pairs(type(r.boss.all) == "table" and r.boss.all or {}) do if n ~= me() then out[n] = max(out[n] or 0, d) end end
+    if r.boss.d > 0 then out[me()] = r.boss.d end
+    return out
+end
+-- One player's characters share one game's record and each of them tells it: they count once.
+local fams, famAt
+local function family(n)
+    local M = GuildOS.Marks
+    if not (M and M.Fam) then return n end
+    if not fams or now() - famAt > 30 then
+        fams, famAt = {}, now()
+        for alt in pairs(GuildOS.db and GuildOS.db.altLinks or {}) do local s = type(alt) == "string" and alt:match("^([^-]+)"); if s then fams[s:lower()] = M:Fam(s) end end
+    end
+    return fams[n] or n
+end
 function R:BossDone()
     local r = self:DB()
-    local sum, who = r.boss.d, r.boss.d > 0 and 1 or 0
-    for n, e in pairs(r.board) do if e.bw == r.boss.w and (e.bd or 0) > 0 and n ~= me() and member(n) then sum, who = sum + e.bd, who + 1 end end
+    local by, sum, who = {}, 0, 0
+    for n, d in pairs(known(r)) do if n == me() or member(n) then local f = family(n); by[f] = max(by[f] or 0, d) end end
+    for _, d in pairs(by) do sum, who = sum + d, who + 1 end
     return min(R.BOSS_HP, sum), who
+end
+-- So that everybody sees the same health, also of hits made while they were away (3.00.42): whoever logs in or hits the boss
+-- tells all they know of this week. Somebody who knows more answers once, a few seconds later, unless another did by then.
+local heard, answering = {}, false
+function R:BossTell()
+    local r, l = self:DB(), {}
+    if not r or not GuildOS.SyncService or (IsInGuild and not IsInGuild()) then return end
+    for n, d in pairs(known(r)) do if #l < 150 and (n == me() or member(n)) then l[#l + 1] = n .. "=" .. d; heard[n] = max(heard[n] or 0, d) end end
+    if #l > 0 or not self.bossAsked then self.bossAsked = true; pcall(GuildOS.SyncService.Publish, GuildOS.SyncService, "keepsake", "pboss", { w = r.boss.w, l = table.concat(l, ";") }, { priority = "NORMAL" }) end
+end
+local function more(r, than) for n, d in pairs(known(r)) do if d > (than[n] or 0) and (n == me() or member(n)) then return true end end end
+function R:BossHeard(x)
+    local r = self:DB()
+    if not (r and type(x) == "table" and x.w == r.boss.w and type(x.l) == "string" and #x.l < 9000) then return end
+    if heard.w ~= x.w then heard = { w = x.w } end
+    local theirs, new = {}, false
+    for n, d in x.l:gmatch("([^=;]+)=(%d+)") do
+        d = tonumber(d)
+        if #n <= 48 and d <= most() then theirs[n] = d; if self:BossKnow(r, n, d) then new = true end end
+    end
+    if answering then for n, d in pairs(theirs) do heard[n] = max(heard[n] or 0, d) end
+    elseif more(r, theirs) then
+        answering, heard = true, theirs; heard.w = x.w
+        GuildOS.Compat.After(3 + math.random() * 9, function()
+            answering = false
+            local q = self:DB()
+            if q and q.boss.w == heard.w and more(q, heard) then self:BossTell() end
+        end)
+    end
+    if new then self:BossGifts(); self:BossPool(); if R.onNews then pcall(R.onNews) end end
+end
+-- The health the guild has left to take, for the bar over the boss in a fight.
+function R:BossPool()
+    local s = GuildOS.PetBattle and GuildOS.PetBattle.s
+    if s and s.mode and s.mode.kind == "boss" and s.phase ~= "over" then s.mode.pool = R.BOSS_HP - (self:BossDone()) end
 end
 function R:BossGifts()
     local r = self:DB()
@@ -242,7 +308,7 @@ end
 function R:BossFight()
     local r, b = self:DB(), self:Boss()
     if r.boss.try >= R.BOSS_TRIES then return end
-    GuildOS.PetBattle:Solo({ kind = "boss", foe = b[1], line = b[3], skill = "normal", arena = b[4], turns = R.BOSS_TURNS, bot = { id = b[2], lv = 30, name = b[1], hpk = 9, w = b[5], fit = P.CleanOpt(30, true, "claw") },
+    GuildOS.PetBattle:Solo({ kind = "boss", pool = R.BOSS_HP - (self:BossDone()), foe = b[1], line = b[3], skill = "normal", arena = b[4], turns = R.BOSS_TURNS, bot = { id = b[2], lv = 30, name = b[1], hpk = 9, w = b[5], fit = P.CleanOpt(30, true, "claw") },
         setup = function(x) x.limit, x.race = R.BOSS_TURNS, true end })
 end
 -- Called when the fight is over; the try counts from here, so a crash costs nothing.
@@ -253,8 +319,10 @@ function R:BossHit(b)
     r.boss.d = min(R.BOSS_CAP, r.boss.d + d)
     self:BossGifts()
     if GuildOS.PetNews then GuildOS.PetNews:Changed() end
+    GuildOS.Compat.After(1, function() GuildOS:SafeCall(R.BossTell, R) end)
     return { d .. " damage for the guild", (R.BOSS_TRIES - r.boss.try) .. " tries left today" }
 end
+if GuildOS.Compat and GuildOS.Compat.After then GuildOS.Compat.After(40 + math.random() * 30, function() GuildOS:SafeCall(R.BossTell, R) end) end
 if GuildOS.Compat and GuildOS.Compat.After then GuildOS.Compat.After(140, function() GuildOS:SafeCall(function() R:CupWinner(); R:BossGifts() end) end) end
 
 local T = GuildOS.SelfTest

@@ -311,7 +311,7 @@ function A:After(s)
     elseif m.kind == "wave" then
         if win then return again(S.SurvivalFight, m.at + 1, min(1, s.b[s.me].hp / s.b[s.me].max + S.REST), s.mine.id), "Next opponent" end
         return again(S.SurvivalFight, 1, nil, s.mine.id), "Start over"
-    elseif m.kind == "boss" then local r = GuildOS.PetRank:DB(); if r.boss.try < GuildOS.PetRank.BOSS_TRIES then return function() s.mode = nil; B:Close(false); GuildOS.PetRank:BossFight() end, "Attack again (" .. (GuildOS.PetRank.BOSS_TRIES - r.boss.try) .. " left)" end
+    elseif m.kind == "boss" then local r = GuildOS.PetRank:DB(); if r.boss.try < GuildOS.PetRank.BOSS_TRIES then return function() s.mode = nil; B:Close(false); GuildOS.PetRank:BossFight() end, "Use another try (" .. (GuildOS.PetRank.BOSS_TRIES - r.boss.try) .. " left)" end
     elseif m.kind == "daily" then if d.day.try < S.TRIES then return again(S.DailyFight), "Try again (" .. (S.TRIES - d.day.try) .. " left)" end
     elseif m.kind == "puzzle" and not win then return again(S.PuzzleFight, m.at), "Try again"
     elseif m.kind == "puzzle" and S:FreeCrate("p") then return function() s.mode = nil; B:Close(false); A:Close(); GuildOS.PetCrate:Open() end, "Open Pet Crate" end

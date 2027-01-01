@@ -1293,7 +1293,9 @@ function B:DrawPet(w, t)
         sh[w] = sh[w] + (s.hp[w] - sh[w]) * min(1, self.el * 9)
         if abs(sh[w] - s.hp[w]) < 0.3 then sh[w] = s.hp[w] end
     end
-    o.plate:Set(sh[w], seen(s, w).max)
+    if w == "b" and s.mode and s.mode.pool then      -- the guild boss: what the whole guild has left to take, not this one try
+        o.plate:Set(max(0, s.mode.pool - (seen(s, w).max - sh[w])), GuildOS.PetRank.BOSS_HP)
+    else o.plate:Set(sh[w], seen(s, w).max) end
     if o.nt then
         o.nt = o.nt + self.el
         if o.nt > 1.1 then o.nt = nil; o.num:Hide()
@@ -1440,7 +1442,7 @@ function B:Finish()
     if gain > 0 then line[#line + 1] = "+" .. gain .. " experience" end
     if not s.loan and P.firstWin then line[#line + 1] = "First win today: a " .. P.TREAT_NAME[P.firstWin]:lower() .. " for your pets"; P.firstWin = nil end
     if win and s.practice and not s.mode and gain == 0 and not s.loan and before < P.MAX_LEVEL then line[#line + 1] = "That's all the practice experience for today" end
-    s.end_ = { t = 0, title = s.mode and s.mode.kind == "boss" and (s.b.b.hp <= 0 and "Incredible!" or "Time!") or nil, win = win, draw = draw, line = table.concat(line, "   "), before = before, after = after, step = 0 }
+    s.end_ = { t = 0, title = s.mode and s.mode.kind == "boss" and (s.mode.pool and s.b.b.max - s.b.b.hp >= s.mode.pool and "The boss is beaten!" or s.b.b.hp <= 0 and "Incredible!" or s.b.a.hp <= 0 and "Knocked out!" or "Time!") or nil, win = win, draw = draw, line = table.concat(line, "   "), before = before, after = after, step = 0 }
     self:Paint()
 end
 

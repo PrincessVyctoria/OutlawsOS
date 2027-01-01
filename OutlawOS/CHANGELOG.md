@@ -1,3 +1,12 @@
+## 3.00.42 (31 Dec 2026) — [Fix] Everybody sees the same guild boss health
+
+- **The guild boss has the same health for everybody.** Hits made while you were offline reach you when you log in. They used to be missed.
+- **Alts count once.** One member's damage was added again for each of their characters.
+- **In the fight, the bar over the boss is the guild's:** what everybody together still has to take off. It used to show a health of its own that was full again at every try.
+- **Clearer endings:** "Knocked out!" when your pet is, "Time!" when the 10 turns are up, and "Use another try" on the button.
+- **Fixed: holes in the Phoenix Empress** when she guards, wins, gets hurt, and in her special and Ultimate.
+- **Do this:** restart WoW fully after updating (a picture changed). `/reload` is not enough.
+
 ## 3.00.41 (31 Dec 2026) — [Feature] Your companion wanders around the window
 
 - **Your companion explores OutlawOS.** It strolls along the tops of the panels, hops from one to the next, pokes a button, comes to see what your mouse is doing and says hello to a visiting pet. Birds and dragons glide, and pets with a shell take their time.
