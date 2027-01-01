@@ -454,26 +454,35 @@ local function createWindow()
     f.settingsButton = settingsBtn
 
     -- Inner Circle: a brass button beside Settings, for the officers who have that tab. It left the tab bar (3.00.44).
-    local circleBtn
-    if GuildOS.MarksPanel and GuildOS.MarksPanel.mkBtn then
-        circleBtn = GuildOS.MarksPanel.mkBtn(bar, "Inner Circle", 148, 32, "gold", 15)
-        circleBtn.pad = 32; circleBtn.Look()
-        local ic = circleBtn:CreateTexture(nil, "OVERLAY")
-        ic:SetTexture("Interface\\AddOns\\OutlawOS\\Media\\navicon_circle"); ic:SetSize(20, 20); ic:SetPoint("CENTER", circleBtn, "LEFT", 23, 0); ic:SetVertexColor(0.30, 0.17, 0.05)
-        local glow = circleBtn:CreateTexture(nil, "OVERLAY", nil, 2)
-        glow:SetTexture("Interface\\AddOns\\OutlawOS\\Media\\mt_slot_glow"); glow:SetBlendMode("ADD"); glow:SetVertexColor(1, 0.72, 0.30); glow:SetPoint("TOPLEFT", -12, 10); glow:SetPoint("BOTTOMRIGHT", 12, -10); glow:Hide()
-        circleBtn:SetScript("OnClick", function() f:SetActiveTab("management", true) end)
-        circleBtn:HookScript("OnEnter", function() glow:SetAlpha(0.35); glow:Show() end)
-        function circleBtn:Lit() glow:SetAlpha(0.35); glow:SetShown(f.activeTab == "management") end
-        circleBtn:HookScript("OnLeave", function() circleBtn:Lit() end)
-        tip(circleBtn, function(t)
+    local circleBtn = CreateFrame("Button", nil, bar)
+    do
+        local b, full = circleBtn, true
+        local art = b:CreateTexture(nil, "ARTWORK"); art:SetAllPoints(); art:SetTexture("Interface\\AddOns\\OutlawOS\\Media\\ic_button")
+        b.label = b:CreateFontString(nil, "OVERLAY"); GuildOS:ApplyFont(b.label, 15, "caption")
+        if GuildOS.Art and GuildOS.Art.SetSerif then pcall(GuildOS.Art.SetSerif, b.label, 15) end
+        b.label:SetText("Inner Circle"); b.label:SetShadowOffset(1, -1); b.label:SetShadowColor(0, 0, 0, 0.9)
+        -- Three pictures, one under the other: resting, glowing (pointed at, or its tab is open) and pressed. Small: the seal alone.
+        local function look()
+            local n = b.down and 2 or (b.over or f.activeTab == "management") and 1 or 0
+            art:SetTexCoord(0, full and 1 or 164 / 512, (8 + n * 168) / 512, (162 + n * 168) / 512)
+            b.label:SetTextColor(n == 1 and 1 or 0.94, n == 1 and 0.90 or 0.80, n == 1 and 0.66 or 0.55)
+            b.label:ClearAllPoints(); b.label:SetPoint("CENTER", b, "LEFT", b:GetWidth() * 0.60, b.down and -1 or 0)
+        end
+        b.Lit = look
+        function b:Fit(wide)
+            full = wide ~= false
+            local h = math.max(22, math.min(53, (bar:GetHeight() or 62) - 6)); self:SetSize((full and 176 or 56) * h / 53, h); self.label:SetShown(full); look()
+        end
+        tip(b, function(t)
             t:AddLine("Inner Circle", C.gold.r, C.gold.g, C.gold.b)
             t:AddLine("The leadership's tools: people, admin and the office.", 1, 1, 1, true)
         end)
-        function circleBtn:Fit(full)
-            self.label:SetShown(full ~= false); self:SetWidth(full == false and 46 or 148)
-        end
-        circleBtn:Hide()
+        b:HookScript("OnEnter", function() b.over = true; look() end)
+        b:HookScript("OnLeave", function() b.over, b.down = nil, nil; look() end)
+        b:SetScript("OnMouseDown", function() b.down = true; look() end)
+        b:SetScript("OnMouseUp", function() b.down = nil; look() end)
+        b:SetScript("OnClick", function() f:SetActiveTab("management", true) end)
+        b:Fit(); b:Hide()
     end
     f.circleButton = circleBtn
     f.bellButton = bellBtn
@@ -1242,7 +1251,7 @@ local function createWindow()
             local on = true
             if item.key == "needs" then on = item.frame.hasNeeds == true
             elseif item.key == "event" then on = f.hasNextEvent == true
-            elseif item.key == "circle" then on = allowed("management") end
+            elseif item.key == "circle" then on = allowed("management"); if on then circleBtn:Fit(false) end end
             if on then active[#active + 1] = item else item.frame:Hide() end
         end
         local spec = {}

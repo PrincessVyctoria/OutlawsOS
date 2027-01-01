@@ -1,3 +1,10 @@
+## 3.10.00 (31 Dec 2026) — [Feature] New pictures for items, effects and the Inner Circle button
+
+- **Painted pictures for all eleven battle items,** in the shop window, on the buttons, in the log and in How it works. A satchel marks the Item and Buy items buttons.
+- **Painted pictures for the battle effects:** Bleeding, Poisoned, Exposed, Toughened, Fired Up, Mending, Phoenix Ember and Dizzy.
+- **The Inner Circle button is painted too.** It lights up when you point at it and while its page is open.
+- **Do this:** restart WoW fully after updating (there are new pictures). `/reload` is not enough.
+
 ## 3.00.44 (31 Dec 2026) — [Feature] My Pets has its own tab, and levels count for more
 
 - **My Pets is a tab of its own,** right of My Toon.

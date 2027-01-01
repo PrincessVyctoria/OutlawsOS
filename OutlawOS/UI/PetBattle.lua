@@ -67,19 +67,10 @@ for id, n in pairs(GILDED) do for i = 1, n do for _, t in ipairs({ ART.pets, ART
 local function sheet(id, level, f) id = P.Base(id); return id .. P.Stage(id, level) .. (f and GILDED[id] and "f" or "") end
 B.Sheet = sheet
 
--- Pictures of the game's own, for what has no painted one yet.
-local GI = "Interface\\Icons\\"
-B.ICON = {
-    status_bleed = GI .. "Ability_Gouge", status_poison = GI .. "Ability_Creature_Poison_02", status_crack = GI .. "Ability_Warrior_Sunder", status_tough = GI .. "INV_Shield_06",
-    status_rage = GI .. "Ability_Warrior_BattleShout", status_regen = GI .. "Spell_Nature_Rejuvenation", status_ember = GI .. "Spell_Fire_Fire",
-    bag_snack = GI .. "INV_Misc_Food_15", bag_smoke = GI .. "Ability_Vanish", bag_horn = GI .. "INV_Misc_Horn_01", bag_salve = GI .. "INV_Potion_54", bag_pepper = GI .. "Spell_Fire_Fire", bag_herbs = GI .. "INV_Misc_Flower_02",
-    bag_tonic = GI .. "INV_Shield_05", bag_vial = GI .. "Ability_Creature_Poison_02", bag_drum = GI .. "INV_Misc_Drum_01", bag_ember = GI .. "Spell_Fire_SelfDestruct", bag_feast = GI .. "INV_Misc_Food_11",
-}
 function B.Item(tex, key, h)
     local a = key and ART.items[key]
     if tex.item == key then return end
     tex.item = key
-    if B.ICON[key or ""] and not a then tex:SetTexture(B.ICON[key]); tex:SetTexCoord(0.08, 0.92, 0.08, 0.92); tex:SetSize(h * 0.86, h * 0.86); return end
     if not a then tex:SetTexture(nil); return end
     tex:SetTexture(MEDIA .. a[1]); tex:SetTexCoord(a[2] / 512, (a[2] + a[4]) / 512, a[3] / 512, (a[3] + a[5]) / 512)
     local k = h / max(a[4], a[5])
@@ -88,9 +79,10 @@ end
 
 -- The same picture inside a line of text.
 function B.IconText(key, h)
-    local p, a = B.ICON[key or ""], ART.items[key or ""]
-    if a then return "|T" .. MEDIA .. a[1] .. ":" .. h .. ":" .. h .. ":0:0:512:512:" .. a[2] .. ":" .. a[2] + a[4] .. ":" .. a[3] .. ":" .. a[3] + a[5] .. "|t" end
-    return p and "|T" .. p .. ":" .. h .. ":" .. h .. ":0:0:64:64:5:59:5:59|t" or ""
+    local a = ART.items[key or ""]
+    if not a then return "" end
+    local k = h / max(a[4], a[5])
+    return "|T" .. MEDIA .. a[1] .. ":" .. floor(a[5] * k + 0.5) .. ":" .. floor(a[4] * k + 0.5) .. ":0:0:512:512:" .. a[2] .. ":" .. a[2] + a[4] .. ":" .. a[3] .. ":" .. a[3] + a[5] .. "|t"
 end
 function B.Put(tex, area, key, frame, x, foot, size, mirror)
     local a = ART.pets[key]

@@ -15,13 +15,6 @@ local function sound(name)
     if st.petMute or st.marksSoundOff or not PlaySoundFile then return end
     pcall(PlaySoundFile, "Interface\\AddOns\\OutlawOS\\Media\\Pets\\" .. name .. ".mp3", GuildOS:SoundChannel("Master"))
 end
--- A flat picture with a thin gold edge.
-function I.Icon(p, size)
-    local f = CreateFrame("Frame", nil, p); f:SetSize(size, size)
-    local e = f:CreateTexture(nil, "BACKGROUND"); e:SetAllPoints(); e:SetColorTexture(0.80, 0.62, 0.28, 1)
-    f.tex = f:CreateTexture(nil, "ARTWORK"); f.tex:SetPoint("TOPLEFT", 2, -2); f.tex:SetPoint("BOTTOMRIGHT", -2, 2); f.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    return f
-end
 function I:Build()
     local f = CreateFrame("Frame", "OutlawOSPetItems", UIParent)
     self.f = f
@@ -30,6 +23,7 @@ function I:Build()
     local e = f:CreateTexture(nil, "BACKGROUND"); e:SetAllPoints(); e:SetColorTexture(0.80, 0.62, 0.28, 1)
     local b = f:CreateTexture(nil, "BACKGROUND", nil, 1); b:SetPoint("TOPLEFT", 3, -3); b:SetPoint("BOTTOMRIGHT", -3, 3); b:SetColorTexture(0.05, 0.08, 0.15, 1)
     f.title = txt(f, 28, GOLD); f.title:SetPoint("TOP", 0, -16); f.title:SetText("Battle Items")
+    local sack = f:CreateTexture(nil, "ARTWORK"); sack:SetPoint("TOPLEFT", 22, -12); B.Item(sack, "bag_satchel", 72)
     f.sub = txt(f, 14, IVORY); f.sub:SetPoint("TOP", 0, -54); f.sub:SetWidth(W - 120)
     f.sub:SetText("One item a battle, and using it takes your turn. Each one you buy is used up. They work against guildmates, in practice, in Pet Adventures and on the guild boss.")
     f.cards = {}
@@ -41,7 +35,7 @@ function I:Build()
             c:SetSize(CW, CH); c:SetPoint("TOPLEFT", 24 + ((n - 1) % 4) * (CW + GAP), -98 - math.floor((n - 1) / 4) * (CH + GAP))
             local ce = c:CreateTexture(nil, "BACKGROUND", nil, 2); ce:SetAllPoints(); ce:SetColorTexture(0.45, 0.36, 0.20, 1)
             local cb = c:CreateTexture(nil, "BACKGROUND", nil, 3); cb:SetPoint("TOPLEFT", 1, -1); cb:SetPoint("BOTTOMRIGHT", -1, 1); cb:SetColorTexture(0.07, 0.11, 0.19, 1)
-            c.icon = I.Icon(c, 46); c.icon:SetPoint("TOP", 0, -12); c.icon.tex:SetTexture(B.ICON["bag_" .. k[1]])
+            c.icon = c:CreateTexture(nil, "ARTWORK"); c.icon:SetPoint("CENTER", c, "TOP", 0, -36); B.Item(c.icon, "bag_" .. k[1], 56)
             c.name = txt(c, 17, GOLD); c.name:SetPoint("TOP", 0, -64); c.name:SetWidth(CW - 12); c.name:SetText(k[2])
             c.text = txt(c, 13, IVORY); c.text:SetPoint("TOP", 0, -88); c.text:SetWidth(CW - 22); c.text:SetWordWrap(true); c.text:SetText(k[3])
             c.have = txt(c, 13, SOFT); c.have:SetPoint("BOTTOM", 0, 52); c.have:SetWidth(CW - 12)

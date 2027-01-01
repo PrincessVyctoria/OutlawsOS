@@ -5,9 +5,9 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "3.00.44",
+    version = "3.10.00",
     text = [[- My Pets has its own tab, and higher-level pets are stronger. Restart WoW fully after updating.
-- New: pet battle items for 10 to 100 Marks (/petitems), and new effects.
+- New: pet battle items for 10 to 100 Marks (/petitems), and new effects, all painted.
 - The guild pet boss shows everybody the same health.
 - Your companion wanders around the OutlawOS window. Settings can keep it still.
 - Fewer hitches: guild messages are read a little at a time, and My Toon opens faster.
