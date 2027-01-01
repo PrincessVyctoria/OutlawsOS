@@ -1,3 +1,8 @@
+## 3.12.02 (1 Jan 2027) — [Improvement] Tougher ice in The Great Heist
+
+- **"Break the ice" is harder.** It takes five good hits now, the green is narrower, the mark is faster, and you have 30 seconds. For the last two hits the green moves too.
+- You can still try as often as you like.
+
 ## 3.12.01 (1 Jan 2027) — [Improvement] A trickier lock in The Great Heist
 
 - **"Crack the lock" is harder.** The rings turn faster, your click has to be closer, and you have 30 seconds. The two inner rings also change direction now and then, but never just before the notch reaches your pick.

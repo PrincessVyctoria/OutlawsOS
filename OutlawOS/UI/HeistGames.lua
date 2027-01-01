@@ -427,7 +427,7 @@ GAMES[2] = {
 
 -- Muscle: a mark swings back and forth; swing the crowbar while it is in the green. Four good hits.
 GAMES[3] = {
-    help = "Swing when the mark is in the green. Four good hits break the ice.", lives = 3, secs = 45, press = "Swing!",
+    help = "Swing when the mark is in the green. Five good hits break the ice. For the last two, the green moves!", lives = 3, secs = 30, press = "Swing!",
     build = function(f, g)
         f.cold = KU.glow(f, 640, 0.5, 0.8, 1, 0.4, "BORDER", 1); f.cold:SetPoint("CENTER", f, "TOPLEFT", 672, -340)
         f.ice = G.Reel(f, 430, "ARTWORK", 1)
@@ -440,12 +440,16 @@ GAMES[3] = {
         f.mark = fill(f, 1, 0.95, 0.8, 1, "OVERLAY", 3); f.mark:SetSize(6, 46)
     end,
     set = function(f, s)
-        s.w = ({ 120, 95, 72, 56 })[s.hit]; s.x = random(20, 460 - s.w); s.v = ({ 1.5, 1.9, 2.3, 2.7 })[s.hit]
+        s.w = ({ 84, 72, 62, 52, 44 })[s.hit]; s.x = random(20, 460 - s.w); s.v = ({ 2, 2.4, 2.8, 3.1, 3.4 })[s.hit]; s.d = ({ 0, 0, 0, 42, 60 })[s.hit] * (random() < 0.5 and -1 or 1)
         f.zone:SetWidth(s.w); f.zone:ClearAllPoints(); at(f.zone, f, 432 + s.x, 574); if s.hit == 1 then f.ice.run = nil; f.ice:Set("ice", 1) end
     end,
     start = function(f, s) s.hit, s.u = 1, 0; GAMES[3].set(f, s) end,
     tick = function(f, s, el)
         s.u = s.u + el * s.v; s.m = 240 - 237 * cos(s.u)
+        if s.d ~= 0 and not s.over then
+            s.x = s.x + s.d * el; if s.x < 8 or s.x > 472 - s.w then s.d = -s.d; s.x = max(8, min(472 - s.w, s.x)) end
+            at(f.zone, f, 432 + s.x, 574)
+        end
         f.mark:ClearAllPoints(); f.mark:SetPoint("CENTER", f, "TOPLEFT", 432 + s.m, -590)
         if s.jolt then s.jolt = s.jolt - el; if s.jolt <= 0 then s.jolt = nil end end
         f.ice:Point("CENTER", f, "TOPLEFT", 672 + (s.jolt and random(-8, 8) or 0), -352); f.flash:SetAlpha(s.jolt and s.jolt * 3 or 0)
@@ -457,9 +461,9 @@ GAMES[3] = {
         s.swing = 0.3
         if s.m >= s.x - 3 and s.m <= s.x + s.w + 3 then
             g.Spark("rock", 700, 330, 12, 60)
-            f.ice:Play("ice", ({ { 2, 3, 3, 4 }, { 5, 5, 6 }, { 7, 7, 8 }, { 9, 9, 10, 11, 12, 12, 12 } })[s.hit], 9, true, s.hit == 4 and function() g:End(true) end or nil); s.jolt = 0.25; sound("heavy")
-            if s.hit == 4 then s.over = true; g:Say("Through!", GOLD) return end
-            s.hit = s.hit + 1; g:Say(({ "Crack!", "It's coming loose!", "One more!" })[s.hit - 1], GOLD); GAMES[3].set(f, s)
+            f.ice:Play("ice", ({ { 3, 3, 2 }, { 3, 3, 4 }, { 5, 5, 6 }, { 7, 7, 8 }, { 9, 9, 10, 11, 12, 12, 12 } })[s.hit], 9, true, s.hit == 5 and function() g:End(true) end or nil); s.jolt = 0.25; sound("heavy")
+            if s.hit == 5 then s.over = true; g:Say("Through!", GOLD) return end
+            s.hit = s.hit + 1; g:Say(({ "Crack!", "It's coming loose!", "Keep going!", "One more!" })[s.hit - 1], GOLD); GAMES[3].set(f, s)
         else g:Miss("Clang! Right off the edge.") end
     end,
 }
