@@ -369,7 +369,7 @@ GAMES[1] = {
 
 -- Lookout: the guards show themselves one after the other; click the doorways in the same order. Three, four, then five.
 GAMES[2] = {
-    help = "Watch where the guards look out, then click the doorways in the same order.", lives = 2, secs = 90,
+    help = "Watch where the guards look out, then click the doorways in the same order.", lives = 2, secs = 45,
     build = function(f, g)
         f.gate = {}
         for i = 1, 6 do
@@ -478,15 +478,38 @@ local function where(lane, p)
     end
 end
 GAMES[4] = {
-    help = "Click a lane to steer there. Dodge the ice for 20 seconds.", lives = 3, secs = 20, press = "Hold on!",
+    help = "Move your mouse left and right to steer, or press A and D. Dodge the ice and the logs for 22 seconds.", lives = 3, secs = 22, press = "Hold on!",
     build = function(f, g)
-        f.lane = {}
-        for i = 1, 3 do
-            local b = CreateFrame("Button", nil, f); b:SetSize(398, 500); at(b, f, FX + (i - 1) * 399, 150)
-            local hl = fill(b, 0.7, 0.9, 1, 0.05, "HIGHLIGHT"); hl:SetAllPoints()
-            b:SetScript("OnMouseDown", function() g:Hit(i) end)
-            f.lane[i] = b
+        -- the road you steer to glows, and two arrows show the way at the start
+        f.road = {}
+        for i = 1, 7 do f.road[i] = KU.glow(f, 10, 1, 0.62, 0.16, 1, "ARTWORK", 1); f.road[i]:Hide() end
+        f.arrow = {}
+        for i = 1, 4 do -- 1 and 2 are the dark edge behind 3 and 4
+            local a = f:CreateTexture(nil, "OVERLAY", nil, i > 2 and 6 or 5); a:SetTexture(MEDIA .. "chevron_gold"); a:SetSize(i > 2 and 66 or 82, i > 2 and 84 or 100); a:Hide(); f.arrow[i] = a
+            if i <= 2 then a:SetVertexColor(0.24, 0.13, 0.03) end
+            if i % 2 == 1 then a:SetTexCoord(1, 0, 0, 1) end
         end
+        -- A and D (and the arrow keys) steer too, and only then do not walk your character. Never in a fight: the game does not allow it.
+        local function fighting() return InCombatLockdown and InCombatLockdown() end
+        local function keys(on)
+            if on == (f.keys or false) or not (f.EnableKeyboard and f.SetPropagateKeyboardInput) or fighting() then return end
+            f.keys = on; if on then f:SetPropagateKeyboardInput(true) end f:EnableKeyboard(on)
+        end
+        local KEY = { A = -1, LEFT = -1, D = 1, RIGHT = 1 }
+        f:SetScript("OnKeyDown", function(_, key)
+            local d = KEY[key]
+            if not d or not (g.s and g.role == 4) or fighting() or (IsModifierKeyDown and IsModifierKeyDown()) then return end
+            f:SetPropagateKeyboardInput(false)
+            GuildOS.Compat.After(0, function() if not fighting() then f:SetPropagateKeyboardInput(true) end end)
+            g:Hit(max(1, min(3, g.s.lane + d)))
+        end)
+        f:RegisterEvent("PLAYER_REGEN_DISABLED")
+        f:SetScript("OnEvent", function() if f.keys then f.keys = false; pcall(f.SetPropagateKeyboardInput, f, true); pcall(f.EnableKeyboard, f, false) end end)
+        f:HookScript("OnHide", function() keys(false) end)
+        G.Live(f, function()
+            local on = g.s ~= nil and g.role == 4; keys(on)
+            if not on then for _, o in ipairs(f.road) do o:Hide() end for _, a in ipairs(f.arrow) do a:Hide() end end
+        end)
         f.sled = G.Reel(f, 236, "OVERLAY", 4)
         f.ob = {}
         for i = 1, 10 do local o = f:CreateTexture(nil, "OVERLAY", nil, 2); o:Hide(); f.ob[i] = { t = o } end
@@ -494,21 +517,35 @@ GAMES[4] = {
         for i = 1, 14 do local o = KU.glow(f, 34, 0.95, 0.98, 1, 0.9, "OVERLAY", 3); f.spray[i] = { t = o, u = i / 14 } end
         G.Snow(f, FX, FY, FW, FH, 60)
     end,
-    start = function(f, s) s.lane, s.x, s.t, s.next, s.gold = 2, 2, 0, 0.8, 0; for _, o in ipairs(f.ob) do o.y = nil; o.t:Hide() end end,
+    start = function(f, s) s.lane, s.x, s.t, s.next, s.gold = 2, 2, 0, 1.6, 0; for _, o in ipairs(f.ob) do o.y = nil; o.t:Hide() end end,
     tick = function(f, s, el, g)
         s.t = s.t + el; s.safe = s.safe and s.safe > el and s.safe - el or nil
-        s.x = s.x + (s.lane - s.x) * min(1, el * 9)
+        -- the sled goes to the road nearest the mouse, once that moves: the keys work while it lies still
+        local mx, sc, left = GetCursorPosition and GetCursorPosition(), f:GetEffectiveScale(), f:GetLeft()
+        if mx and left and sc and sc > 0 and mx ~= s.mx then
+            local was = s.mx; s.mx = mx
+            mx = mx / sc - left
+            local l = mx < 543 and 1 or mx < 800 and 2 or 3
+            if was and l ~= s.over_ and (not s.over_ or math.abs(mx - (min(l, s.over_) == 1 and 543 or 800)) > 14) then s.over_ = l; g:Hit(l) end
+        end
+        s.x = s.x + (s.lane - s.x) * min(1, el * 12)
         local sx, sy = where(s.x, 0.88)
+        for i, o in ipairs(f.road) do local p = 0.34 + i * 0.09; local x, y = where(s.lane, p); local z = 60 + 290 * p * p; o:SetSize(z, z); o:ClearAllPoints(); o:SetPoint("CENTER", f, "TOPLEFT", x, -y); o:SetAlpha(0.06 + 0.10 * p); o:Show() end
+        for i, a in ipairs(f.arrow) do
+            local d = i % 2 == 1 and -1 or 1
+            local k = (s.lane + d < 1 or s.lane + d > 3) and 0 or max(0, min(1, (2.6 - s.t) * 2))
+            a:SetShown(k > 0); a:SetAlpha(k); a:ClearAllPoints(); a:SetPoint("CENTER", f, "TOPLEFT", sx + d * (185 + 10 * sin(s.t * 8)), -sy)
+        end
         f.sled:Point("CENTER", f, "TOPLEFT", sx, -(sy - 30 + 3 * sin(s.t * 13)))
         local lean, k = s.lane - s.x, floor(s.t * 10) % 2
         f.sled:Set("sled", s.safe and s.safe > 0.9 and 9 + min(2, floor((1.3 - s.safe) * 7.5)) or lean < -0.15 and 5 + k or lean > 0.15 and 7 + k or 1 + floor(s.t * 10) % 4, true); 
         for _, o in ipairs(f.spray) do o.u = o.u + el * 2.2; if o.u > 1 then o.u = o.u - 1; o.k = random() * 2 - 1 end o.t:ClearAllPoints(); o.t:SetPoint("CENTER", f, "TOPLEFT", sx + (o.k or 0) * (50 + 80 * o.u), -(sy + 50 + 50 * o.u)); o.t:SetAlpha((1 - o.u) * 0.8) end
         f.sled:Alpha(s.safe and (floor(s.t * 12) % 2 == 0 and 0.4 or 1) or 1)
-        if s.t >= 20 then return g:End(true, s.gold > 0 and "Made it, with " .. s.gold .. (s.gold == 1 and " sack" or " sacks") .. " of gold!" or nil) end
-        if s.t >= s.next and s.t < 18.6 then
-            s.next = s.t + max(0.48, 0.95 - s.t * 0.022)
+        if s.t >= 22 then return g:End(true, s.gold > 0 and "Made it, with " .. s.gold .. (s.gold == 1 and " sack" or " sacks") .. " of gold!" or nil) end
+        if s.t >= s.next and s.t < 20.6 then
+            s.next = s.t + max(0.50, 0.90 - s.t * 0.021)
             local a = random(1, 3)
-            local two = s.t > 7 and random() < 0.35
+            local two = s.t > 5 and random() < 0.42
             for i = 1, 3 do
                 if i == a or (two and i == a % 3 + 1) then
                     for _, o in ipairs(f.ob) do if not o.y then o.y, o.l, o.gold = 74, i, nil; o.key = random() < 0.5 and "rock" or "log"; o.t:Show(); break end end
@@ -518,7 +555,7 @@ GAMES[4] = {
         end
         for _, o in ipairs(f.ob) do
             if o.y then
-                o.y = o.y + el * (230 + s.t * 7)
+                o.y = o.y + el * (252 + s.t * 8)
                 local p = ((o.y - 74) / 321) ^ 1.25
                 local x, y = where(o.l, p)
                 G.Fit(o.t, o.key, 26 + 130 * p); o.t:ClearAllPoints(); o.t:SetPoint("CENTER", f, "TOPLEFT", x, -y)

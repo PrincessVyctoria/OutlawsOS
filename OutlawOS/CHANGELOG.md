@@ -1,3 +1,9 @@
+## 3.12.07 (1 Jan 2027) — [Improvement] Steer the sled with your mouse
+
+- **"The sled run" in The Great Heist:** the sled follows your mouse now, no more clicking a lane. A and D or the arrow keys work too. The road you steer to glows, and two arrows show the way at the start.
+- **The sled run is a bit harder:** 22 seconds, a little faster, and two roads are blocked at once a bit more often.
+- **"Mind the guards":** you have 45 seconds now, down from 90.
+
 ## 3.12.06 (1 Jan 2027) — [Improvement] 100 Marks for the Big Score
 
 - **The Great Heist:** the big loot behind the last door is 100 Marks now, up from 50, plus the free Pet Crate and the Heart of the Vault.
