@@ -120,6 +120,7 @@ end
 
 -- Exported for the window's nav strip: the same double gold border.
 function Art.Border(f)
+    if f then f.ledge = true end      -- something a wandering pet can stand on (UI/PetPal.lua)
     if Art.Active() and f then doubleFrame(f) end
 end
 
@@ -208,7 +209,7 @@ end
 
 function Art.Card(card, icon)
     if not Art.Active() or card.artDone then return end
-    card.artDone = true
+    card.artDone, card.ledge = true, true
     navyBase(card)
     tiled(card, "BACKGROUND", 0, "navy_grain", 0.28)
     card.artLeather = tiled(card, "BACKGROUND", 1, "leather_tile", 0.015)
@@ -589,6 +590,7 @@ end
 -- Any panel frame (a left-column section, say): the same surface, plank strip and nine-piece frame a
 -- dashboard card wears.
 function Art.Panel(f)
+    f.ledge = true
     navyBase(f)
     tiled(f, "BACKGROUND", 0, "navy_grain", 0.24)
     tiled(f, "BACKGROUND", 1, "leather_tile", 0.015)
@@ -1159,6 +1161,7 @@ Art.Tex = tex
 function Art.Ornate(parent, c)
     c = c or 28
     local f = CreateFrame("Frame", nil, parent)
+    f.ledge = true
     f:SetFrameLevel(math.max(0, parent:GetFrameLevel()))
     local bg = f:CreateTexture(nil, "BACKGROUND"); bg:SetTexture("Interface\\Buttons\\WHITE8x8")
     bg:SetPoint("TOPLEFT", 3, -3); bg:SetPoint("BOTTOMRIGHT", -3, 3)

@@ -841,6 +841,12 @@ PAGES.profile = function(F)
                 GuildOS.db.settings.petsOff = (not checked) or nil
                 if GuildOS.PetPal then GuildOS.PetPal:Refresh() end
             end)
+        F:Check("Companion wanders around", "Your companion walks along the panels of the OutlawOS window, hops from one to the next and comes to see what you're doing. It never stops on top of text or a button. Off: it stays where you put it. It also stays put in Low-Power Mode.",
+            function() return not (GuildOS.db.settings and GuildOS.db.settings.petNoWander) end,
+            function(checked)
+                GuildOS.db.settings.petNoWander = (not checked) or nil
+                if GuildOS.PetPal then GuildOS.PetPal:Refresh() end
+            end)
         F:Check("Guild crate openings", "When a guildmate opens a crate and gets a Legendary item or a gold voucher of 10g or more, a small panel shows it (at most one a minute, and never for openings from while you were away). Your own openings always show. Turn this off to stop it for just you. /outlawos marks crates on|off|test does the same ('test' plays a sample).",
             function() return not (GuildOS.db.settings and GuildOS.db.settings.marksCratesOff) end,
             function(checked) GuildOS.db.settings.marksCratesOff = (not checked) or nil end)

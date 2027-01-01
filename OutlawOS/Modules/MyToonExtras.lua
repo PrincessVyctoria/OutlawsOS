@@ -1188,6 +1188,9 @@ local function buildArtExtras2(c)
   M.sugH = T(c.weekC, 16, CREAM)
   M.sugV = T(c.weekC, 15, IVORY); M.sugV:SetWordWrap(true)
   M.sugBtn = btn(c.weekC, 110, 26, "ld_btn_dark", "Find group", 14)
+  M.sugHit = CreateFrame("Button", nil, c.weekC); M.sugHit:Hide()
+  M.sugHit:SetScript("OnClick", function() M.sugBtn:Click() end)
+  tip(M.sugHit, "Find a group", "Click to ask for a group for it.")
   -- 9, 20: raids and the next event, in the old lockouts column
   M.raidBtn = btn(c.ready, 110, 26, "ld_btn_dark", "Sign up", 14)
   M.raidBtn:SetScript("OnClick", function() UI:OpenWindow("calendar") end)
@@ -1208,7 +1211,7 @@ local function buildArtExtras2(c)
   for i = 1, 5 do M.check[i] = T(c.stand, 14, IVORY) end
   -- 19: professions, under Guild Renown
   M.profH = T(c.stand, 16, CREAM)
-  M.profV = T(c.stand, 14, IVORY); M.profV:SetWordWrap(true)
+  M.profV = T(c.stand, 14, IVORY); M.profV:SetWordWrap(false)
   M.profHit = CreateFrame("Button", nil, c.stand)
   M.profHit:SetScript("OnClick", function() UI:OpenWindow("recipes") end)
   tip(M.profHit, "Professions", "Your professions and skill. Click to open Crafts: your recipes and the guild's crafters.")
@@ -1238,6 +1241,9 @@ local function buildArtExtras2(c)
       M.sugH:ClearAllPoints(); M.sugH:SetPoint("TOPLEFT", L2.weekC, "TOPLEFT", c2.x, -278); M.sugH:SetWidth(c2.w)
       M.sugV:ClearAllPoints(); M.sugV:SetPoint("TOPLEFT", M.sugH, "BOTTOMLEFT", 0, -6); M.sugV:SetWidth(c2.w)
       M.sugBtn:ClearAllPoints(); M.sugBtn:SetPoint("TOPLEFT", M.sugV, "BOTTOMLEFT", 0, -8)
+      -- a low window has no room for the button under it: then the lines themselves are the button
+      M.sugRoom = (L2.weekC:GetHeight() or 999) >= 278 + 20 + 6 + 36 + 8 + 26 + 10
+      M.sugHit:ClearAllPoints(); M.sugHit:SetPoint("TOPLEFT", M.sugH, "TOPLEFT", -2, 2); M.sugHit:SetSize(c2.w, 64)
       local c4 = L2.rCols[4]
       for i, l in ipairs(L2.lockLines) do l:ClearAllPoints(); l:SetPoint("TOPLEFT", L2.ready, "TOPLEFT", c4.x, -88 - (i - 1) * 22); l:SetWidth(c4.w); l:SetWordWrap(false) end
       M.raidBtn:ClearAllPoints(); M.raidBtn:SetPoint("TOPLEFT", L2.ready, "TOPLEFT", c4.x, -88 - 4 * 22 - 4)
@@ -1355,7 +1361,7 @@ local function buildArtExtras2(c)
       if (fit and not bestFit) or (fit == bestFit and on > (bestOn or -1)) then best, bestOn, bestFit = b, on, fit end
     end
     if best then
-      M.sugH:SetText("Your next bounty"); M.sugH:Show(); M.sugV:Show(); M.sugBtn:Show()
+      M.sugH:SetText("Your next bounty"); M.sugH:Show(); M.sugV:Show(); M.sugBtn:SetShown(M.sugRoom ~= false); M.sugHit:SetShown(M.sugRoom == false)
       local lvl = E.BountyLevels and E:BountyLevels(best.name)
       M.sugV:SetText(("|cfffacc6b%s|r%s\n%d Outlaws online in range%s"):format(best.name, lvl and ("  (Lv " .. lvl .. ")") or "", bestOn or 0,
         bestFit and "" or "\n|cff8f8a80Nothing on the board fits your level yet.|r"))
@@ -1365,10 +1371,10 @@ local function buildArtExtras2(c)
         else ChatFrame_OpenChat(("/g Riding out for %s! Need a crew of Outlaws, whisper me for an invite."):format(best.name)) end
       end)
     elseif #w.board > 0 then
-      M.sugH:SetText("Your next bounty"); M.sugH:Show(); M.sugV:Show(); M.sugBtn:Hide()
+      M.sugH:SetText("Your next bounty"); M.sugH:Show(); M.sugV:Show(); M.sugBtn:Hide(); M.sugHit:Hide()
       M.sugV:SetText("|cff66dd66Every bounty cleared this week. Nice work!|r")
     else
-      M.sugH:Hide(); M.sugV:Hide(); M.sugBtn:Hide()
+      M.sugH:Hide(); M.sugV:Hide(); M.sugBtn:Hide(); M.sugHit:Hide()
     end
 
     -- 2: Location of the Week in the Wanted page's words (Easy, Medium, Hard)
@@ -1507,6 +1513,10 @@ local function buildArtExtras2(c)
     if joined then
       local days = math.max(0, math.floor((Now() - joined) / DAY))
       Wd.seenV:SetText(date("%b ", joined) .. tonumber(date("%d", joined)) .. ", " .. date("%Y", joined) .. "  |cff8f8a80\194\183  " .. days .. " day" .. (days == 1 and "" or "s") .. " an Outlaw|r")
+      -- the column ends at the rule before Notoriety
+      if (Wd.seenV:GetStringWidth() or 0) > ((panel:GetWidth() or 1600) - 24) * 0.15 - 28 then
+        Wd.seenV:SetText(date("%b ", joined) .. tonumber(date("%d", joined)) .. ", " .. date("%Y", joined) .. "  |cff8f8a80\194\183  " .. days .. " day" .. (days == 1 and "" or "s") .. "|r")
+      end
     end
 
     -- 17: alts by name
@@ -1545,6 +1555,11 @@ local function buildArtExtras2(c)
     local parts = {}
     for i = 1, math.min(4, #pr) do parts[#parts + 1] = ("%s %d/%d"):format(pr[i].name, pr[i].rank, pr[i].max) end
     M.profV:SetText(#parts > 0 and table.concat(parts, "  \194\183  ") or "|cff8f8a80None learned yet|r")
+    -- one line is all the card has room for: too long, and the highest skill they can reach goes
+    if #parts > 0 and (M.profV.GetUnboundedStringWidth and M.profV:GetUnboundedStringWidth() or M.profV:GetStringWidth() or 0) > (L2.sCols[2].w or 400) then
+      for i = 1, #parts do parts[i] = ("%s %d"):format(pr[i].name, pr[i].rank) end
+      M.profV:SetText(table.concat(parts, "  \194\183  "))
+    end
   end
 
   return { layout = layout, paint = paint }
@@ -2107,7 +2122,7 @@ function MySpecs.BuildArtPage(panel, x)
     local statW = math.floor((hw * 0.56 - sx) / 4)
     for i, st in ipairs(L2.stats) do
       local x0 = sx + (i - 1) * statW
-      st.icon:ClearAllPoints(); st.icon:SetPoint("TOPLEFT", L2.hero, "TOPLEFT", x0, -104)
+      st.icon:ClearAllPoints(); st.icon:SetPoint("TOPLEFT", L2.hero, "TOPLEFT", x0, -112)
       st.value:ClearAllPoints(); st.value:SetPoint("LEFT", st.icon, "RIGHT", 8, 0)
       st.label:ClearAllPoints(); st.label:SetPoint("TOPLEFT", st.icon, "TOPRIGHT", 8, -30); st.label:SetWidth(statW - 50)
     end
@@ -2271,6 +2286,14 @@ function MySpecs.BuildArtPage(panel, x)
         if hasTitle then fxw.tag:SetPoint("LEFT", fxw.title, "RIGHT", 10, 0) else fxw.tag:SetPoint("LEFT", Wd.name, "RIGHT", 12, -6) end
         fxw.tag:SetText(fx.tag and fx.tag ~= "" and ("[" .. fx.tag .. "]") or "")
         fxw.line:SetText(fx.line or "")
+        -- the day's cheers stand beside that line (or in its place), clear of the figures under it
+        if fxw.set.cheers then
+          local ch, has = fxw.set.cheers, (fx.line or "") ~= ""
+          ch:ClearAllPoints()
+          if has then ch:SetPoint("LEFT", fxw.line, "RIGHT", 22, 0) else ch:SetPoint("TOPLEFT", fxw.line, "TOPLEFT", 0, 0) end
+          ch:SetWordWrap(false)
+          ch:SetWidth(math.max(120, ((panel:GetWidth() or 1600) - 24) * 0.57 - 186 - 30 - (has and (fxw.line:GetStringWidth() or 0) + 22 or 0)))
+        end
       end
     end
     do   -- 2.05.00 toon flair: effects, notoriety skin, scene, mascot and the rest (UI/ToonFlair.lua)
@@ -2279,7 +2302,7 @@ function MySpecs.BuildArtPage(panel, x)
         local hero = Wd.portrait:GetParent()
         local fxw2 = Wd.name.fx
         local okT, eT = pcall(TF.Apply, TF, { host = hero, bg = hero, portrait = Wd.portrait, name = Wd.name, nameText = me, bar = Wd.notBar,
-          line = fxw2 and fxw2.line, statusPoint = { hero, "BOTTOMLEFT", "BOTTOMLEFT", 22, 6 }, mascotAnchor = { hero, "BOTTOMRIGHT", "BOTTOMRIGHT", -330, 8 },
+          line = fxw2 and fxw2.line, statusPoint = { hero, "BOTTOMLEFT", "BOTTOMLEFT", 24, 22 }, mascotAnchor = { hero, "BOTTOMRIGHT", "BOTTOMRIGHT", -330, 8 },
           posterPoint = { hero, "TOPRIGHT", -26, -12 }, posterW = 124, self = true, me = me, cover = panel })
         if not okT and not Wd.tfWarned then Wd.tfWarned = true; GuildOS:Print("My Toon flair: " .. tostring(eT)) end
       end

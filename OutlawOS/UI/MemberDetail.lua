@@ -2344,7 +2344,7 @@ local function populateArt(data)
         chip("Interface\\Icons\\INV_Misc_PocketWatch_02", state == "trial" and string.format(L["Trial: Day %d of %d"], math.min(since, days), days) or L["Trial"],
             state == "trial" and rem and string.format(L["%d days left"], rem) or (({ review = L["Ready to review"], approved = L["Approved"], denied = L["Denied"], left = L["Left the guild"] })[state] or ""))
         local sponsor = (trial.sponsor == nil or trial.sponsor == "" or trial.sponsor == TT.AUTO_SPONSOR) and L["No sponsor yet"] or trial.sponsor
-        chip("Interface\\Icons\\INV_Shield_06", L["Sponsor:"] .. " " .. sponsor, "")
+        chip("Interface\\Icons\\INV_Shield_06", (L["Sponsor:"]:gsub("%s*:%s*$", "")), sponsor)
     end
     -- Discord: the synced "joined the Discord" mark (this character's, else their main's)
     if E and E.DiscordOf then
@@ -2376,7 +2376,11 @@ local function populateArt(data)
     end
     for i = chipsUsed + 1, #f.chips do f.chips[i]:Hide() end
     local x, row = 0, 0
-    local limit = math.max(420, (f:GetWidth() or 1114) - 160 - 280)
+    local limit = math.max(420, (f:GetWidth() or 1114) - 160 - 420)
+    do   -- up to the buttons beside them, wherever those are
+        local bl, pr = f.thanks and f.thanks:GetLeft(), f.portrait:GetRight()
+        if bl and pr and bl > pr then limit = math.min(limit, math.max(300, bl - pr - 22 - 8)) end
+    end
     for i = 1, chipsUsed do
         local c = f.chips[i]
         if x > 0 and x + c:GetWidth() > limit then x, row = 0, row + 1 end
@@ -2558,6 +2562,8 @@ local function populateArt(data)
             out[#out + 1] = (l[3] or "") .. "\n|cffb9ab8e\226\128\148 " .. (l[2] or "?") .. (l[1] > 0 and (", " .. GuildOS:DateText(l[1])) or "") .. "|r"
         end
         f.notesT:SetText(#out > 0 and table.concat(out, "\n\n") or "|cffb9ab8e" .. L["No notes yet. Note adds one; only officers see them."] .. "|r")
+        -- their pet stands in the card's right corner: the notes end before it
+        f.notesT:SetWidth(math.max(160, (f.notes:GetWidth() or 521) - 44 - (f.pet and f.pet:IsShown() and 118 or 0)))
     end
     -- gear
     f.ilvl:SetText(L["Avg Item Level:"] .. " |cffe6c271" .. ((data.avgIlvl and data.avgIlvl > 0) and data.avgIlvl or "\226\128\148") .. "|r")

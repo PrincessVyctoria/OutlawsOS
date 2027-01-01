@@ -1,3 +1,10 @@
+## 3.00.41 (31 Dec 2026) — [Feature] Your companion wanders around the window
+
+- **Your companion explores OutlawOS.** It strolls along the tops of the panels, hops from one to the next, pokes a button, comes to see what your mouse is doing and says hello to a visiting pet. Birds and dragons glide, and pets with a shell take their time.
+- It never stops on top of text or a button, and never presses anything. Drag it somewhere and it stays there for a while. Click it to pet it, as always.
+- **Want it to stay put?** Settings > Companion wanders around. It also stays in its place in Low-Power Mode and Quiet Mode.
+- **Fixed: text on top of other text.** On My Toon: cheers over your bounty numbers, the days in the guild over Notoriety, and lines running out of Guild Renown and This Week. On member cards: Discord under the Thanks button, and officer notes under the pet.
+
 ## 3.00.40 (31 Dec 2026) — [Fix] The Movie Night vote follows the genre
 
 - **Changing this week's genre starts the vote over with the new genre's movies,** as long as nobody has voted yet. The old genre's list used to stay.

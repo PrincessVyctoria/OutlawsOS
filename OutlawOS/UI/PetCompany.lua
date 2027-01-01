@@ -62,12 +62,13 @@ function G:Stand()
     local W, H = w:GetWidth() or 0, w:GetHeight() or 0
     local s = P:DB().spot
     local x, y = (s and s.x or 0.94) * W, (s and s.y or 0.10) * H
-    local both = c and c:IsShown()
+    local both = c and c:IsShown() and not C.roam      -- one that wanders comes by when it likes
     self.left = x > W / 2
     if both then x = x + (self.left and -88 or 88) end
     f:ClearAllPoints(); f:SetPoint("CENTER", w, "BOTTOMLEFT", max(SIZE / 2, min(W - SIZE / 2, x)), max(SIZE / 2, min(H - SIZE / 2, y - 4)))
+    self.x, self.y = max(SIZE / 2, min(W - SIZE / 2, x)), max(4, max(SIZE / 2, min(H - SIZE / 2, y - 4)) - SIZE / 2 + 7)
     f.key = B.Sheet(f.info.e.id, f.info.e.lv, f.info.e.f); f.tex:SetTexture(MEDIA .. "pet_" .. f.key); f.tex.outfit = f.info.e.w
-    C.left = both and not self.left or nil      -- they look at each other
+    if not C.roam then C.left = both and not self.left or nil end      -- they look at each other
 end
 function G:GuestTick(el)
     self.acc = (self.acc or 0) + el
@@ -75,7 +76,7 @@ function G:GuestTick(el)
     self.acc = 0
     local f, t = self.v, clock()
     if not f.key then return end
-    local both = C.f and C.f:IsShown()
+    local both = C.f and C.f:IsShown() and not C.roam
     -- a hello when it arrives, and again now and then
     local u = t - (self.came or 0) - 1.2
     if both and u >= 0 and u % 45 < 0.06 and (not self.hi or t - self.hi > 5) then self.hi = t; self.hop = t; C.happy = C.t; C.last = C.t end
