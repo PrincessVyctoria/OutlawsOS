@@ -1002,6 +1002,28 @@ end
 
 local makePoll
 -- A vote nobody has voted in yet starts over with every submission of the genre (12 at most). True when it did.
+-- A start that is long past, for a genre the rotation has a coming date for: a slip (last week's date, or the wrong month
+-- or year). The rotation's date is taken.
+function MN.PinnedDate(p)
+    if not p.at or p.at > now() - DAY then return end
+    local _, idx, _, raw = MN.Rotation(p)
+    if not idx then return end
+    local _, pat, pn, pm = MN.ParsePlan(raw[idx])
+    if not pat or pat <= now() then return end
+    GuildOS:Print(string.format("Movie Night: %s is in the past, so %s starts on its date in the rotation: %s.", GuildOS:LocalDate("%b %d, %Y", p.at), p.genre, MN.DateSpan(pat, pn or 1)))
+    p.at, p.nights, p.multi = pat, pn or 1, pm
+end
+-- The genre changed while a vote runs: nobody has voted yet, so it starts over with the new genre's movies.
+function MN.VoteFollows()
+    local cur = MN.Get()
+    local p = MN.VotePoll(cur)
+    local g = trim(cur.genre)
+    local of = p and tostring(p.question):match("^Movie Night vote: (.+)$")
+    if not of or g == "" or trim((of:gsub("%s*%(top %d+ win.*$", ""))):lower() == g:lower() then return end
+    if select(2, MN.Tally(p)) > 0 then
+        GuildOS:Print("Movie Night: the vote that is open is still for another genre, and it has votes. Press End Vote, then Start Vote for " .. g .. ".")
+    else MN.RestartUnvoted(true) end
+end
 function MN.RestartUnvoted(loud)
     local cur = MN.Get()
     local P = GuildOS.Polls
@@ -1434,11 +1456,13 @@ function EKO:BuildMoviesSub(panel)
             add("Edit movie night", function()
                 local function save(t)
                     local p = MN.ParseEdit(t)
+                    MN.PinnedDate(p)
                     MN.Save(function(m)
                         m.genre, m.movie, m.at, m.subs, m.rotation = p.genre, p.movie, p.at, p.subs, p.rotation
                         m.nights = p.nights > 1 and p.nights or nil
                         m.multi = p.multi
                     end)
+                    MN.VoteFollows()
                 end
                 local Art = GuildOS.Art
                 if Art and Art.Active and Art.Active() and Art.Panel and Art.SetSerif then

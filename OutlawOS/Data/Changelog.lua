@@ -5,7 +5,7 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "3.00.39",
+    version = "3.00.40",
     text = [[- Fewer hitches: guild messages are read a little at a time, and My Toon opens faster.
 - New pets from eggs: a raccoon, a duck, an armadillo and a three-headed pup.
 - New: pet eggs from dungeon and raid bosses, traits, several of the same pet, weather, draft battles and a first lesson.

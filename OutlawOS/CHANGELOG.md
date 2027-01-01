@@ -1,3 +1,8 @@
+## 3.00.40 (31 Dec 2026) — [Fix] The Movie Night vote follows the genre
+
+- **Changing this week's genre starts the vote over with the new genre's movies,** as long as nobody has voted yet. The old genre's list used to stay.
+- **A start date in the past is corrected** to the genre's date in the rotation.
+
 ## 3.00.39 (31 Dec 2026) — [Fix] Marks go down right away when you open Pet Crates
 
 - **The Shop's balance updates with every Pet Crate you buy,** and with every outfit and home item. The Marks were always taken, but an open Shop behind the window kept showing the old number.
