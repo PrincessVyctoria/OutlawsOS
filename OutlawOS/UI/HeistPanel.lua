@@ -71,6 +71,14 @@ local VIEW = {}
 local SX, SY = 233, 176      -- where the corridor is on the page
 local ARCH = { 85, 218, 366, 512, 659, 793 }      -- the middle of its six arches
 local DOTS = { 317, 460, 603, 745, 887, 1029 }
+-- A name on one line, a little smaller when it is long
+local function snug(fs, size, wide)
+    local file, _, flags = fs:GetFont()
+    if not file then return end
+    fs:SetFont(file, size, flags or "")
+    local w = fs:GetStringWidth() or 0
+    if w > wide then fs:SetFont(file, max(10, floor(size * wide / w * 10) / 10), flags or "") end
+end
 VIEW.vault = { label = "The Vault", page = "vault", head = "left", build = function(v)
     for _, q in ipairs({ { 279, 372, 190 }, { 367, 405, 110 }, { 517, 405, 110 }, { 672, 405, 110 }, { 826, 405, 110 }, { 976, 405, 110 }, { 1066, 372, 190 } }) do G.Torch(v, q[1], q[2], q[3]) end
     v.cards = {}
@@ -78,7 +86,7 @@ VIEW.vault = { label = "The Vault", page = "vault", head = "left", build = funct
         local c = CreateFrame("Button", nil, v); c:SetSize(128, 184); at(c, v, SX + ARCH[i] - 64, 336); v.cards[i] = c
         c.glow = KU.glow(c, 280, 1, 0.72, 0.28, 0.6, "ARTWORK", 0); c.glow:SetPoint("CENTER", 0, -4)
         c.hl = KU.glow(c, 220, 0.55, 0.8, 1, 0.22, "HIGHLIGHT"); c.hl:SetPoint("CENTER", 0, -4)
-        c.r = G.Reel(c, i == 6 and 190 or 204, "ARTWORK", 2); c.name_, c.last = "door" .. i, G.REEL["door" .. i][2]
+        c.r = G.Reel(c, i == 6 and 190 or 204, "ARTWORK", 2); c.name_, c.last = "door" .. i, #G.REEL["door" .. i] - 4      -- its last picture, wide open (3.14.03: it read another number, and door 2 went shut again)
         c.foot = i == 6 and -15 or -11
         c.r:Set(c.name_, 1); c.r:Point("BOTTOM", 0, c.foot)
         c.flash = KU.glow(c, 330, 1, 0.9, 0.6, 1, "OVERLAY", 4); c.flash:SetPoint("CENTER", 0, -4); c.flash:SetAlpha(0)
@@ -145,8 +153,9 @@ VIEW.vault = { label = "The Vault", page = "vault", head = "left", build = funct
     for i, y in ipairs({ 220, 325, 431, 537 }) do
         local w = CreateFrame("Button", nil, v); w:SetSize(172, 102); at(w, v, 1128, y); v.who[i] = w
         w.p = UI_(w, "who1", 0, 0); w.i = UI_(w, "i_lock", 129, 1, "ARTWORK", 2); w.i:SetSize(36, 36)
-        w.n = NAR(w, 16, INK, "CENTER"); w.n:SetShadowOffset(0, 0); w.n:SetWidth(116); w.n:SetPoint("CENTER", w, "TOPLEFT", 82, -88)
-        w.r = NAR(w, 14, CREAM, "CENTER", "OUTLINE"); w.r:SetWidth(70); w.r:SetPoint("CENTER", w, "TOPLEFT", 143, -45)
+        local band = fill(w, 0.03, 0.05, 0.09, 0.86, "ARTWORK", 3); band:SetSize(152, 21); at(band, w, 6, 76)
+        w.n = NAR(w, 16, CREAM, "CENTER"); w.n:SetWordWrap(false); w.n:SetPoint("CENTER", w, "TOPLEFT", 82, -87)
+        w.r = NAR(w, 13, CREAM, "RIGHT", "OUTLINE"); w.r:SetPoint("TOPRIGHT", w, "TOPLEFT", 161, -40)
         w.ok = UI_(w, "tick", 8, 6, "OVERLAY", 2); w.g = KU.glow(w, 200, 0.4, 1, 0.5, 0.3, "BACKGROUND", 1); w.g:SetPoint("CENTER", -4, 0)
         local hl = KU.glow(w, 190, 1, 0.9, 0.6, 0.22, "HIGHLIGHT"); hl:SetPoint("CENTER", -4, 0)
         w:SetScript("OnClick", function() Panel:Show("crews") end); tip(w, function() return w.tip1, w.tip2 end)
@@ -203,7 +212,7 @@ end, refresh = function(v)
         local ro = q and q.r
         G.Pic(w.p, "who" .. (ro and FACE[ro] or i)); w.p:SetDesaturated(not k2); w.p:SetVertexColor(k2 and 1 or 0.45, k2 and 1 or 0.48, k2 and 1 or 0.58)
         w.i:SetShown(ro ~= nil and ro ~= 3); if ro then G.Pic(w.i, ICO[ro]) end
-        w.n:SetText(k2 and H:Called(k2) or "Open spot"); color(w.n, k2 and INK or { 0.74, 0.79, 0.88 }); w.r:SetText(ro and ({ "Lockpick", "Lookout", "Muscle", "Driver" })[ro] or "")
+        w.n:SetText(k2 and H:Called(k2) or "Open spot"); color(w.n, k2 and CREAM or { 0.66, 0.72, 0.82 }); snug(w.n, 16, 144); w.r:SetText(ro and ({ "Lockpick", "Lookout", "Muscle", "Driver" })[ro] or "")
         w.ready = k2 and day and H.JobCount(q.d[day]) > 0 or false; w.ok:SetShown(w.ready)
         w.tip1 = k2 and H:Called(k2) or c and c.name or "No crew yet"; w.tip2 = k2 and (ro and H.ROLES[ro].name .. ". " or "") .. (w.ready and "Ready today." or day and "No job yet today." or "") or "Click to see the crews."
     end

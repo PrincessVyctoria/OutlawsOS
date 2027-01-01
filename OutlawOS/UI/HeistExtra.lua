@@ -85,7 +85,10 @@ function Panel:Extra()
         local f = g.parts[g.kind]
         g.flame:Hide(); g.r:SetText(clockText())
         local l, go, act = S[g.kind].paint(f, g.arg)
+        g.l:ClearAllPoints(); g.l:SetPoint("CENTER", g.l:GetParent(), "TOPLEFT", g.flame:IsShown() and 222 or 190, -122)      -- in the middle of its plate
         g.title:SetText(type(S[g.kind].title) == "function" and S[g.kind].title(g.arg) or S[g.kind].title)
+        KU.font(g.title, 34, "serifBold"); local tw = g.title:GetStringWidth() or 0      -- a long title keeps clear of the scrolls beside it
+        if tw > 372 then KU.font(g.title, max(20, floor(34 * 372 / tw)), "serifBold") end
         g.l:SetText(l or ""); g.act = act; g.go.label:SetText(go or "CLOSE"); KU.font(g.go.label, #(go or "CLOSE") > 10 and 23 or 30, "serifBold")
         g.x:SetShown(act ~= nil)
         f.fresh = nil
@@ -143,9 +146,17 @@ end, paint = function(f, day)
     day = max(1, min(now_, day or now_)); f.day = day
     if not H.demo then H:LetterRead(day) end
     local t, ps = H:Letter(day)
-    f.t:SetText(t or ""); KU.font(f.t, #(t or "") > 330 and 15 or 17, "serif")
-    local h = f.t:GetStringHeight() or 0
-    f.s:ClearAllPoints(); at(f.s, f, 536, 168 + h + 12); f.ps:ClearAllPoints(); at(f.ps, f, 536, 168 + h + 40); f.ps:SetText(ps or "")
+    f.t:SetText(t or ""); f.ps:SetText(ps or "")
+    -- as large as the sheet has room for: a short letter is written large
+    local h, y
+    for _, z in ipairs({ 24, 22, 20, 18, 17, 16, 15 }) do
+        KU.font(f.t, z, "serif"); KU.font(f.ps, max(14, z - 3), "serif"); KU.font(f.s, max(20, z + 1), "serifBold")
+        h = f.t:GetStringHeight() or 0; y = 166 + h + 20
+        local low = y + 34 > 470      -- beside the seal
+        f.ps:SetWidth(low and 190 or 276); f.s:SetWidth(low and 200 or 276)
+        if y + 34 + (f.ps:GetStringHeight() or 0) < (low and 610 or 500) then break end
+    end
+    f.s:ClearAllPoints(); at(f.s, f, 536, y); f.ps:ClearAllPoints(); at(f.ps, f, 536, y + 34)
     f.was:SetShown(day > 1); f.nxt:SetShown(day < now_)
     return "Day " .. day
 end, live = function(f, t) f.g:SetAlpha(0.28 + 0.07 * sin(t * 1.5)) end }
@@ -364,7 +375,7 @@ S.wanted = { title = "WANTED", build = function(f)
     f.n = clear(txt(f.w, 23, "serifBold", INK, "CENTER")); f.n:SetWidth(310); f.n:SetPoint("TOP", -2, -414)
     f.k = clear(NAR(f.w, 14, BROWN, "CENTER")); f.k:SetWidth(310); f.k:SetPoint("TOP", -2, -440)
     f.c = clear(words(f.w, 15, 296, INK, "CENTER")); f.c:SetSpacing(1); f.c:SetPoint("TOP", -2, -460); f.r = clear(txt(f.w, 15, "serifBold", { 0.50, 0.10, 0.06 }, "CENTER")); f.r:SetPoint("TOP", -2, -502)
-    spot(f, 290, 360, 160, 40, function() f.i = f.i + 1; Panel:Extra() end, "join", "ANOTHER CRIME", 15)
+    spot(f, 290, 360, 160, 40, function() f.i = f.i + 1; Panel:Extra() end, "join", "NEW CRIME", 15)
     spot(f, 894, 360, 160, 40, function() if Screenshot then Screenshot() end end, "join", "SCREENSHOT", 15)
 end, paint = function(f)
     scene("room2", 0.5)
@@ -400,8 +411,8 @@ S.road = { title = "THE ROAD HOME", build = function(f)
         return s
     end
     f.w = CreateFrame("Frame", nil, f); f.w:SetSize(90, 110); f.w:EnableMouse(true); f.war = G.Reel(f.w, 110, "ARTWORK", 3); f.war:Point("CENTER", f.w, "CENTER"); tip(f.w, function() return "Warden Hoarfrost", "One boot, and very cross. The hotter it is, the closer he gets." end)
-    dark(f, 74, 640, 440, 44, 0.75); f.t = NAR(f, 16, CREAM, "CENTER"); f.t:SetWidth(420); at(f.t, f, 84, 652)
-    f.h = words(f, 19, 620, CREAM, "CENTER"); at(f.h, f, 362, 196)
+    dark(f, 412, 158, 520, 36, 0.72); f.t = NAR(f, 17, CREAM, "CENTER"); f.t:SetWidth(500); at(f.t, f, 422, 167)
+    f.h = words(f, 19, 620, CREAM, "CENTER"); at(f.h, f, 362, 204)
 end, paint = function(f)
     scene("road2")
     local l, me_ = H:Sleds(), H:Key()
@@ -420,16 +431,20 @@ end, paint = function(f)
     f.h:SetText(H:Closed() and "Home! And the Warden is having soup." or ""); f.t:SetText(H:Closed() and home .. " sleds made it all the way home." or "Jobs on Jan 17 and 18 move your sled. " .. home .. " home so far.")
     return "Heat " .. H:Heat() .. "%"
 end, live = function(f, t, el)
+    local mine
     for _, s in ipairs(f.s) do
         if s:IsShown() then
             s.at = s.at + (s.to - s.at) * min(1, el * 1.1)
-            local x, y, k, back = road(s.at); k = k * (s.me and 1.15 or 0.9)
+            local x, y, k, back = road(0.06 + 0.94 * s.at); k = s.me and max(0.52, k * 1.2) or k * 0.9      -- they wait a little way from the gate: that is where he stands
+            if s.me then mine = 0.06 + 0.94 * s.at end
             s:SetSize(78 * k, 63 * k); s:ClearAllPoints(); s:SetPoint("CENTER", f, "TOPLEFT", x + s.k * 46 * k, -(y - 14 * k + s.k * 26 * k + 1.5 * sin(t * 8 + s.k * 9)))
             if s.back ~= back then s.back = back; local a = G.ART.sled2; s.t:SetTexCoord(back and a[3] or a[2], back and a[2] or a[3], a[4], a[5]) end
         end
     end
     f.at = f.at + (f.to - f.at) * min(1, el * 1.1)
-    local x, y, k = road(f.at); f.w:ClearAllPoints(); f.w:SetPoint("CENTER", f, "TOPLEFT", x - 20 * k, -(y - 40 * k)); f.war:Size(130 * k); f.war:Set("warden", H:Closed() and 15 or 1 + floor(t * 3) % 2, true)
+    local spot_ = f.at
+    if mine and math.abs(spot_ - mine) < 0.06 then spot_ = max(0, mine - 0.06) end      -- right behind your sled, not on top of it
+    local x, y, k = road(spot_); f.w:ClearAllPoints(); f.w:SetPoint("CENTER", f, "TOPLEFT", x - 20 * k, -(y - 40 * k)); f.war:Size(130 * k); f.war:Set("warden", H:Closed() and 15 or 1 + floor(t * 3) % 2, true)
 end }
 
 ----------------------------------------------------------------------

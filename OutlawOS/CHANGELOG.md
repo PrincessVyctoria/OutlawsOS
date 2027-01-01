@@ -1,3 +1,12 @@
+## 3.14.03 (1 Jan 2027) — [Bugfix] The Great Heist, tidied up before it starts
+
+- **Door 2 stays open.** The Guard Hall said "Open" but its door had swung shut again.
+- **Your crew:** names sit on a dark band and stay on one line, however long.
+- **The Road Home:** the Warden no longer stands on top of your sled, your sled is easier to spot, and the line of text moved up into the sky.
+- **The Warden's letters** are written larger, and a long title keeps clear of its frame. A few labels that were tight or off center fit now.
+- **The Calendar tab** has an icon, like the tabs beside it.
+- **Movie Night:** officers get a warning when the date they save has already passed.
+
 ## 3.14.02 (1 Jan 2027) — [Improvement] Festivals without pets in the way
 
 - **Pets stay off the festival pages.** Your companion and visiting pets no longer walk through The Great Heist or any other festival. They come back on every other page.

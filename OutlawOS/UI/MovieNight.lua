@@ -1463,6 +1463,8 @@ function EKO:BuildMoviesSub(panel)
                         m.multi = p.multi
                     end)
                     MN.VoteFollows()
+                    local at = tonumber(MN.Get().at)
+                    if at and at < GetServerTime() - 86400 then GuildOS:Print("|cffff8060Movie Night: that date has already passed|r (" .. date("%B %d, %Y", at) .. "). Check the month and the year under Edit Movie Night.") end
                 end
                 local Art = GuildOS.Art
                 if Art and Art.Active and Art.Active() and Art.Panel and Art.SetSerif then
