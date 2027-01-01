@@ -587,10 +587,13 @@ function OE:ProblemReports()
 end
 
 -- Each section is built in its own pcall: one that fails leaves the others, and the error is kept for /outlawos errors.
-OE.SECTIONS = { "roster", "leave", "trials", "rosterlog", "notes", "polls", "bulletin", "gazette", "showcase", "bank", "motd", "marks", "finds", "problems", "people" }
+OE.SECTIONS = { "roster", "leave", "trials", "rosterlog", "notes", "polls", "bulletin", "gazette", "showcase", "bank", "motd", "marks", "finds", "problems", "people", "heist" }
 OE.BUILDERS = { roster = "Roster", leave = "Leave", trials = "Trials", rosterlog = "RosterLog", notes = "OfficerNotes",
-    polls = "Polls", bulletin = "Bulletin", gazette = "Gazette", showcase = "Showcase", bank = "Bank", motd = "Motd", marks = "MarksBalances", finds = "Finds", problems = "ProblemReports", people = "People" }
+    polls = "Polls", bulletin = "Bulletin", gazette = "Gazette", showcase = "Showcase", bank = "Bank", motd = "Motd", marks = "MarksBalances", finds = "Finds", problems = "ProblemReports", people = "People", heist = "HeistNow" }
 OE.ALWAYS = { roster = true, problems = true, people = true }   -- the ones that decide for themselves
+
+-- The Great Heist for the website: how far the guild is, nobody's name.
+function OE:HeistNow() local H = GuildOS.Heist; return H and H.Public and H:Public() or nil end
 
 function OE:Build()
     local guild, _, _, realm = GetGuildInfo and GetGuildInfo("player")

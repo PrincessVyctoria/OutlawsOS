@@ -88,7 +88,7 @@ end
 ----------------------------------------------------------------------
 function H:Data()
     local s = self:Store()
-    s.p, s.doors, s.fin, s.got, s.own = s.p or {}, s.doors or {}, s.fin or {}, s.got or {}, s.own or {}
+    s.p, s.doors, s.fin, s.got, s.own, s.x = s.p or {}, s.doors or {}, s.fin or {}, s.got or {}, s.own or {}, s.x or {}
     return s
 end
 -- What was worked out from it (the crews, their points, the total), until something changes.
@@ -98,9 +98,10 @@ local function kept(what, fn)
     local p = H:Data().p
     if memo.of ~= p then memo = { of = p } end
     local v = memo[what]
-    if v == nil then v = fn(); memo[what] = v end
+    if v == nil and fn then v = fn(); memo[what] = v end
     return v
 end
+H.Kept = kept
 local num = H.Num
 local function bits(a, b) local r, p = 0, 1; for _ = 1, 3 do if a % 2 == 1 or b % 2 == 1 then r = r + p end a, b, p = floor(a / 2), floor(b / 2), p * 2 end return r end
 local function jobs(n) n = (n or 0) % 8; return n % 2 + floor(n / 2) % 2 + floor(n / 4) % 2 end
@@ -145,6 +146,34 @@ local function takeFin(k, x)
     return any
 end
 H._takeP, H._takeFin = takeP, takeFin
+-- The extras of a player (Modules/HeistExtra.lua): b[game] = { day, that day's best, best of all } (less is better), and,
+-- whatever was chosen last, the crew's crest (em, co) and who they think the traitor is (tv).
+local function takeX(k, x)
+    if not key(k) or type(x) ~= "table" then return false end
+    local s, t = H:Data(), H:Now()
+    local o, any = s.x[k] or { b = {} }, false
+    for g, b in pairs(type(x.b) == "table" and x.b or {}) do
+        g = num(g)
+        if g and H.ROLES[g] and type(b) == "table" then
+            local d, v, best = num(b[1]), num(b[2]), num(b[3])
+            if d and v and best and d == floor(d) and v == floor(v) and best == floor(best) and d >= 1 and d <= H.DAYS and t >= H:DayStart(d) - H.SKEW and best >= 1 and v >= best and v < 100000 then
+                local was = o.b[g]
+                local n = was and { was[1], was[2], was[3] } or { d, v, best }
+                if d > n[1] then n[1], n[2] = d, v elseif d == n[1] then n[2] = min(n[2], v) end
+                n[3] = min(n[3], best)
+                if not was or was[1] ~= n[1] or was[2] ~= n[2] or was[3] ~= n[3] then o.b[g] = n; any = true end
+            end
+        end
+    end
+    local v = num(x.v) or 0
+    if v > (o.v or 0) and v <= t + 600 then
+        local function pick(n, top) n = num(n); return n and n == floor(n) and n >= 1 and n <= top and n or nil end
+        o.v, o.em, o.co, o.tv, any = v, pick(x.em, 10), pick(x.co, 8), pick(x.tv, 4), true
+    end
+    if any then s.x[k] = o end
+    return any
+end
+H._takeX = takeX
 
 -- Invitations that came while I was away, each told once.
 function H:ToldInvites()
@@ -160,6 +189,15 @@ end
 local HEAPS = 24
 local function sum(t, h) for i = 1, #t do h = (h * 31 + t:byte(i)) % 2147483629 end return h end
 local function heapOf(k) return sum(k, 7) % HEAPS + 1 end
+-- The extras have four heaps of their own, after the doors'.
+local XH = 4
+local function xheapOf(k) return HEAPS + 2 + sum(k, 11) % XH end
+local function sumOfX(k, x)
+    local l = { k }
+    for g = 1, 4 do local b = x.b and x.b[g]; l[#l + 1] = type(b) == "table" and table.concat({ tostring(b[1]), tostring(b[2]), tostring(b[3]) }, ",") or "" end
+    for _, n in ipairs({ "v", "em", "co", "tv" }) do l[#l + 1] = tostring(x[n]) end
+    return sum(table.concat(l, "|"), 5)
+end
 local function sumOf(k, p, f)
     local l = { k }
     if p then
@@ -176,6 +214,8 @@ function H:Sums()
     for k, p in pairs(s.p) do local h = heapOf(k); out[h] = (out[h] + sumOf(k, p, s.fin[k])) % 2147483629 end
     for k, f in pairs(s.fin) do if not s.p[k] then local h = heapOf(k); out[h] = (out[h] + sumOf(k, nil, f)) % 2147483629 end end
     for i = 1, 5 do out[HEAPS + 1] = sum(tostring(s.doors[i]), out[HEAPS + 1] + i) end
+    for i = 1, XH do out[HEAPS + 1 + i] = 0 end
+    for k, x in pairs(s.x) do local h = xheapOf(k); out[h] = (out[h] + sumOfX(k, x)) % 2147483629 end
     return out
 end
 -- What is in these heaps (set[i] = true), with the names.
@@ -185,6 +225,7 @@ function H:Part(set)
     for k in pairs(s.p) do if set[heapOf(k)] then put(k) end end
     for k in pairs(s.fin) do if set[heapOf(k)] then put(k) end end
     if set[HEAPS + 1] then o.o = s.doors end
+    for k, x in pairs(s.x) do if set[xheapOf(k)] then o.x = o.x or {}; o.x[k], o.n[k] = x, s.names[k] end end
     return o
 end
 local askAt, heardAt, lastPart = nil, -1, -1000
@@ -202,6 +243,7 @@ local function answer(d)
         if H.demo or heardAt >= at or clock() - lastPart < 20 then return end
         local mine, set, any = H:Sums(), {}, false
         for i = 1, HEAPS + 1 do if mine[i] ~= num(theirs[i]) then set[i] = true; any = true end end      -- also one I have nothing in: then theirs comes back
+        for i = HEAPS + 2, HEAPS + 1 + XH do if theirs[i] ~= nil and mine[i] ~= num(theirs[i]) then set[i] = true; any = true end end      -- an older version has none of these
         if not any then return end
         lastPart = clock()
         H:Publish("part", { x = H:Part(set), h = set, to = d.k })
@@ -226,6 +268,8 @@ local function takePart(d)
         end
         for k in pairs(s.p) do look(k) end
         for k in pairs(s.fin) do if not s.p[k] then look(k) end end
+        local xx = type(x.x) == "table" and x.x or {}
+        for k, v in pairs(s.x) do if set[xheapOf(k)] and (type(xx[k]) ~= "table" or sumOfX(k, v) ~= sumOfX(k, xx[k])) then o.x = o.x or {}; o.x[k], o.n[k] = v, s.names[k]; more = true end end
         for i = 1, 5 do if set[HEAPS + 1] and s.doors[i] ~= (type(x.o) == "table" and x.o[i] or nil) then o.o = s.doors; more = true end end
         if more then GuildOS.Compat.After(1 + math.random() * 2, function() if not H.demo then H:Publish("part", { x = o, h = set, back = true }) end end) end
     end
@@ -234,11 +278,12 @@ end
 
 function H:extEveryone(set) for k in pairs(self:Data().p) do set[k] = true end end
 function H:extHasData() return next(self:Data().p) ~= nil end
-function H:extSnapshot() local s = self:Data(); return { p = s.p, fin = s.fin, o = s.doors } end
+function H:extSnapshot() local s = self:Data(); return { p = s.p, fin = s.fin, o = s.doors, x = s.x } end
 function H:extTakeSnapshot(x)
     local any = false
     for k, p in pairs(type(x.p) == "table" and x.p or {}) do any = takeP(k, p) or any end
     for k, f in pairs(type(x.fin) == "table" and x.fin or {}) do any = takeFin(k, f) or any end
+    for k, v in pairs(type(x.x) == "table" and x.x or {}) do any = takeX(k, v) or any end
     local s = self:Data()
     for i, at in pairs(type(x.o) == "table" and x.o or {}) do
         i, at = num(i), num(at)
@@ -250,11 +295,12 @@ end
 function H:onAct(act, d, sender)
     if act == "ask" then answer(d) return false end
     if act == "part" then return takePart(d) end
-    if act ~= "p" and act ~= "go" then return false end
+    if act ~= "p" and act ~= "go" and act ~= "x" then return false end
     local k = famOf(sender)
     if not k or d.k ~= k then return false end
     if d.fn then self._take.name(k, d.fn, d.fc) end
     if act == "go" then return takeFin(k, d.x) end
+    if act == "x" then return takeX(k, d.x) end
     local was = self:Data().p[k]
     local hadMe = was and was.iv and self:Invited(was)
     local any = takeP(k, d.x)
@@ -276,6 +322,29 @@ function H:Send(soon)
         local p = H:Data().p[k]
         if p then H:Publish("p", { k = k, x = p, fn = mainName(k) or H.Me(), fc = H.MyClass() }) end
     end)
+end
+
+local sendX
+function H:SendX()
+    if self.demo or sendX then return end
+    sendX = true
+    GuildOS.Compat.After(5, function()
+        sendX = nil
+        if H.demo then return end
+        local k = H:Key()
+        local x = H:Data().x[k]
+        if x then H:Publish("x", { k = k, x = x, fn = mainName(k) or H.Me(), fc = H.MyClass() }) end
+    end)
+end
+-- Changes my extras. chosen: it was something I picked, so the newest counts.
+function H:TouchX(fn, chosen)
+    local s, k = self:Data(), self:Key()
+    local x = s.x[k] or { b = {} }
+    s.x[k] = x
+    fn(x)
+    if chosen then x.v = max(self:Now(), (x.v or 0) + 1) end
+    self._take.name(k, mainName(k) or self.Me(), self.MyClass())
+    self:SendX(); self:Changed()
 end
 
 ----------------------------------------------------------------------
@@ -319,14 +388,38 @@ function H:Jobs()
     local own = self:Own()
     local done, out = (p.d[d] or 0) % 8, {}
     out[1] = { "game", 1, self.ROLES[p.r].game, done % 2, done % 2 == 1 }
+    local day_ = {}
+    for i = 1, 2 do local pool = self.JOBS[p.r][i]; day_[i] = pool[(d + p.r + i) % #pool + 1] end
+    if own.sw and day_[own.sw] then day_[own.sw] = self:Other(p.r, own.sw, day_[own.sw], day_[3 - own.sw]) end
     for i = 1, 2 do
-        local pool = self.JOBS[p.r][i]
-        local j = pool[(d + p.r + i) % #pool + 1]
+        local j = day_[i]
         local on = floor(done / 2 ^ i) % 2 == 1
         out[i + 1] = { j[1], j[2], j[3], on and j[2] or min(j[2], own.n[j[1]] or 0), on }
     end
     return out
 end
+-- Once a day one of the two can be traded for another from the same list: never the same thing twice.
+function H:Other(r, i, was, beside)
+    local pool, at_ = self.JOBS[r][i], 1
+    for n, j in ipairs(pool) do if j == was then at_ = n end end
+    for n = 1, #pool - 1 do local j = pool[(at_ + n - 1) % #pool + 1]; if j[1] ~= beside[1] then return j end end
+    return pool[at_ % #pool + 1]
+end
+function H:MaySwap(i)      -- i: 2 or 3, as they are listed
+    local j = (i == 2 or i == 3) and self:Jobs()[i]
+    return j and not j[5] and self:Own().sw == nil or false
+end
+function H:Swap(i)
+    if not self:MaySwap(i) then return false, self:Own().sw and "You already swapped a job today." or "That one can't be swapped." end
+    self:Own().sw = i - 1
+    local j = self:Jobs()[i]
+    self:Note(j[1], 0)      -- perhaps it is done already
+    self:Changed()
+    return true, "Swapped. Your new job: " .. j[3] .. "."
+end
+-- What a job is worth that day. On one day, the same for everybody and not told before, the mini-game pays triple.
+H.GOLD_DAY = 10
+function H:JobPts(i, d) return self.JOB_PTS * (i == 1 and (d or self:Day()) == self.GOLD_DAY and 3 or 1) end
 -- What I did today, counted here.
 function H:Own()
     local s, d = self:Data(), self:Day()
@@ -348,7 +441,7 @@ function H:Note(ev, n)
     for i, j in ipairs(self:Jobs()) do
         if not j[5] and j[1] == ev and (o.n[ev] or 0) >= j[2] then
             done = bits(done, 2 ^ (i - 1))
-            GuildOS:Print("|cffffd200The Great Heist:|r job done: " .. j[3] .. ". +" .. self.JOB_PTS .. " for the vault.")
+            GuildOS:Print("|cffffd200The Great Heist:|r job done: " .. j[3] .. ". +" .. self:JobPts(i, d) * self:Boost(self:Key(), d, true) .. " for the vault.")
             if jobs(done) == 3 then GuildOS:Print("|cffffd200The Great Heist:|r all three jobs done for today. Nice work, " .. self.ROLES[p.r].name .. "!") end
             if self.onJob then pcall(self.onJob, i) end
         end
@@ -385,9 +478,17 @@ function H:CrewPoints(c) return kept(c, function() return self:_CrewPoints(c) en
 function H:_CrewPoints(c)
     local n = 0
     for _, k in ipairs(c.who) do for d in pairs(self:Data().p[k].d) do n = n + self:Points(k, d) end end
-    for d = 1, self.DAYS do if self:CrewDay(c, d) then n = n + self.CREW_PTS * #c.who end end
+    for d = 1, self.DAYS do n = n + self:CrewBonus(c, d) end
     return n
 end
+-- All four roles in one crew: a bit more on every day on which everybody did a job.
+H.FULL_PTS = 20
+function H:FullCrew(c)
+    local has, n = {}, 0
+    for _, k in ipairs(c.who) do local r = (self:Data().p[k] or {}).r; if r and not has[r] then has[r] = true; n = n + 1 end end
+    return n == 4, has
+end
+function H:CrewBonus(c, d) return self:CrewDay(c, d) and self.CREW_PTS * #c.who + (kept("full" .. c.id, function() return (self:FullCrew(c)) end) and self.FULL_PTS or 0) or 0 end
 function H:MyCrew() local k = self:Key(); for _, c in ipairs(self:Crews()) do for _, w in ipairs(c.who) do if w == k then return c end end end end
 function H:Invited(p) local k = self:Key(); for _, n in ipairs(p and p.iv or {}) do if n == k then return true end end return false end
 function H:MayJoin(c)
@@ -446,12 +547,30 @@ end
 ----------------------------------------------------------------------
 -- The doors
 ----------------------------------------------------------------------
-function H:Points(k, d) local v = (self:Data().p[k] or { d = {} }).d[d] or 0; return jobs(v) * self.JOB_PTS + floor(v / 8) end
+-- Whoever starts late (the first job on day six or after) counts double on their first two days of jobs. first: also when that
+-- job is only just being done.
+H.LATE = 6
+function H:Boost(k, d, first)
+    local p = self:Data().p[k]
+    if not p then return 1 end
+    -- the first two days of jobs, as one number
+    local q = not first and kept("two" .. k, nil)
+    if not q then
+        local a, b = 0, 0
+        for i = 1, self.DAYS do if jobs(p.d[i]) > 0 or (first and i == d) then if a == 0 then a = i else b = i break end end end
+        q = a * 100 + b
+        if not first then memo["two" .. k] = q end
+    end
+    local a = floor(q / 100)
+    return a >= self.LATE and (d == a or d == q % 100) and 2 or 1
+end
+function H:Worth(v, d) return jobs(v) * self.JOB_PTS + (v % 2 == 1 and self:JobPts(1, d) - self.JOB_PTS or 0) + floor(v / 8) end
+function H:Points(k, d) local v = (self:Data().p[k] or { d = {} }).d[d] or 0; return v == 0 and 0 or self:Worth(v, d) * self:Boost(k, d) end
 function H:Total(from, to) return kept(from * 100 + to, function() return self:_Total(from, to) end) end
 function H:_Total(from, to)
     local s, n = self:Data(), 0
-    for _, p in pairs(s.p) do for d, v in pairs(p.d) do if d >= from and d <= to then n = n + jobs(v) * self.JOB_PTS + floor(v / 8) end end end
-    for _, c in ipairs(self:Crews()) do for d = from, to do if self:CrewDay(c, d) then n = n + self.CREW_PTS * #c.who end end end
+    for k, p in pairs(s.p) do for d in pairs(p.d) do if d >= from and d <= to then n = n + self:Points(k, d) end end end
+    for _, c in ipairs(self:Crews()) do for d = from, to do n = n + self:CrewBonus(c, d) end end
     return n
 end
 function H:DoorOpen(i)
@@ -663,6 +782,7 @@ function H:loginHint()
 end
 H.slashExtra = {
     report = function()
+        if H.Report then H:Report() return end
         local st, L = H:FinState(), {}
         L[1] = "**The Great Heist**"
         local n, days = 0, 0
@@ -682,15 +802,16 @@ H.previewOrder = { "plan", "break", "muster", "locks", "warden", "vault", "getaw
 H.previews = { plan = H.SHOW_FROM + 3600 * 15, ["break"] = H.SHOW_FROM + 86400 * 7 + 3600 * 18, muster = H.FINALE_AT - 120, locks = H.FINALE_AT + 50, warden = H.FINALE_AT + 302, vault = H.FINALE_AT + 541,
     getaway = H.SHOW_FROM + 86400 * 13 + 3600 * 15, closed = H.CLOSE_AT + 3600 * 12 }
 function H:demoSeed(d, k, n, i, mk, today)
-    d.p, d.doors, d.fin, d.got, d.own = d.p or {}, d.doors or {}, d.fin or {}, d.got or {}, d.own or {}
+    d.p, d.doors, d.fin, d.got, d.own, d.x = d.p or {}, d.doors or {}, d.fin or {}, d.got or {}, d.own or {}, d.x or {}
     local days = {}
     for s = 1, today do if (i + s) % 5 ~= 0 then days[s] = ((i + s) % 3 == 0 and 7 or 3) + 8 * ((i * 7 + s * 5) % 31) end end
     d.p[k] = { r = (i - 1) % 4 + 1, rt = self.SHOW_FROM + 3600 * i, d = days, v = self.SHOW_FROM + 3600 * i }
     self.demoFirst = i == 1 and k or self.demoFirst
     if i <= 3 then d.p[k].c, d.p[k].ct = self.demoFirst, self.SHOW_FROM + i; if i == 1 then d.p[k].cn = "The Cold Hands" end
-    elseif i <= 5 then self.demoB = i == 4 and k or self.demoB; d.p[k].c, d.p[k].ct = self.demoB, self.SHOW_FROM + i; if i == 4 then d.p[k].cn = "The Brass Keys" end end
+    elseif i <= 7 then self.demoB = i == 4 and k or self.demoB; d.p[k].c, d.p[k].ct = self.demoB, self.SHOW_FROM + i; if i == 4 then d.p[k].cn = "The Brass Keys" end end
     if self:Now() >= self.FINALE_AT - 300 then d.fin[k] = { r = d.p[k].r, l = self:Now() > self.FINALE_AT + 200 and 3 or i % 2, w = self:Now() > self.FINALE_AT + 500 and 260 or 0 } end
     if not d.p[mk] and today > 1 then d.p[mk] = { r = 1, rt = self.SHOW_FROM + 99, d = { [1] = 7 + 80, [2] = 3 + 40 }, v = self.SHOW_FROM + 99, c = self.demoFirst, ct = self.SHOW_FROM + 9 } end
+    if self.demoExtra then self:demoExtra(d, k, i, mk, today) end
     for j = 1, 5 do if today >= self.DOORS[j].from + 1 then d.doors[j] = self:DayStart(self.DOORS[j].from) + 72000 end end
 end
 
@@ -700,6 +821,7 @@ if T and T.Register then
         for r = 1, 4 do for i = 1, 2 do for _, j in ipairs(H.JOBS[r][i]) do if type(j[2]) ~= "number" or not j[3] then return false, "job " .. r end end end end
         if #H.TIPS ~= H.DAYS then return false, "tips" end
         for _, t in ipairs(H.TIPS) do if not H.EXTRA[t] then return false, "tip " .. t end end
+        if H:Worth(7 + 80, 1) ~= 40 or H:Worth(3, H.GOLD_DAY) ~= 40 then return false, "worth" end
         if bits(5, 3) ~= 7 or bits(4, 1) ~= 5 or jobs(7 + 80) ~= 3 or jobs(8) ~= 0 then return false, "bits" end
         return true
     end)

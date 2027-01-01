@@ -82,7 +82,7 @@ VIEW.vault = { label = "The Vault", page = "vault", head = "left", build = funct
         c.foot = i == 6 and -15 or -11
         c.r:Set(c.name_, 1); c.r:Point("BOTTOM", 0, c.foot)
         c.flash = KU.glow(c, 330, 1, 0.9, 0.6, 1, "OVERLAY", 4); c.flash:SetPoint("CENTER", 0, -4); c.flash:SetAlpha(0)
-        c:SetScript("OnClick", function() Panel:Show("score") end)
+        c:SetScript("OnClick", function() if c.isOpen and Panel.Open then Panel:Open("room", i) else Panel:Show("score") end end)
         tip(c, function() return "Door " .. i .. ": " .. D.name, "For everybody on the job: " .. D.gift .. ".", c.why end)
         G.Live(c, function(t, el)
             if c.u then      -- it opens: it shakes, the light comes through, and it swings
@@ -165,7 +165,7 @@ end, refresh = function(v)
         if not c.u then c.r:Set(c.name_, open and c.last or 1) end
         local dim = open and 1 or c.isNow and 1 or 0.70
         c.r:Color(dim, dim, min(1, dim * 1.12)); if not open and not c.isNow then c.glow:SetAlpha(0) end
-        v.open[i]:SetShown(open); c.why = open and "It's open. Your share is under The Big Score." or nil
+        v.open[i]:SetShown(open); c.why = open and "It's open. Click to look inside." or nil
         if open then part = 1
         elseif i == 6 then
             c.why = "The Big Score: " .. KU.serverDay(H, H.FINALE_DAY) .. ", " .. GuildOS:BothTimes(H.FINALE_AT)
@@ -229,6 +229,7 @@ VIEW.jobs = { label = "My Jobs", page = "plain", head = "jobs", build = function
         end)
         v.pick[i] = c
     end
+    spot(v.pick, 992, 92, 236, 38, function() Panel:Open("quiz") end, "big", "NOT SURE? ASK ME", 16)
     spot(v.pick, 1248, 88, 46, 46, function() if H:Mine().r then v.change = nil; Panel:Refresh() else Panel:Show("vault") end end)
     -- the day
     local d = CreateFrame("Frame", nil, v); d:SetAllPoints(); v.day = d
@@ -244,6 +245,7 @@ VIEW.jobs = { label = "My Jobs", page = "plain", head = "jobs", build = function
         r.on, r.off = UI_(r, "tick", 22, 24, "ARTWORK", 2), UI_(r, "chkoff", 30, 30, "ARTWORK", 2)
         r.t = txt(r, 21, "serif", CREAM); r.t:SetWidth(330); r.t:SetWordWrap(true); at(r.t, r, 78, 16); r.n = NAR(r, 17, TAN); at(r.n, r, 78, 48)
         r.c = UI_(r, "coins", 440, 26, "ARTWORK", 2); r.p = NAR(r, 19, GOLD); at(r.p, r, 478, 33); r.p:SetText("+" .. H.JOB_PTS)
+        if i > 1 then r.t:SetWidth(282); r.sw = spot(r, 364, 27, 66, 30, function() did(H:Swap(i)) end, "join", "SWAP", 14); tip(r.sw, function() return "Swap this job", "Get another one instead. Once a day." end) end
         r.fl = KU.glow(r, 10, 0.5, 1, 0.5, 0.18, "ARTWORK", 3); r.fl:SetPoint("TOPLEFT", -10, 10); r.fl:SetPoint("BOTTOMRIGHT", 10, -10); r.fl:SetAlpha(0)
     end
     v.play = spot(v.rows[1], 420, 22, 104, 42, function() Panel:PlayGame() end, "join", "PLAY", 20)
@@ -264,7 +266,7 @@ VIEW.jobs = { label = "My Jobs", page = "plain", head = "jobs", build = function
     -- the game itself takes the whole page; it is made when it is first played
     function v.Game()
         if v.g then return v.g end
-        v.g = G.New(v); at(v.g, v, 0, 0); v.g:SetFrameLevel(v:GetFrameLevel() + 30); v.g:Hide()
+        v.g = G.New(v, true); at(v.g, v, 0, 0); v.g:SetFrameLevel(v:GetFrameLevel() + 30); v.g:Hide()
         v.g.onBack = function() v.g:Hide(); Panel:Refresh() end
         return v.g
     end
@@ -282,12 +284,13 @@ end, refresh = function(v)
         local j = js[i]; r:SetShown(j ~= nil)
         if j then
             r.on:SetShown(j[5]); r.off:SetShown(not j[5]); r.t:SetText(j[3]); r.n:SetText(j[5] and "|cff80e680Done|r" or i == 1 and "As many tries as you need" or j[4] .. " / " .. j[2]); r.fl:SetAlpha(j[5] and 0.16 or 0)
-            r.c:SetShown(i > 1); r.p:SetShown(i > 1)
+            r.c:SetShown(i > 1); r.p:SetShown(i > 1); r.p:SetText("+" .. H:JobPts(i, day) * H:Boost(H:Key(), day or 1, true)); if r.sw then r.sw:SetShown(H:MaySwap(i)) end
+            if i == 1 and day == H.GOLD_DAY then r.n:SetText(j[5] and "|cff80e680Done|r, and it paid triple" or "|cffffd25cThe golden job! Worth triple, today only.|r"); r.fl:SetVertexColor(1, 0.8, 0.3); r.fl:SetAlpha(0.3) elseif i == 1 then r.fl:SetVertexColor(0.5, 1, 0.5) end
         end
     end
     v.play.label:SetText(js[1] and js[1][5] and "AGAIN" or "PLAY")
     local x = floor((day and p.d[day] or 0) / 8)
-    d.x:SetText(day and "Everything ticks itself: just play.\nOther things today: |cffffd25c" .. x .. " of " .. H.EXTRA_MAX .. "|r points. " .. H.EXTRA_NAME[H:Tip()] .. " count double." or "")
+    d.x:SetText(day and "Everything ticks itself: just play.\nOther things today: |cffffd25c" .. x .. " of " .. H.EXTRA_MAX .. "|r points. " .. H.EXTRA_NAME[H:Tip()] .. " count double." .. (H:Boost(H:Key(), day, true) > 1 and "\n|cff80e680Late start: everything you do counts double today!|r" or "") or "")
     d.ch:SetShown(H:Open() and H:DaysDone() < 3)
     for i, c in ipairs(v.cells) do
         local n = H.JobCount(p.d[i]); local now = i == day
@@ -296,7 +299,7 @@ end, refresh = function(v)
     for _, r in ipairs(v.gift) do local ok = H:DaysDone() >= r.need; r.p:SetDesaturated(not ok); r.p:SetAlpha(ok and 1 or 0.6); color(r.t, ok and GREEN or CREAM) end
     if v.g and v.role ~= p.r then
         v.role = p.r
-        v.g:Play(p.r, R.game, function(won) if won then if not (H:Jobs()[1] or {})[5] then H:Note("game") end Panel:Refresh() end v.g.note:SetText((H:Jobs()[1] or {})[5] and "Done for today. Play on for fun." or "As many tries as you need. It counts once a day.") end, "Again!")
+        v.g:Play(p.r, R.game, function(won, last) if won then if not (H:Jobs()[1] or {})[5] then H:Note("game") end local w = H.Won and H:Won(p.r, last); if w then Panel:Say(H:ScoreText(p.r, H:Score(p.r, last)) .. (w == "best" and ": the best in the guild today!" or ": your best today.")) end Panel:Refresh() end v.g.note:SetText((H:Jobs()[1] or {})[5] and "Done for today. Play on for fun." or "As many tries as you need. It counts once a day.") end, "Again!")
         v.g.note:SetText(js[1] and js[1][5] and "Done for today. Play on for fun." or "As many tries as you need. It counts once a day.")
     end
 end }
@@ -305,12 +308,23 @@ function Panel:PlayGame() local v = ui.views.jobs; if H:Mine().r and H:Day() the
 ----------------------------------------------------------------------
 -- Crews
 ----------------------------------------------------------------------
-local function crest(id) local n = 0; for i = 1, #(id or "") do n = (n * 31 + id:byte(i)) % 9973 end return "crest" .. n % 5 + 1 end
+-- A crew's crest: a shield in its color, the sign on it, the rim. c:Set(crew).
+local function crestOn(p, x, y, size, sub)
+    local c = { sh = p:CreateTexture(nil, "ARTWORK", nil, sub or 2), em = p:CreateTexture(nil, "ARTWORK", nil, (sub or 2) + 1), rim = p:CreateTexture(nil, "ARTWORK", nil, (sub or 2) + 2) }
+    for _, t in pairs(c) do t:SetPoint("CENTER", p, "TOPLEFT", x + size / 2, -(y + size / 2)) end
+    function c:Look(em, co)
+        local k = H.CREST_COLORS[co]
+        G.Fit(self.sh, "shield", size); self.sh:SetVertexColor(min(1, k[1] * 1.5), min(1, k[2] * 1.5), min(1, k[3] * 1.5)); G.Fit(self.em, "em" .. em, size * 0.52); G.Fit(self.rim, "rim", size)
+    end
+    function c:Set(id) self:Look(H:Crest(id)) end
+    return c
+end
 VIEW.crews = { label = "Crews", page = "crews", tabs = "small", build = function(v)
     G.Snow(v, 0, 0, W_, H_, 46); G.Torch(v, 112, 335, 170); G.Torch(v, 1252, 330, 150)
     v.nm = txt(v, 27, "serifBold", TAN, "CENTER"); v.nm:SetWidth(262); v.nm:SetPoint("CENTER", v, "TOPLEFT", 288, -69)
     v.dt = NAR(v, 17, TAN, "CENTER"); v.dt:SetPoint("CENTER", v, "TOPLEFT", 672, -97)
     v.yc = txt(v, 22, "serifBold", TAN, "CENTER"); v.yc:SetWidth(430); v.yc:SetPoint("CENTER", v, "TOPLEFT", 404, -247)
+    v.hide = spot(v, 1026, 50, 150, 38, function() if H:MyCrew() then Panel:Open("hideout") end end, "big", "HIDEOUT", 18)
     v.slot = {}
     for i, y in ipairs({ 280, 350, 420, 490 }) do
         local s = CreateFrame("Frame", nil, v); s:SetSize(418, 66); at(s, v, 194, y); v.slot[i] = s
@@ -329,7 +343,7 @@ VIEW.crews = { label = "Crews", page = "crews", tabs = "small", build = function
     r.rows = {}
     for i, y in ipairs({ 205, 289, 372, 456, 540 }) do
         local w = CreateFrame("Frame", nil, r); w:SetSize(476, 74); at(w, r, 8, y - 200); r.rows[i] = w
-        UI_(w, "crewrow", 0, 0); w.c = UI_(w, "crest1", 12, 10, "ARTWORK", 2); w.n = txt(w, 20, "serif", CREAM); w.n:SetWidth(290); at(w.n, w, 73, 11)
+        UI_(w, "crewrow", 0, 0); w.c = crestOn(w, 12, 10, 54); w.n = txt(w, 20, "serif", CREAM); w.n:SetWidth(290); at(w.n, w, 73, 11)
         UI_(w, "people", 73, 42, "ARTWORK", 2); w.q = NAR(w, 18, CREAM); at(w.q, w, 99, 42)
         w.who = {}
         for j = 1, 4 do
@@ -374,8 +388,9 @@ end, refresh = function(v)
         s.d:SetText(on and "Ready" or ""); s.k:SetShown(on); s.k0:SetShown(k ~= nil and not on)
     end
     local need = c and max(H.CREW_MIN, #c.who) or 3
+    v.hide:SetShown(c ~= nil)
     v.bto = c and day and ready / need or 0
-    v.bt:SetText(c and day and "Crew bonus " .. ready .. " / " .. need .. (ready >= need and ": +" .. H.CREW_PTS .. " each!" or "") or c and "Crew score " .. H:CrewPoints(c) or "Three or more, a job each that day: bonus for all")
+    v.bt:SetText(c and day and "Crew bonus " .. ready .. " / " .. need .. (ready >= need and ": +" .. H.CREW_PTS .. " each!" or "") .. (H:FullCrew(c) and "  |cffffd25cAll four roles: +" .. H.FULL_PTS .. "|r" or "") or c and "Crew score " .. H:CrewPoints(c) or "Three or more, a job each that day: bonus for all")
     local b1, b2 = v.b1, v.b2
     if c then
         b1.label:SetText(lead and c.private and "INVITE" or "SCORE: " .. H:CrewPoints(c)); b1.go = lead and c.private and function() v:Ask(true) end or function() Panel:Show("score") end; b1:On(true)
@@ -392,7 +407,7 @@ end, refresh = function(v)
     for i, w in ipairs(v.r.rows) do
         local x = list[v.off + i]; w:SetShown(x ~= nil); w.id = x and x.id
         if x then
-            w.n:SetText(x.name .. (x.private and " |cff9aa6bc(invite only)|r" or "")); G.Pic(w.c, crest(x.id)); w.q:SetText(#x.who .. "/4"); w.ps:SetText(thousands(x.pts) .. " pts")
+            w.n:SetText(x.name .. (x.private and " |cff9aa6bc(invite only)|r" or "")); w.c:Set(x.id); w.q:SetText(#x.who .. "/4"); w.ps:SetText(thousands(x.pts) .. " pts")
             for j, s in ipairs(w.who) do local k = x.who[j]; local q = k and H:Data().p[k]; G.Pic(s.p, q and q.r and ICO[q.r] or "i_none"); s.tip = k and H:Called(k) .. (q.r and ", " .. H.ROLES[q.r].name or "") or nil end
             w.go:SetShown(not c and open); w.go:On(x.ok and true or false)
         end
@@ -601,7 +616,7 @@ VIEW.score = { label = "The Big Score", page = "loot", head = "mid", build = fun
     for i = 1, 5 do
         local r2 = CreateFrame("Frame", nil, v); r2:SetSize(288, 66); at(r2, v, 990, 289 + (i - 1) * 71); v.top[i] = r2; r2:EnableMouse(true)
         UI_(r2, "toprow", 0, 0); if i < 4 then UI_(r2, "medal" .. i, 10, 6, "ARTWORK", 2) else local n = NAR(r2, 20, TAN, "CENTER"); n:SetPoint("CENTER", r2, "TOPLEFT", 30, -33); n:SetText("#" .. i) end
-        r2.c = UI_(r2, "crest1", 53, 9, "ARTWORK", 2); r2.c:SetSize(48, 48); r2.n = NAR(r2, 19, CREAM); r2.n:SetWidth(170); at(r2.n, r2, 109, 14); r2.p = NAR(r2, 18, TAN); at(r2.p, r2, 109, 36)
+        r2.c = crestOn(r2, 53, 9, 48); r2.n = NAR(r2, 19, CREAM); r2.n:SetWidth(170); at(r2.n, r2, 109, 14); r2.p = NAR(r2, 18, TAN); at(r2.p, r2, 109, 36)
         tip(r2, function() return r2.nm, r2.w end)
     end
     v.none = NAR(v, 18, DIM, "CENTER"); v.none:SetWidth(250); v.none:SetWordWrap(true); v.none:SetSpacing(4); at(v.none, v, 1008, 330); v.none:SetText("Crews of three or more show up here. The best one gets a medal.")
@@ -626,7 +641,7 @@ end, refresh = function(v)
     local top = H:TopCrews(5); v.none:SetShown(#top == 0)
     for i, r in ipairs(v.top) do
         local c = top[i]; r:SetShown(c ~= nil)
-        if c then local w = {}; for j, k in ipairs(c.who) do w[j] = H:Called(k) end r.nm = c.name; r.w = table.concat(w, ", "); G.Pic(r.c, crest(c.id)); r.n:SetText(c.name); r.p:SetText(thousands(c.pts) .. " pts") end
+        if c then local w = {}; for j, k in ipairs(c.who) do w[j] = H:Called(k) end r.nm = c.name; r.w = table.concat(w, ", "); r.c:Set(c.id); r.n:SetText(c.name); r.p:SetText(thousands(c.pts) .. " pts") end
     end
 end, tick = function(v, el) if v.night:IsShown() and ui.fin then FIN.tick(ui.fin, el) end end }
 
@@ -664,6 +679,8 @@ end, refresh = function(v)
     v.ct:SetText(H:Closed() and "The heist is over. Everybody's cut: |cffffd25c" .. H:Cut() .. " Marks|r. Collect it until Jan 25." or H:Now() >= H.FINALE_AT + H.OPEN_SEC and "Every job cools the Heat down. The cooler, the bigger everybody's cut: 60 Marks at 0%. Right now: |cffffd25c" .. H:Cut() .. " Marks|r." or "Once we have the gold, the Warden comes after us. Jobs on Jan 17 and 18 cool the Heat down. The cooler, the bigger the cut: 20 to 60 Marks.")
 end }
 
+Panel.kit = { button = button, box = box, spot = spot, tip = tip, pic = pic, classed = classed, color = color, up = up, did = did, crestOn = crestOn, ICO = ICO, FACE = FACE, W = W_, H = H_ }
+
 ----------------------------------------------------------------------
 -- The frame
 ----------------------------------------------------------------------
@@ -698,7 +715,8 @@ function Panel:Build(panel)
     ui.wg = KU.glow(head, 170, 1, 0.72, 0.3, 0.3, "ARTWORK", 1); ui.wg:SetPoint("CENTER", head, "TOPLEFT", 1127, -100)
     ui.hand = KU.glow(head, 26, 1, 0.9, 0.6, 0.9, "ARTWORK", 2)
     G.Live(head, function(t) ui.wg:SetAlpha(0.24 + 0.12 * sin(t * 2)); ui.hand:ClearAllPoints(); ui.hand:SetPoint("CENTER", head, "TOPLEFT", 1127 + 34 * sin(t), -(102 - 34 * math.cos(t))) end)
-    ui.tip = NAR(head, 17, DIM, "CENTER"); ui.tip:SetWidth(460); ui.tip:SetPoint("CENTER", head, "TOPLEFT", 800, -82)
+    ui.tip = NAR(head, 17, DIM, "CENTER"); ui.tip:SetWidth(460); ui.tip:SetPoint("CENTER", head, "TOPLEFT", 816, -74)
+    if self.Tools then self:Tools(head) end
     -- the two rows of tabs, one for each kind of page
     for k, small in ipairs({ false, true }) do
         for i, id in ipairs(ORDER) do
@@ -739,6 +757,7 @@ function Panel:Show(id)
         local ok, err = pcall(VIEW[id].build, f); if not ok then GuildOS:Print("The Great Heist: " .. tostring(err)) end
     end
     for k, f in pairs(ui.views) do f:SetShown(k == id) end
+    if self.Close then self:Close(true) end
     if ui.views.jobs.g then ui.views.jobs.g:Hide() end
     self:Refresh()
 end
@@ -763,6 +782,7 @@ function Panel:Refresh()
     local ok, err = pcall(VIEW[ui.view].refresh, ui.views[ui.view])
     if not ok then GuildOS:Print("The Great Heist: " .. tostring(err)) end
     self:Head()
+    if self.Extra then ok, err = pcall(self.Extra, self); if not ok then GuildOS:Print("The Great Heist: " .. tostring(err)) end end
 end
 
 ----------------------------------------------------------------------

@@ -106,7 +106,41 @@ G.ART = {
     game2 = { "game2", 0, 1, 0, 1, 2 },
     game3 = { "game3", 0, 1, 0, 1, 2 },
     game4 = { "game4", 0, 1, 0, 1, 2 },
-    vault = { "vault", 0, 1, 0, 1, 2 },
+    vault = { "vault", 0, 1, 0, 1, 2 }, room6 = { "vault", 0, 1, 0, 1, 2 },
+    room1 = { "room1", 0, 1, 0, 1, 2 },
+    room2 = { "room2", 0, 1, 0, 1, 2 },
+    room3 = { "room3", 0, 1, 0, 1, 2 },
+    room4 = { "room4", 0, 1, 0, 1, 2 },
+    room5 = { "room5", 0, 1, 0, 1, 2 },
+    hideout = { "hideout", 0, 1, 0, 1, 2 },
+    road2 = { "road2", 0, 1, 0, 1, 2 },
+    desk = { "desk", 0, 1, 0, 1, 2 },
+em1 = { "bits2", 0.0469, 0.1123, 0.0020, 0.1582, 0.419 },
+    em2 = { "bits2", 0.1660, 0.3223, 0.0342, 0.1250, 1.72 },
+    em3 = { "bits2", 0.3477, 0.4688, 0.0020, 0.1582, 0.775 },
+    em4 = { "bits2", 0.4941, 0.6504, 0.0293, 0.1309, 1.538 },
+    em5 = { "bits2", 0.6680, 0.8047, 0.0020, 0.1582, 0.875 },
+    em6 = { "bits2", 0.8574, 0.9424, 0.0020, 0.1582, 0.544 },
+    em7 = { "bits2", 0.0264, 0.1328, 0.1660, 0.3223, 0.681 },
+    em8 = { "bits2", 0.1777, 0.3096, 0.1660, 0.3223, 0.844 },
+    em9 = { "bits2", 0.3301, 0.4863, 0.1748, 0.3125, 1.135 },
+    em10 = { "bits2", 0.4951, 0.6484, 0.1660, 0.3223, 0.981 },
+    shield = { "bits2", 0.6738, 0.7979, 0.1660, 0.3223, 0.794 },
+    rim = { "bits2", 0.8379, 0.9619, 0.1660, 0.3223, 0.794 },
+    flame = { "bits2", 0.0244, 0.1357, 0.3301, 0.4863, 0.713 },
+    flame2 = { "bits2", 0.1875, 0.2998, 0.3301, 0.4863, 0.719 },
+    swap = { "bits2", 0.3301, 0.4854, 0.3301, 0.4863, 0.994 },
+    star = { "bits2", 0.4980, 0.6455, 0.3301, 0.4863, 0.944 },
+    letter = { "bits2", 0.6582, 0.8145, 0.3516, 0.4639, 1.391 },
+    watch = { "bits2", 0.8252, 0.9756, 0.3301, 0.4863, 0.963 },
+    quiz = { "bits2", 0.0020, 0.1582, 0.5039, 0.6406, 1.143 },
+    traitor = { "bits2", 0.1660, 0.3223, 0.5029, 0.6416, 1.127 },
+    suspect1 = { "bits2", 0.0020, 0.2461, 0.7188, 0.9629, 1 },
+    suspect2 = { "bits2", 0.2500, 0.4941, 0.7188, 0.9629, 1 },
+    suspect3 = { "bits2", 0.4980, 0.7422, 0.7188, 0.9629, 1 },
+    suspect4 = { "bits2", 0.7461, 0.9902, 0.7188, 0.9629, 1 },
+    paper1 = { "paper", 0.0020, 0.4941, 0.0020, 0.7246, 0.681 },
+    paper2 = { "paper", 0.5020, 0.9980, 0.0020, 0.7246, 0.686 },
 }
 local ICONS = "Interface\\Icons\\"
 local STAND = {
@@ -366,8 +400,9 @@ GAMES[1] = {
         f.lit:ClearAllPoints(); f.lit:SetPoint("CENTER", f, "TOPLEFT", s.to, -CY)
     end,
     start = function(f, s) s.ring, s.u = 1, 0; f.dial:Shown(false); f.dial.run = nil; for i, o in ipairs(f.rings) do o.a = i * 2; o.done = nil; o.t:Show(); o.t:SetVertexColor(1, 1, 1) end GAMES[1].ring(f, s); s.tip = s.to + 60 end,
-    tick = function(f, s, el)
-        s.a = (s.a + s.v * el) % (2 * pi); s.u = s.u + el
+    tick = function(f, s, el, g)
+        s.a = (s.a + s.v * el * (g.twist == "rust" and (sin(s.u * 5) > -0.2 and 0.45 or 2.1) or 1)) % (2 * pi); s.u = s.u + el
+        if g.twist == "flicker" then local u = s.u % 1.7; g.shade:SetAlpha(u > 1.15 and 0.92 or u > 1.0 and random() * 0.8 or 0) end
         -- the two inner rings turn round now and then, but never when the notch is about to reach the pick
         if s.turn then
             s.turn = s.turn - el
@@ -405,6 +440,7 @@ GAMES[1] = {
 GAMES[2] = {
     help = "Watch where the guards look out, then click the doorways in the same order.", lives = 2, secs = 45,
     build = function(f, g)
+        f.fire = CreateFrame("Frame", nil, f); f.fire:SetAllPoints()
         f.gate = {}
         for i = 1, 6 do
             local b = CreateFrame("Button", nil, f); b:SetSize(150, 200); at(b, f, FX + FW * ({ 0.283, 0.5, 0.72 })[(i - 1) % 3 + 1] - 75, FY + FH * (i > 3 and 0.915 or 0.425) - 196)
@@ -414,7 +450,7 @@ GAMES[2] = {
             b:SetScript("OnClick", function() g:Hit(i) end)
             f.gate[i] = b
         end
-        for _, q in ipairs({ { 0.383, 0.18 }, { 0.613, 0.18 }, { 0.383, 0.65 }, { 0.613, 0.65 }, { 0.108, 0.60 }, { 0.887, 0.60 } }) do G.Torch(f, FX + FW * q[1], FY + FH * q[2], 170) end
+        for _, q in ipairs({ { 0.383, 0.18 }, { 0.613, 0.18 }, { 0.383, 0.65 }, { 0.613, 0.65 }, { 0.108, 0.60 }, { 0.887, 0.60 } }) do G.Torch(f.fire, FX + FW * q[1], FY + FH * q[2], 170) end
         -- a guard steps out of the dark, and back
         G.Live(f, function(t, el)
             for _, b in ipairs(f.gate) do
@@ -432,12 +468,12 @@ GAMES[2] = {
         for i = 1, s.len do local k repeat k = random(1, 6) until k ~= s.seq[i - 1]; s.seq[i] = k end
         s.pos, s.u, s.show = 1, -0.7, true; g:Say("Watch closely...", CREAM); g:Press("Watch...")
     end,
-    start = function(f, s, g) s.len = 3; GAMES[2].round(f, s, g) end,
+    start = function(f, s, g) s.len = g.twist == "sleepy" and 4 or 3; s.top = s.len + 2; f.fire:SetShown(g.twist ~= "dark"); GAMES[2].round(f, s, g) end,
     tick = function(f, s, el, g)
         if s.lit then s.lit = s.lit - el; if s.lit <= 0 then s.lit = nil; GAMES[2].show(f) end end
         if not s.show then return end
         s.u = s.u + el
-        local step = s.len == 5 and 0.62 or 0.75
+        local step = (s.len == s.top and 0.62 or 0.75) * (g.twist == "sleepy" and 1.35 or 1)
         local i = floor(s.u / step) + 1
         if s.u < 0 then return end
         if i > #s.seq then s.show = nil; GAMES[2].show(f); g:Say("Your turn!", GOLD); g:Press("Your turn!"); return end
@@ -453,7 +489,7 @@ GAMES[2] = {
             if g:Miss("Spotted! Watch them again.") then s.show, s.u, s.pos = true, -1, 1 end return end
         s.pos = s.pos + 1
         if s.pos > #s.seq then
-            if s.len == 5 then return g:End(true) end
+            if s.len == s.top then return g:End(true) end
             s.len = s.len + 1; GAMES[2].round(f, s, g); g:Say("Good eyes! One more guard...", GOLD)
         end
     end,
@@ -475,12 +511,12 @@ GAMES[3] = {
     end,
     set = function(f, s, g)
         -- hard on purpose; from the fourth lost try in a row on, the green gets a little wider each time
-        s.w = ({ 66, 55, 46, 39, 40 })[s.hit] * min(2, 1 + 0.12 * max(0, (g.lost or 0) - 2)); s.x = random(20, floor(460 - s.w)); s.v = ({ 2.4, 2.9, 3.3, 3.7, 3.7 })[s.hit]; s.d = ({ 0, 20, 40, 60, 55 })[s.hit] * (random() < 0.5 and -1 or 1)
+        local n = min(5, s.hit); s.w = ({ 66, 55, 46, 39, 40 })[n] * min(2, 1 + 0.12 * max(0, (g.lost or 0) - 2)) * (g.twist == "thick" and 1.25 or 1); s.x = random(20, floor(460 - s.w)); s.v = ({ 2.4, 2.9, 3.3, 3.7, 3.7 })[n]; s.d = ({ 0, 20, 40, 60, 55 })[n] * (random() < 0.5 and -1 or 1)
         f.zone:SetWidth(s.w); f.zone:ClearAllPoints(); at(f.zone, f, 432 + s.x, 574); if s.hit == 1 then f.ice.run = nil; f.ice:Set("ice", 1) end
     end,
-    start = function(f, s, g) s.hit, s.u = 1, 0; GAMES[3].set(f, s, g) end,
-    tick = function(f, s, el)
-        s.u = s.u + el * s.v; s.m = 240 - 237 * cos(s.u)
+    start = function(f, s, g) s.hit, s.u, s.need = 1, 0, g.twist == "thick" and 6 or 5; GAMES[3].set(f, s, g) end,
+    tick = function(f, s, el, g)
+        s.u = s.u + el * s.v; local c = cos(s.u); if g.twist == "slip" then c = (c < 0 and -1 or 1) * math.abs(c) ^ 0.6 end s.m = 240 - 237 * c
         if s.d ~= 0 and not s.over then
             s.x = s.x + s.d * el; if s.x < 8 or s.x > 472 - s.w then s.d = -s.d; s.x = max(8, min(472 - s.w, s.x)) end
             at(f.zone, f, 432 + s.x, 574)
@@ -496,9 +532,10 @@ GAMES[3] = {
         s.swing = 0.3
         if s.m >= s.x - 2 and s.m <= s.x + s.w + 2 then
             g.Spark("rock", 700, 330, 12, 60)
-            f.ice:Play("ice", ({ { 3, 3, 2 }, { 3, 3, 4 }, { 5, 5, 6 }, { 7, 7, 8 }, { 9, 9, 10, 11, 12, 12, 12 } })[s.hit], 9, true, s.hit == 5 and function() g:End(true) end or nil); s.jolt = 0.25; sound("heavy")
-            if s.hit == 5 then s.over = true; g:Say("Through!", GOLD) return end
-            s.hit = s.hit + 1; g:Say(({ "Crack!", "It's coming loose!", "Keep going!", "One more!" })[s.hit - 1], GOLD); GAMES[3].set(f, s, g)
+            local n = s.need == 6 and s.hit > 2 and s.hit - 1 or s.hit
+            f.ice:Play("ice", ({ { 3, 3, 2 }, { 3, 3, 4 }, { 5, 5, 6 }, { 7, 7, 8 }, { 9, 9, 10, 11, 12, 12, 12 } })[n], 9, true, s.hit == s.need and function() g:End(true) end or nil); s.jolt = 0.25; sound("heavy")
+            if s.hit == s.need then s.over = true; g:Say("Through!", GOLD) return end
+            s.hit = s.hit + 1; g:Say(({ "Crack!", "It's coming loose!", "Keep going!", "One more!" })[s.hit == s.need and 4 or min(3, s.hit - 1)], GOLD); GAMES[3].set(f, s, g)
         else g:Miss("Clang! Right off the edge.") end
     end,
 }
@@ -549,9 +586,11 @@ GAMES[4] = {
         for i = 1, 10 do local o = f:CreateTexture(nil, "OVERLAY", nil, 2); o:Hide(); f.ob[i] = { t = o } end
         f.spray = {}
         for i = 1, 14 do local o = KU.glow(f, 34, 0.95, 0.98, 1, 0.9, "OVERLAY", 3); f.spray[i] = { t = o, u = i / 14 } end
+        f.lamp = KU.glow(f, 620, 1, 0.78, 0.42, 1, "ARTWORK", 0); f.lamp:Hide()
+        f.fog = {}; for i = 1, 7 do local o = KU.glow(f, 520, 0.86, 0.92, 1, 1, "OVERLAY", 1); o:SetBlendMode("BLEND"); o:SetSize(620, 260); o:Hide(); f.fog[i] = o end
         G.Snow(f, FX, FY, FW, FH, 60)
     end,
-    start = function(f, s) s.lane, s.x, s.t, s.next, s.gold = 2, 2, 0, 1.6, 0; for _, o in ipairs(f.ob) do o.y = nil; o.t:Hide() end end,
+    start = function(f, s, g) f.lamp:SetShown(g.twist == "night"); for _, o in ipairs(f.fog) do o:SetShown(g.twist == "fog") end s.lane, s.x, s.t, s.next, s.gold = 2, 2, 0, 1.6, 0; for _, o in ipairs(f.ob) do o.y = nil; o.t:Hide() end end,
     tick = function(f, s, el, g)
         s.t = s.t + el; s.safe = s.safe and s.safe > el and s.safe - el or nil
         -- the sled goes to the road nearest the mouse, once that moves: the keys work while it lies still
@@ -571,6 +610,8 @@ GAMES[4] = {
             a:SetShown(k > 0); a:SetAlpha(k); a:ClearAllPoints(); a:SetPoint("CENTER", f, "TOPLEFT", sx + d * (185 + 10 * sin(s.t * 8)), -sy)
         end
         f.sled:Point("CENTER", f, "TOPLEFT", sx, -(sy - 30 + 3 * sin(s.t * 13)))
+        if g.twist == "night" then f.lamp:ClearAllPoints(); f.lamp:SetPoint("CENTER", f, "TOPLEFT", sx, -(sy - 90)); f.lamp:SetAlpha(0.30 + 0.04 * sin(s.t * 11)) end
+        if g.twist == "fog" then for i, o in ipairs(f.fog) do o:ClearAllPoints(); o:SetPoint("CENTER", f, "TOPLEFT", FX + FW * (0.5 + 0.30 * sin(i * 1.7 + s.t * 0.25 * (i % 2 == 0 and 1 or -1))), -(205 + 26 * (i % 3))); o:SetAlpha(0.75) end end
         local lean, k = s.lane - s.x, floor(s.t * 10) % 2
         f.sled:Set("sled", s.safe and s.safe > 0.9 and 9 + min(2, floor((1.3 - s.safe) * 7.5)) or lean < -0.15 and 5 + k or lean > 0.15 and 7 + k or 1 + floor(s.t * 10) % 4, true); 
         for _, o in ipairs(f.spray) do o.u = o.u + el * 2.2; if o.u > 1 then o.u = o.u - 1; o.k = random() * 2 - 1 end o.t:ClearAllPoints(); o.t:SetPoint("CENTER", f, "TOPLEFT", sx + (o.k or 0) * (50 + 80 * o.u), -(sy + 50 + 50 * o.u)); o.t:SetAlpha((1 - o.u) * 0.8) end
@@ -585,13 +626,15 @@ GAMES[4] = {
                     for _, o in ipairs(f.ob) do if not o.y then o.y, o.l, o.gold = 74, i, nil; o.key = random() < 0.5 and "rock" or "log"; o.t:Show(); break end end
                 end
             end
-            if random() < 0.35 then local l = a % 3 + (two and 2 or 1); if l > 3 then l = l - 3 end for _, o in ipairs(f.ob) do if not o.y then o.y, o.l, o.gold = 74, l, true; o.key = "gold"; o.t:Show(); break end end end
+            if random() < (g.twist == "rush" and 0.85 or 0.35) then local l = a % 3 + (two and 2 or 1); if l > 3 then l = l - 3 end for _, o in ipairs(f.ob) do if not o.y then o.y, o.l, o.gold = 74, l, true; o.key = "gold"; o.t:Show(); break end end end
         end
         for _, o in ipairs(f.ob) do
             if o.y then
                 o.y = o.y + el * (252 + s.t * 8)
                 local p = ((o.y - 74) / 321) ^ 1.25
                 local x, y = where(o.l, p)
+                if g.twist == "fog" then o.t:SetAlpha(max(0, min(1, (p - 0.24) * 5))) else o.t:SetAlpha(1) end
+                local k = g.twist == "night" and max(0.06, min(1, (p - 0.18) * 2.2)) or 1; o.t:SetVertexColor(k, k, min(1, k * 1.1))
                 G.Fit(o.t, o.key, 26 + 130 * p); o.t:ClearAllPoints(); o.t:SetPoint("CENTER", f, "TOPLEFT", x, -y)
                 if o.y > 315 and o.y < 385 and math.abs(s.x - o.l) < 0.45 then
                     if o.gold then s.gold = s.gold + 1; g.Spark("gold", sx, sy - 60, 7, 34); o.y = nil; o.t:Hide(); sound("turn")
@@ -604,15 +647,21 @@ GAMES[4] = {
     hit = function(f, s, g, i) s.lane = i end,
 }
 
-function G.New(parent)
+-- The painted frame around a game: open in the middle, with a plate at each side and one for the button.
+function G.Frame(g, up)
+    local f = CreateFrame("Frame", nil, g); f:SetAllPoints(); f:SetFrameLevel(g:GetFrameLevel() + up)
+    for _, q in ipairs({ { 0, 0, 672, 184, 0, 0 }, { 672, 0, 672, 184, 0, 188 }, { 0, 652, 672, 104, 0, 376 }, { 672, 652, 672, 104, 672, 376, true }, { 0, 184, 80, 468, 676, 0 }, { 1264, 184, 80, 468, 760, 0 } }) do
+        local t = f:CreateTexture(nil, "ARTWORK", nil, 1); hold(t, MEDIA .. "Heist\\gameframe"); t:SetSize(q[3], q[4]); at(t, f, q[1], q[2])
+        if q[7] then t:SetTexCoord(672 / 1024, 0, q[6] / 512, (q[6] + q[4]) / 512) else t:SetTexCoord(q[5] / 1024, (q[5] + q[3]) / 1024, q[6] / 512, (q[6] + q[4]) / 512) end
+    end
+    return f
+end
+-- own: the game of the day, with the day's twist. The one on the night itself has none.
+function G.New(parent, own)
     local g = CreateFrame("Frame", nil, parent)
     g:SetSize(W, HH); g:EnableMouse(true)
     g.lock = G.Page(g, "lock"); g.back = g:CreateTexture(nil, "BACKGROUND", nil, -7); g.back:SetSize(FW + 8, FH + 8); at(g.back, g, FX - 4, FY - 4)
-    g.front = CreateFrame("Frame", nil, g); g.front:SetAllPoints(); g.front:SetFrameLevel(g:GetFrameLevel() + 6); 
-    for _, q in ipairs({ { 0, 0, 672, 184, 0, 0 }, { 672, 0, 672, 184, 0, 188 }, { 0, 652, 672, 104, 0, 376 }, { 672, 652, 672, 104, 672, 376, true }, { 0, 184, 80, 468, 676, 0 }, { 1264, 184, 80, 468, 760, 0 } }) do
-        local t = g.front:CreateTexture(nil, "ARTWORK", nil, 1); hold(t, MEDIA .. "Heist\\gameframe"); t:SetSize(q[3], q[4]); at(t, g.front, q[1], q[2])
-        if q[7] then t:SetTexCoord(672 / 1024, 0, q[6] / 512, (q[6] + q[4]) / 512) else t:SetTexCoord(q[5] / 1024, (q[5] + q[3]) / 1024, q[6] / 512, (q[6] + q[4]) / 512) end
-    end
+    g.front = G.Frame(g, 6)
     g.top = CreateFrame("Frame", nil, g); g.top:SetAllPoints(); g.top:SetFrameLevel(g:GetFrameLevel() + 8)
     g.title = txt(g.top, 36, "serifBold", G.TAN, "CENTER"); g.title:SetPoint("CENTER", g.top, "TOPLEFT", 671, -59)
     local lv = txt(g.top, 25, "serifBold", G.TAN); at(lv, g.top, 115, 108); lv:SetText("LIVES")
@@ -621,6 +670,7 @@ function G.New(parent)
     g.note = G.Narrow(g.top, 16, DIM, "CENTER"); g.note:SetWidth(300); g.note:SetPoint("CENTER", g.top, "TOPLEFT", 1000, -706)
     g.hearts = {}
     for i = 1, 3 do local h = g.top:CreateTexture(nil, "ARTWORK", nil, 2); h:SetPoint("CENTER", g.top, "TOPLEFT", 216 + (i - 1) * 29, -122); g.hearts[i] = h end
+    g.shade = CreateFrame("Frame", nil, g); g.shade:SetSize(FW, FH); at(g.shade, g, FX, FY); g.shade:SetFrameLevel(g:GetFrameLevel() + 4); local sh = fill(g.shade, 0, 0.01, 0.04, 1); sh:SetAllPoints(); g.shade:SetAlpha(0)
     -- before and after: the scene goes dark
     local o = CreateFrame("Frame", nil, g); g.over = o; o:SetSize(FW, FH); at(o, g, FX, FY); o:SetFrameLevel(g:GetFrameLevel() + 5); o:EnableMouse(true)
     local ob = fill(o, 0.02, 0.03, 0.08, 0.66); ob:SetAllPoints()
@@ -659,7 +709,10 @@ function G.New(parent)
         for _, t in ipairs(self.lock) do t:SetShown(role == 1) end
         self.front:SetShown(role ~= 1); self.back:SetShown(role ~= 1); if role ~= 1 then G.Pic(self.back, "game" .. role) end
         self.title:SetText(role == 1 and "" or ({ "", "MIND THE GUARDS", "BREAK THE ICE", "THE SLED RUN" })[role]); self:Say(""); self:Lives(); self:Time()
-        self:Dark(title, GAMES[role].help, "Start!")
+        self.tw = own and GuildOS.Heist.Twist and GuildOS.Heist:Twist(role) or nil; self.twist = self.tw and self.tw[1]
+        local k = (self.twist == "dark" or self.twist == "night") and 0.30 or 1; self.back:SetVertexColor(k, k, min(1, k * 1.25)); self.shade:SetAlpha(0)
+        self.help = GAMES[role].help .. (self.tw and "\n\n|cffffd25cToday: " .. self.tw[2] .. ".|r " .. self.tw[3] or "")
+        self:Dark(title, self.help, "Start!")
     end
     function g:Begin()
         local r = self.role
@@ -679,13 +732,14 @@ function G.New(parent)
         return true
     end
     function g:End(won, text)
+        local s0 = self.s or {}; self.last = { clock = s0.clock, gold = s0.gold, lost = GAMES[self.role].lives - (s0.lives or 0) }; self.shade:SetAlpha(0)
         self.s = nil; self.lost = won and 0 or (self.lost or 0) + 1
         if won then self.cheer:Go(self.top, W / 2, 600) end
         sound(won and "win" or "lose"); self:Say("")
         self:Dark(won and "You did it!" or "Not this time", text or (won and "Smooth as butter." or "Take a breath and have another go. You can try as often as you like."), won and self.again or not won and "Again!" or nil)
-        if self.done then self.done(won) end
+        if self.done then self.done(won, self.last) end
     end
-    function g:Stop() if self.s then self.s = nil; self:Say(""); self:Lives(); self:Time(); self:Dark(({ "Crack the lock", "Mind the guards", "Break the ice", "The sled run" })[self.role], GAMES[self.role].help, "Start!") end end
+    function g:Stop() self.shade:SetAlpha(0); if self.s then self.s = nil; self:Say(""); self:Lives(); self:Time(); self:Dark(({ "Crack the lock", "Mind the guards", "Break the ice", "The sled run" })[self.role], self.help, "Start!") end end
     g:SetScript("OnUpdate", function(_, el)
         if not g.s then return end
         local ok, err = pcall(GAMES[g.role].tick, g.parts[g.role], g.s, min(el, 0.1), g)

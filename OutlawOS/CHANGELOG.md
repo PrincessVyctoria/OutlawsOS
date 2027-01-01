@@ -1,3 +1,19 @@
+## 3.13.00 (1 Jan 2027) — [Feature] The Great Heist grows: letters, hideouts, a traitor
+
+- **Mail from the Warden.** He writes every morning, and he is getting nervous.
+- **Look behind the doors.** Click an open door to step inside. Each room has a hint about the next one.
+- **Who tipped him off?** From day 8 there are clues in the letters. Everybody has one vote until the Big Score.
+- **Crews have a hideout.** Your pets meet around the table there. Pick a crest, keep a streak going, and see which crew is your rival today. All four roles in one crew: +20 for every day on which everybody did a job.
+- **Today's best:** the fastest lock and ice, the cleanest guard run and the most gold, each day and for the whole Heist.
+- **Daily twists:** fog on the road, sleepy guards, a rusty lock and more. The same games, a little different each day.
+- **Swap a job** once a day for another one.
+- **Starting late?** If your first job is on day 6 or later, your first two days count double.
+- **Not sure which role?** Four questions will tell you.
+- **Wanted posters** of your pet, ready for a screenshot.
+- **The road home:** on January 17 and 18 everybody's sled is on one road, with the Warden behind them. Credits at the end.
+- There is also one golden job. You'll know it when you see it.
+- **Do this:** restart WoW fully after updating (there are new files). `/reload` is not enough.
+
 ## 3.12.08 (1 Jan 2027) — [Improvement] The Heart of the Vault comes alive
 
 - **The Great Heist:** behind the vault door, the great gem turns, floats and glows with a slow heartbeat, and sparks circle it. Restart WoW fully after updating to see it.
