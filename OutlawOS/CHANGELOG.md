@@ -1,3 +1,8 @@
+## 3.00.39 (31 Dec 2026) — [Fix] Marks go down right away when you open Pet Crates
+
+- **The Shop's balance updates with every Pet Crate you buy,** and with every outfit and home item. The Marks were always taken, but an open Shop behind the window kept showing the old number.
+- **The Pet Crate window shows how many Marks you have.**
+
 ## 3.00.38 (31 Dec 2026) — [Performance] Fewer hitches
 
 - **One version number** from now on, here and on GitHub. That's why this one follows 3.00.23.

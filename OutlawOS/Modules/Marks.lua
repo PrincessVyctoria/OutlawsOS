@@ -2228,7 +2228,9 @@ function M:BuyPetWear(key)
     if not (w and w.price) then return false, "That one is not for sale." end
     if GuildOS.Pets:HasWear(key) then return false, "You already have that." end
     local ok, why = enough(w.price); if not ok then return false, why end
-    return self:Append({ k = "buy", it = "petwear", arg = key, amt = w.price })
+    local done, res = self:Append({ k = "buy", it = "petwear", arg = key, amt = w.price })
+    if done and M.onChange then pcall(M.onChange) end      -- an open Shop shows what is left
+    return done, res
 end
 
 -- Returns what was inside: { pet = id or nil, treats = { ... } }

@@ -148,6 +148,7 @@ function C:Paint()
         elseif free == "u" then f.title:SetText("A thank-you gift!"); f.sub:SetText("Five Pet Crates on the house for keeping OutlawOS up to date. Open them by January 31.")
         else f.title:SetText("Pet Crate"); f.sub:SetText("Treats, and maybe a new friend, an outfit or something for their home.") end
     end
+    f.sure:SetText((f.sure:GetText() or ""):gsub("%s*|cffffd675.*$", "") .. "   |cffffd675You have " .. (BreakUpLargeNumbers and BreakUpLargeNumbers(bal) or bal) .. " Marks|r")
     f.yes.label:SetText(not any and "All found" or gift and "Open your gift" or free == "u" and "Open a free crate (" .. GuildOS.Marks:PetCrateFree("u") .. " left)" or free and "Open your free crate" or bal < price and ("Needs " .. price .. " Marks") or (self.r and "Open another for " or "Open for ") .. price .. " Marks")
     f.yes:SetEnabled(not busy and any and bal >= price)
     f.my.label:SetText(self.r and self.r.pet and not busy and "Say hello" or "My Pets"); f.my:SetEnabled(not busy)
@@ -158,7 +159,8 @@ function C:Buy()
     local free = GuildOS.PetSolo and GuildOS.PetSolo:FreeCrate() or nil
     local gift = (self.key or not free) and self:Gift() or nil
     local r, why = GuildOS.Marks:BuyPetCrate(free, gift and gift.key)
-    if r and gift then self.key = nil; if GuildOS.Marks.onChange then pcall(GuildOS.Marks.onChange) end end
+    if r and gift then self.key = nil end
+    if r and GuildOS.Marks.onChange then pcall(GuildOS.Marks.onChange) end      -- the Shop behind it shows what is left
     self.err = not r and why or nil
     if r then
         self.r, self.op, self.shook, self.popped, self.told = r, 0, nil, nil, nil
