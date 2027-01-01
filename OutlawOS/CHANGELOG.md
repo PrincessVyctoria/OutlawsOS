@@ -1,3 +1,10 @@
+## 3.13.01 (1 Jan 2027) — [Improvement] "You've been promoted!", and a lighter Heist
+
+- **Promoted while you were away?** The next time you log in, a window tells you your new rank, who gave it to you when the log knows, and thanks you for being an Outlaw.
+- **The Great Heist is lighter.** News about one player no longer makes the game add up the whole guild again, and all of the Heist's pictures leave memory when you close the window.
+- **A smaller download:** 93 pet pictures carry less empty space. They look exactly the same.
+- **Do this:** restart WoW fully after updating (there are new files).
+
 ## 3.13.00 (1 Jan 2027) — [Feature] The Great Heist grows: letters, hideouts, a traitor
 
 - **Mail from the Warden.** He writes every morning, and he is getting nervous.

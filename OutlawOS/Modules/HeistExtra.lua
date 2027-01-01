@@ -153,6 +153,9 @@ function H:Won(g, last)      -- a mini-game was won: is it my best today, or the
     return "mine"
 end
 function H:Top(g, n, ever)
+    return self.Kept("top" .. g .. " " .. (n or 5) .. (ever and "e" or "d" .. (self:Day() or self.DAYS)), function() return self:_Top(g, n, ever) end)
+end
+function H:_Top(g, n, ever)
     local d, l = self:Day() or self.DAYS, {}
     for k, x in pairs(self:Data().x) do local b = x.b and x.b[g]; if b and (ever or b[1] == d) then l[#l + 1] = { k = k, v = ever and b[3] or b[2] } end end
     table.sort(l, function(a, b) if a.v ~= b.v then return a.v < b.v end return a.k < b.k end)
@@ -222,7 +225,8 @@ H.REWARDS = { "Two fish and a firm handshake", "All the soup you can carry", "On
 H.ROAD_PTS = 60      -- what it takes to get there, over both days
 function H:RoadFrom() return self:DayStart(self.FINALE_DAY + 1) end
 function H:RoadOpen() return self:Now() >= self.FINALE_AT + self.OPEN_SEC end
-function H:Sleds()
+function H:Sleds() return self.Kept("sleds", function() return self:_Sleds() end) end
+function H:_Sleds()
     local l = {}
     for k in pairs(self:Data().p) do
         if self:DaysDone(k) > 0 then

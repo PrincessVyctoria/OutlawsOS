@@ -102,6 +102,11 @@ local function kept(what, fn)
     return v
 end
 H.Kept = kept
+-- What was worked out from one record (a player's days, their part in the finale, their extras): the points of each day and the
+-- sum for catching up. Whoever changes a record calls stale() on it. So news about one player costs one player, not the guild.
+local worked = setmetatable({}, { __mode = "k" })
+local function of(rec) local c = worked[rec]; if not c then c = {}; worked[rec] = c end return c end
+local function stale(rec) if rec then worked[rec] = nil end end
 local num = H.Num
 local function bits(a, b) local r, p = 0, 1; for _ = 1, 3 do if a % 2 == 1 or b % 2 == 1 then r = r + p end a, b, p = floor(a / 2), floor(b / 2), p * 2 end return r end
 local function jobs(n) n = (n or 0) % 8; return n % 2 + floor(n / 2) % 2 + floor(n / 4) % 2 end
@@ -133,7 +138,7 @@ local function takeP(k, x)
         p.iv = nil
         if type(x.iv) == "table" then p.iv = {}; for i = 1, min(8, #x.iv) do p.iv[i] = key(x.iv[i]) end end
     end
-    if any then s.p[k] = p end
+    if any then s.p[k] = p; stale(p) end
     return any
 end
 local function takeFin(k, x)
@@ -142,7 +147,7 @@ local function takeFin(k, x)
     local f, any = s.fin[k] or { l = 0, w = 0 }, s.fin[k] == nil
     for _, n in ipairs({ "l", "w" }) do local v = num(x[n]); if v and v == floor(v) and v > f[n] and v <= (n == "l" and 60 or 4000) then f[n] = v; any = true end end
     local r = num(x.r); if r and H.ROLES[r] and f.r ~= r then f.r = r; any = true end
-    if any then s.fin[k] = f end
+    if any then s.fin[k] = f; stale(f); stale(s.p[k]) end
     return any
 end
 H._takeP, H._takeFin = takeP, takeFin
@@ -170,7 +175,7 @@ local function takeX(k, x)
         local function pick(n, top) n = num(n); return n and n == floor(n) and n >= 1 and n <= top and n or nil end
         o.v, o.em, o.co, o.tv, any = v, pick(x.em, 10), pick(x.co, 8), pick(x.tv, 4), true
     end
-    if any then s.x[k] = o end
+    if any then s.x[k] = o; stale(o) end
     return any
 end
 H._takeX = takeX
@@ -208,14 +213,20 @@ local function sumOf(k, p, f)
     if f then l[#l + 1] = f.l; l[#l + 1] = f.w; l[#l + 1] = tostring(f.r) end
     return sum(table.concat(l, "|"), 5)
 end
+-- The same for what is kept here, worked out once until it changes.
+local function mySum(k, p, f) local c = of(p or f); if not c.sum then c.sum = sumOf(k, p, f) end return c.sum end
+local function mySumX(k, x) local c = of(x); if not c.sum then c.sum = sumOfX(k, x) end return c.sum end
+local heaps, xheaps = {}, {}      -- which heap a name is in never changes
+local function myHeap(k) local h = heaps[k]; if not h then h = heapOf(k); heaps[k] = h end return h end
+local function myXheap(k) local h = xheaps[k]; if not h then h = xheapOf(k); xheaps[k] = h end return h end
 function H:Sums()
     local s, out = self:Data(), {}
     for i = 1, HEAPS + 1 do out[i] = 0 end
-    for k, p in pairs(s.p) do local h = heapOf(k); out[h] = (out[h] + sumOf(k, p, s.fin[k])) % 2147483629 end
-    for k, f in pairs(s.fin) do if not s.p[k] then local h = heapOf(k); out[h] = (out[h] + sumOf(k, nil, f)) % 2147483629 end end
+    for k, p in pairs(s.p) do local h = myHeap(k); out[h] = (out[h] + mySum(k, p, s.fin[k])) % 2147483629 end
+    for k, f in pairs(s.fin) do if not s.p[k] then local h = myHeap(k); out[h] = (out[h] + mySum(k, nil, f)) % 2147483629 end end
     for i = 1, 5 do out[HEAPS + 1] = sum(tostring(s.doors[i]), out[HEAPS + 1] + i) end
     for i = 1, XH do out[HEAPS + 1 + i] = 0 end
-    for k, x in pairs(s.x) do local h = xheapOf(k); out[h] = (out[h] + sumOfX(k, x)) % 2147483629 end
+    for k, x in pairs(s.x) do local h = myXheap(k); out[h] = (out[h] + mySumX(k, x)) % 2147483629 end
     return out
 end
 -- What is in these heaps (set[i] = true), with the names.
@@ -233,7 +244,8 @@ local function clock() return GetTime and GetTime() or 0 end
 function H:Pull()
     if self.demo or not GuildOS.SyncService then return end
     askAt = clock()
-    self:Publish("ask", { s = self:Sums(), to = GuildOS.SyncService:PickOne() })
+    worked = setmetatable({}, { __mode = "k" })      -- now and then from scratch, to be safe
+    self:Publish("ask", { s = self:Sums(), to = GuildOS.SyncService:PickOne(nil, "3.13.00") })      -- somebody who knows of the extras too
 end
 -- Somebody asked: what differs, unless somebody else was quicker.
 local function answer(d)
@@ -341,7 +353,7 @@ function H:TouchX(fn, chosen)
     local s, k = self:Data(), self:Key()
     local x = s.x[k] or { b = {} }
     s.x[k] = x
-    fn(x)
+    fn(x); stale(x)
     if chosen then x.v = max(self:Now(), (x.v or 0) + 1) end
     self._take.name(k, mainName(k) or self.Me(), self.MyClass())
     self:SendX(); self:Changed()
@@ -355,7 +367,7 @@ local function touch(fn)
     local s, k = H:Data(), H:Key()
     local p = s.p[k] or { d = {} }
     s.p[k] = p
-    fn(p)
+    fn(p); stale(p)
     p.v = max(H:Now(), (p.v or 0) + 1)
     H._take.name(k, mainName(k) or H.Me(), H.MyClass())
     H:Send(true); H:Changed()
@@ -372,7 +384,7 @@ function H:SetRole(r)
     local s = self:Data(); s.own = {}
     return true
 end
-function H:DaysDone(k) local n = 0; for _, v in pairs((self:Data().p[k or self:Key()] or { d = {} }).d) do if jobs(v) > 0 then n = n + 1 end end return n end
+function H:DaysDone(k) local p = self:Data().p[k or self:Key()]; return p and self:Days(p).n or 0 end
 -- The day somebody had done n days of jobs, as a time; for keepsakes.
 function H:DayAt(k, n)
     local p, l = self:Data().p[k], {}
@@ -449,7 +461,7 @@ function H:Note(ev, n)
     if self.EXTRA[ev] then extra = min(self.EXTRA_MAX, extra + self.EXTRA[ev] * n * (self:Tip() == ev and 2 or 1)) end
     local now_ = done + 8 * extra
     if now_ ~= val then
-        self:Data().p[self:Key()].d[d] = now_
+        local mine = self:Data().p[self:Key()]; mine.d[d] = now_; stale(mine)
         self:Send(); self:Changed(); self:Check()
     end
 end
@@ -477,7 +489,7 @@ end
 function H:CrewPoints(c) return kept(c, function() return self:_CrewPoints(c) end) end
 function H:_CrewPoints(c)
     local n = 0
-    for _, k in ipairs(c.who) do for d in pairs(self:Data().p[k].d) do n = n + self:Points(k, d) end end
+    for _, k in ipairs(c.who) do for d = 1, self.DAYS do n = n + self:Points(k, d) end end
     for d = 1, self.DAYS do n = n + self:CrewBonus(c, d) end
     return n
 end
@@ -553,23 +565,26 @@ H.LATE = 6
 function H:Boost(k, d, first)
     local p = self:Data().p[k]
     if not p then return 1 end
-    -- the first two days of jobs, as one number
-    local q = not first and kept("two" .. k, nil)
-    if not q then
-        local a, b = 0, 0
-        for i = 1, self.DAYS do if jobs(p.d[i]) > 0 or (first and i == d) then if a == 0 then a = i else b = i break end end end
-        q = a * 100 + b
-        if not first then memo["two" .. k] = q end
-    end
-    local a = floor(q / 100)
-    return a >= self.LATE and (d == a or d == q % 100) and 2 or 1
+    local a, b
+    if first then for i = 1, self.DAYS do if jobs(p.d[i]) > 0 or i == d then if not a then a = i else b = i break end end end
+    else local c = self:Days(p); a, b = c.a, c.b end
+    return a and a >= self.LATE and (d == a or d == b) and 2 or 1
 end
 function H:Worth(v, d) return jobs(v) * self.JOB_PTS + (v % 2 == 1 and self:JobPts(1, d) - self.JOB_PTS or 0) + floor(v / 8) end
-function H:Points(k, d) local v = (self:Data().p[k] or { d = {} }).d[d] or 0; return v == 0 and 0 or self:Worth(v, d) * self:Boost(k, d) end
+-- A player's days: the points of each, how many had a job, and the first two of those.
+function H:Days(p)
+    local c = of(p)
+    if c.n then return c end
+    c.n = 0
+    for d = 1, self.DAYS do if jobs(p.d[d]) > 0 then c.n = c.n + 1; if not c.a then c.a = d elseif not c.b then c.b = d end end end
+    for d = 1, self.DAYS do local v = p.d[d]; if v and v > 0 then c[d] = self:Worth(v, d) * (c.a and c.a >= self.LATE and (d == c.a or d == c.b) and 2 or 1) end end
+    return c
+end
+function H:Points(k, d) local p = self:Data().p[k]; return p and self:Days(p)[d] or 0 end
 function H:Total(from, to) return kept(from * 100 + to, function() return self:_Total(from, to) end) end
 function H:_Total(from, to)
     local s, n = self:Data(), 0
-    for k, p in pairs(s.p) do for d in pairs(p.d) do if d >= from and d <= to then n = n + self:Points(k, d) end end end
+    for _, p in pairs(s.p) do local c = self:Days(p); for d = from, min(to, self.DAYS) do n = n + (c[d] or 0) end end
     for _, c in ipairs(self:Crews()) do for d = from, to do n = n + self:CrewBonus(c, d) end end
     return n
 end

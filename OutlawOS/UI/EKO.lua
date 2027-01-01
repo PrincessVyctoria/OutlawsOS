@@ -11610,6 +11610,12 @@ EKO.extraSlash = function(cmd, rest)
         if GuildOS.Aux then GuildOS.Aux:Px(strtrim(rest or "")) end
         return true
     end
+    if cmd == "promoted" then
+        -- /eko promoted [rank]: look at the "You've been promoted!" window
+        local arg = strtrim(rest or "")
+        if GuildOS.PromotedNotice then GuildOS.PromotedNotice:Show(arg ~= "" and arg or "Outlaw", "Eastern Kingdoms Outlaws", nil) end
+        return true
+    end
     if cmd == "ksnew" then
         -- /eko ksnew [keepsake id, or a rarity]: preview the keepsake unlock pop-up
         local arg = strtrim(rest or ""):lower()

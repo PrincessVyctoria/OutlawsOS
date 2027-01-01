@@ -152,11 +152,14 @@ local STAND = {
 local SCENE = { corridor = "ar_frozen", vault = "ar_frozen", road = "ar_snow", game1 = "ar_frozen", game2 = "ar_frozen", game3 = "ar_snow", game4 = "ar_snow" }
 local MEDIA = "Interface\\AddOns\\OutlawOS\\Media\\"
 for _, k in ipairs({ "htkey", "htplan", "htlock", "htlook", "htmuscle", "htdrive", "htgem", "htmedal" }) do G.ART["ks_" .. k] = { "@ks_" .. k, 0, 1, 0, 1, 1 } end
+-- Which picture is on what: closing the window lets go of them all, opening it puts them back (G.Drop, G.Fetch).
+local on = setmetatable({}, { __mode = "k" })
+function G.Put(t, file) if on[t] ~= file then on[t] = file; t:SetTexture(file) end end
 function G.Pic(t, key)
     local a = G.ART[key]
-    if a then t:SetTexture(a[1]:sub(1, 1) == "@" and MEDIA .. a[1]:sub(2) or MEDIA .. "Heist\\" .. a[1]); t:SetTexCoord(a[2] or 0, a[3] or 1, a[4] or 0, a[5] or 1); return true end
-    if SCENE[key] then t:SetTexture(MEDIA .. "Pets\\" .. SCENE[key]); t:SetTexCoord(0, 1, 0, 1); return end
-    t:SetTexture(STAND[key] or key); t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    if a then G.Put(t, a[1]:sub(1, 1) == "@" and MEDIA .. a[1]:sub(2) or MEDIA .. "Heist\\" .. a[1]); t:SetTexCoord(a[2] or 0, a[3] or 1, a[4] or 0, a[5] or 1); return true end
+    if SCENE[key] then G.Put(t, MEDIA .. "Pets\\" .. SCENE[key]); t:SetTexCoord(0, 1, 0, 1); return end
+    G.Put(t, STAND[key] or key); t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 end
 -- The same, and as big as fits in a square of this size without getting out of shape.
 function G.Fit(t, key, size)
@@ -173,8 +176,8 @@ end
 -- What this window has in memory. A picture is only held while the window is open: closing it lets go of all of them.
 local held = {}
 local function hold(t, file) t:SetTexture(file); held[#held + 1] = { t, file } end
-function G.Drop() for _, h in ipairs(held) do h[1]:SetTexture(nil) end G.dropped = true end
-function G.Fetch() if G.dropped then G.dropped = nil; for _, h in ipairs(held) do if h[2] then h[1]:SetTexture(h[2]) end end end end
+function G.Drop() if G.dropped then return end for _, h in ipairs(held) do h[1]:SetTexture(nil) end for t in pairs(on) do t:SetTexture(nil) end G.dropped = true end
+function G.Fetch() if G.dropped then G.dropped = nil; for _, h in ipairs(held) do if h[2] then h[1]:SetTexture(h[2]) end end for t, f in pairs(on) do t:SetTexture(f) end end end
 -- A whole painted page (pg_<name>) behind everything in f. The file is the page at its own size: the left 1024 across, and
 -- under that the last 320, cut in three.
 function G.Page(f, name, layer, sub)

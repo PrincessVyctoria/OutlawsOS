@@ -112,7 +112,7 @@ local TOOLS = {
 function Panel:Tools(head)
     local l = {}; self.tools = l
     for i, T in ipairs(TOOLS) do
-        local b = spot(head, 0, 0, 82, 30, function() Panel:Open(T[1]) end, "join", T[2], #T[2] > 9 and 11 or 13); l[i] = b
+        local b = spot(head, 0, 0, 82, 30, function() Panel:Open(T[1]) end, "join", T[2], #T[2] > 8 and 11 or 13); l[i] = b
         b.g = KU.glow(b, 10, 1, 0.75, 0.3, 1, "BACKGROUND", 1); b.g:SetPoint("TOPLEFT", -22, 20); b.g:SetPoint("BOTTOMRIGHT", 22, -20); b.g:SetAlpha(0)
         tip(b, function() return T[2], T[3] end)
         G.Live(b, function(t) b.g:SetAlpha(b.new and 0.55 + 0.3 * sin(t * 4) or 0) end)
@@ -296,7 +296,7 @@ local function petOf(k)      -- what somebody's companion looks like, as far as 
     if not (e and P.SPECIES[e.id]) then return nil end
     return e, B.Sheet(e.id, e.lv, e.f)
 end
-local function petOn(t, e, key) t:SetTexture("Interface\\AddOns\\OutlawOS\\Media\\Pets\\pet_" .. key); t.outfit = e.w; t.key = key end
+local function petOn(t, e, key) G.Put(t, "Interface\\AddOns\\OutlawOS\\Media\\Pets\\pet_" .. key); t.outfit = e.w; t.key = key end
 S.hideout = { title = function() local c = H:MyCrew(); return c and up(c.name) or "THE HIDEOUT" end, build = function(f)
     for _, q in ipairs({ { 0.308, 0.25 }, { 0.685, 0.25 }, { 0.38, 0.53 }, { 0.61, 0.53 } }) do G.Torch(f, FX + FW * q[1], FY + FH * q[2], 210) end
     f.top = dark(f, 400, 190, 544, 62, 0.72); f.rv = words(f, 18, 530, CREAM, "CENTER"); at(f.rv, f, 407, 198)
@@ -392,10 +392,12 @@ end
 S.road = { title = "THE ROAD HOME", build = function(f)
     G.Snow(f, FX, FY, FW, FH, 60); G.Torch(f, FX + FW * 0.835, FY + FH * 0.60, 260); G.Torch(f, FX + FW * 0.87, FY + FH * 0.585, 180)
     f.s = {}
-    for i = 1, 40 do
+    function f.sled(i)      -- made when there is somebody for it
+        if f.s[i] then return f.s[i] end
         local s = CreateFrame("Frame", nil, f); s:SetSize(60, 48); s:EnableMouse(true); f.s[i] = s
         s.g = KU.glow(s, 120, 1, 0.8, 0.3, 0.6, "BACKGROUND", 1); s.g:SetPoint("CENTER"); s.t = s:CreateTexture(nil, "ARTWORK", nil, 2); G.Pic(s.t, "sled2"); s.t:SetAllPoints(); s.n = txt(s, 15, "serifBold", GOLD, "CENTER"); s.n:SetPoint("BOTTOM", s, "TOP", 0, 0)
         tip(s, function() return s.who, s.u >= 1 and "Home already, boots by the fire." or floor(s.u * 100) .. "% of the way home." end)
+        return s
     end
     f.w = CreateFrame("Frame", nil, f); f.w:SetSize(90, 110); f.w:EnableMouse(true); f.war = G.Reel(f.w, 110, "ARTWORK", 3); f.war:Point("CENTER", f.w, "CENTER"); tip(f.w, function() return "Warden Hoarfrost", "One boot, and very cross. The hotter it is, the closer he gets." end)
     dark(f, 74, 640, 440, 44, 0.75); f.t = NAR(f, 16, CREAM, "CENTER"); f.t:SetWidth(420); at(f.t, f, 84, 652)
@@ -403,16 +405,17 @@ S.road = { title = "THE ROAD HOME", build = function(f)
 end, paint = function(f)
     scene("road2")
     local l, me_ = H:Sleds(), H:Key()
-    if #l > 40 then for i, x in ipairs(l) do if x.k == me_ and i > 40 then l[40] = x end end end
+    local most = min(40, #l); local mine = nil
+    if #l > 40 then for i, x in ipairs(l) do if x.k == me_ and i > 40 then mine = x end end end
     local home = 0
-    for i, s in ipairs(f.s) do
-        local x = l[i]; s:SetShown(x ~= nil)
+    for i = 1, max(most, #f.s) do
+        local s, x = f.sled(i), i <= most and (i == 40 and mine or l[i]) or nil; s:SetShown(x ~= nil)
         if x then
             s.to, s.u, s.who, s.me = x.u, x.u, H:Called(x.k), x.k == me_; s.k = (#x.k * 7 + x.k:byte(1) * 3) % 11 / 10 - 0.5; if f.fresh or not s.at then s.at = f.fresh and 0 or x.u end
             s.n:SetText(s.me and "You" or ""); s.g:SetShown(s.me); s:SetFrameLevel(f:GetFrameLevel() + (s.me and 6 or 3))
         end
     end
-    for _, x in ipairs(H:Sleds()) do if x.u >= 1 then home = home + 1 end end
+    for _, x in ipairs(l) do if x.u >= 1 then home = home + 1 end end
     f.to = H:WardenAt(); f.at = f.fresh and 0 or f.at or f.to
     f.h:SetText(H:Closed() and "Home! And the Warden is having soup." or ""); f.t:SetText(H:Closed() and home .. " sleds made it all the way home." or "Jobs on Jan 17 and 18 move your sled. " .. home .. " home so far.")
     return "Heat " .. H:Heat() .. "%"

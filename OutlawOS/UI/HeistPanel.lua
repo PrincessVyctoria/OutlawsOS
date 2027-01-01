@@ -779,7 +779,9 @@ function Panel:Refresh()
     for _, b in ipairs(ui.pv) do b:SetShown(H:MayPreview() and not pre) end
     ui.off:SetShown(pre)
     if ui.view ~= "score" or not H:Live() then self:Clock() end
-    local ok, err = pcall(VIEW[ui.view].refresh, ui.views[ui.view])
+    local over = self.stage and self.stage:IsShown()      -- a side page covers this one: it is painted when that closes
+    local ok, err = true, nil
+    if not over then ok, err = pcall(VIEW[ui.view].refresh, ui.views[ui.view]) end
     if not ok then GuildOS:Print("The Great Heist: " .. tostring(err)) end
     self:Head()
     if self.Extra then ok, err = pcall(self.Extra, self); if not ok then GuildOS:Print("The Great Heist: " .. tostring(err)) end end
