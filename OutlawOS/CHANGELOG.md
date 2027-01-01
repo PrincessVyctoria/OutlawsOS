@@ -1,3 +1,8 @@
+## 3.14.02 (1 Jan 2027) — [Improvement] Festivals without pets in the way
+
+- **Pets stay off the festival pages.** Your companion and visiting pets no longer walk through The Great Heist or any other festival. They come back on every other page.
+- **The Great Heist:** the small buttons at the top fit their words, and "Open spot" on an empty crew card can be read.
+
 ## 3.14.01 (1 Jan 2027) — [Improvement] Raids next to the Calendar
 
 - **The Raids tab moved:** it sits right before the Calendar now.

@@ -102,8 +102,8 @@ end
 ----------------------------------------------------------------------
 local TOOLS = {
     { "letter", "LETTER", "The Warden writes every morning.", function() return H:LetterDay() > 0 end, function() return H:LetterNew() end },
-    { "board", "TODAY'S BEST", "The best at each of the four mini-games today.", function() return H:Day() ~= nil and not H:RoadOpen() end },
-    { "traitor", "THE TRAITOR", "Somebody tipped off the Warden. Who was it?", function() return (H:Day() or H.DAYS) >= H.VOTE_FROM and H:Now() >= H.SHOW_FROM end, function() return H:VoteOpen() and not H:MyVote() end },
+    { "board", "THE BEST", "The best at each of the four mini-games today.", function() return H:Day() ~= nil and not H:RoadOpen() end },
+    { "traitor", "TRAITOR", "Somebody tipped off the Warden. Who was it?", function() return (H:Day() or H.DAYS) >= H.VOTE_FROM and H:Now() >= H.SHOW_FROM end, function() return H:VoteOpen() and not H:MyVote() end },
     { "hideout", "HIDEOUT", "Your crew's own place.", function() return H:MyCrew() ~= nil end },
     { "wanted", "WANTED", "Your pet on a poster.", function() return H:Mine().r ~= nil end },
     { "road", "ROAD HOME", "Everybody's sled, and the Warden behind them.", function() return H:RoadOpen() end, function() return not H:Closed() end },

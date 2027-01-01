@@ -1,4 +1,4 @@
--- UI/PetPal.lua: the pet that keeps you company. It stands on the OutlawOS window on every page, wherever you drag it.
+-- UI/PetPal.lua: the pet that keeps you company. It stands on the OutlawOS window on every page but the festivals', wherever you drag it.
 -- 3.00.41: it wanders. It walks along the tops of the page's panels, hops from one to the next, pokes a button, comes to see
 -- what the mouse is doing and visits a guildmate's pet. It only stops where it covers no text and no button, takes no clicks
 -- while it moves, and never presses anything. The pet window > Options, or Low-Power Mode, keeps it in its place.
@@ -59,7 +59,20 @@ local function build()
     f:SetScript("OnEnter", function() C.last = C.t; if GameTooltip and not C.drag then GameTooltip:SetOwner(f, "ANCHOR_TOP"); GameTooltip:SetText(C.guest and P.NameOf(C.id, 1) or P:Called(C.id), 1, 0.84, 0.47); GameTooltip:AddLine("Click to pet. Drag to move. Right-click for My Pets.", 1, 1, 1); GameTooltip:Show() end end)
     f:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     f:SetScript("OnShow", function() C.last = C.t; C:Refresh() end)
-    f:SetScript("OnUpdate", function(_, el) C:Tick(el) end)
+    f:SetScript("OnUpdate", function(_, el) if not C.Away(f) then C:Tick(el) end end)
+end
+-- No pets on a festival's pages (3.14.02): they have scenes and games of their own. The frame stays, unseen and out of the mouse's way.
+function C.Away(f)
+    local w, F = host(), GuildOS.Festivals
+    local tab = w and w.activeTab
+    local away = tab ~= nil and (tab == "festivals" or F and F.BY_ID and F.BY_ID[tab] ~= nil) or false
+    if away ~= (f.away or false) then
+        f.away = away; f:SetAlpha(away and 0 or 1)
+        if away and GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(f) then GameTooltip:Hide() end
+        if not away then f:EnableMouse(true) end
+    end
+    if away and f:IsMouseEnabled() then f:EnableMouse(false) end
+    return away
 end
 C.t, C.last, C.acc = 0, 0, 0
 function C:Greet() self.happy, self.last = self.t, self.t; voice() end
@@ -264,7 +277,7 @@ function C:Set(to)
     self.f:EnableMouse(false); if GameTooltip and GameTooltip:IsOwned(self.f) then GameTooltip:Hide() end
 end
 -- What it makes of a page, now and then.
-local MOOD = { shop = "love", movies = "laugh", raffle = "shock", raidnight = "taunt", raids = "taunt", recipes = "shock", roster = "gg", festivals = "love" }
+local MOOD = { shop = "love", movies = "laugh", raffle = "shock", raidnight = "taunt", raids = "taunt", recipes = "shock", roster = "gg" }
 function C:Arrive()
     local to = self.go.b
     self.go = nil

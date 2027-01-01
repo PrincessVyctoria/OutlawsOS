@@ -203,7 +203,7 @@ end, refresh = function(v)
         local ro = q and q.r
         G.Pic(w.p, "who" .. (ro and FACE[ro] or i)); w.p:SetDesaturated(not k2); w.p:SetVertexColor(k2 and 1 or 0.45, k2 and 1 or 0.48, k2 and 1 or 0.58)
         w.i:SetShown(ro ~= nil and ro ~= 3); if ro then G.Pic(w.i, ICO[ro]) end
-        w.n:SetText(k2 and H:Called(k2) or "Open spot"); w.r:SetText(ro and ({ "Lockpick", "Lookout", "Muscle", "Driver" })[ro] or "")
+        w.n:SetText(k2 and H:Called(k2) or "Open spot"); color(w.n, k2 and INK or { 0.74, 0.79, 0.88 }); w.r:SetText(ro and ({ "Lockpick", "Lookout", "Muscle", "Driver" })[ro] or "")
         w.ready = k2 and day and H.JobCount(q.d[day]) > 0 or false; w.ok:SetShown(w.ready)
         w.tip1 = k2 and H:Called(k2) or c and c.name or "No crew yet"; w.tip2 = k2 and (ro and H.ROLES[ro].name .. ". " or "") .. (w.ready and "Ready today." or day and "No job yet today." or "") or "Click to see the crews."
     end

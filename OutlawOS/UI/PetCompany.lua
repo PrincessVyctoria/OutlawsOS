@@ -50,7 +50,7 @@ function G:Guest()
         end)
         f:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
         f:SetScript("OnShow", function() G.came = clock() end)
-        f:SetScript("OnUpdate", function(_, el) G:GuestTick(el) end)
+        f:SetScript("OnUpdate", function(_, el) if not C.Away(f) then G:GuestTick(el) end end)
         f:SetScript("OnHide", function() f.tex:SetTexture(nil); f.key = nil end)
     end
     f.info = v; f:Show()
