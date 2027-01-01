@@ -67,10 +67,19 @@ for id, n in pairs(GILDED) do for i = 1, n do for _, t in ipairs({ ART.pets, ART
 local function sheet(id, level, f) id = P.Base(id); return id .. P.Stage(id, level) .. (f and GILDED[id] and "f" or "") end
 B.Sheet = sheet
 
+-- Pictures of the game's own, for what has no painted one yet.
+local GI = "Interface\\Icons\\"
+B.ICON = {
+    status_bleed = GI .. "Ability_Gouge", status_poison = GI .. "Ability_Creature_Poison_02", status_crack = GI .. "Ability_Warrior_Sunder", status_tough = GI .. "INV_Shield_06",
+    status_rage = GI .. "Ability_Warrior_BattleShout", status_regen = GI .. "Spell_Nature_Rejuvenation", status_ember = GI .. "Spell_Fire_Fire",
+    bag_snack = GI .. "INV_Misc_Food_15", bag_smoke = GI .. "Ability_Vanish", bag_horn = GI .. "INV_Misc_Horn_01", bag_salve = GI .. "INV_Potion_54", bag_pepper = GI .. "Spell_Fire_Fire", bag_herbs = GI .. "INV_Misc_Flower_02",
+    bag_tonic = GI .. "INV_Shield_05", bag_vial = GI .. "Ability_Creature_Poison_02", bag_drum = GI .. "INV_Misc_Drum_01", bag_ember = GI .. "Spell_Fire_SelfDestruct", bag_feast = GI .. "INV_Misc_Food_11",
+}
 function B.Item(tex, key, h)
     local a = key and ART.items[key]
     if tex.item == key then return end
     tex.item = key
+    if B.ICON[key or ""] and not a then tex:SetTexture(B.ICON[key]); tex:SetTexCoord(0.08, 0.92, 0.08, 0.92); tex:SetSize(h * 0.86, h * 0.86); return end
     if not a then tex:SetTexture(nil); return end
     tex:SetTexture(MEDIA .. a[1]); tex:SetTexCoord(a[2] / 512, (a[2] + a[4]) / 512, a[3] / 512, (a[3] + a[5]) / 512)
     local k = h / max(a[4], a[5])
@@ -483,7 +492,7 @@ end
 function B:Count(l)
     local s = self.s
     if not P.Note or s.preview then return end
-    if l.move == "gets" then if l.who ~= s.me then P:Note("status") end return end
+    if l.move == "gets" then local k = P.STATE_BY[l.what]; if l.who ~= s.me and k and not k[4] then P:Note("status") end return end
     if l.who ~= s.me then return end
     if l.move == "special" or l.move == "ultimate" or l.move == "guard" then P:Note(l.move) end
     if l.crit then P:Note("crit") end
@@ -703,6 +712,7 @@ end
 function B:Choose(move)
     local s = self.s
     if not (s and s.phase == "fight" and not s.watch and not s.busy and P.CanUse(s.b, s.me, move)) then return end
+    if P.ITEM_BY[move] and P:Stock(move) < 1 then return end
     local n = s.base + s.b.turn
     if s.wait then
         if s.practice or move == s.chosen or s.late or not s.my[n] or s.my[n].sent then return end
@@ -1009,6 +1019,7 @@ function B:Begin(seed)
         end
         s.b = P.NewTeams(seed, team(s.host and s.mineT or s.hisT), team(s.host and s.hisT or s.mineT), s.place)
     end
+    s.b.plain = (s.match or s.draft) and true or nil      -- even levels and drafts: nothing that was bought
     if not s.mode then s.b.wx = P.Weather(seed) end
     if s.host and not s.practice and not s.watch then self:Air(seed) end
     if s.mode and s.mode.det then s.b.noItems = true end
@@ -1150,6 +1161,8 @@ end
 
 local function sideOf(s, w) return w == s.me and "L" or "R" end
 local function sound(e, at, name) e.sn = (e.sn or 0) + 1; e[e.sn] = name; e["t" .. e.sn] = at end
+-- What each effect looks and sounds like when it lands or hurts.
+B.EFX = { burn = "fire", bleed = "bite", poison = "thorn", chill = "crystal", crack = "heavy", dizzy = "gale", tough = "level", rage = "level", regen = "level", ember = "fire" }
 function B:Play(log)
     local s = self.s
     s.busy, s.wait = true, nil
@@ -1167,9 +1180,13 @@ function B:Play(log)
         elseif l.move == "enters" then
             cur[l.who] = l.to
             e.k, e.len, e.at_ = "enters", l.ko and 1.7 or 0.9, l.ko and 0.8 or 0.1; sound(e, l.ko and 0 or 0.05, l.ko and "ko" or "gale"); if l.ko then sound(e, 0.8, "start") end
-        elseif l.move == "item" then e.k, e.len, e.on = "item", 0.95, l.who; sound(e, 0, l.what == "snack" and "level" or l.what == "smoke" and "gale" or "win")
-        elseif l.move == "gets" then e.k, e.len, e.on = "gets", 0.75, l.who; sound(e, 0, l.what == "burn" and "fire" or l.what == "chill" and "crystal" or "gale")
-        elseif l.move == "burn" then e.k, e.len, e.on = "burn", 0.8, l.who; sound(e, 0, "fire")
+        elseif l.move == "item" then
+            e.k, e.len, e.on = "item", 0.95, l.who; sound(e, 0, (l.dmg or 0) > 0 and "level" or l.what == "smoke" and "gale" or "win")
+            if l.who == s.me and not (s.watch or s.preview or s.replay) then P:UseUp(l.what) end
+        elseif l.move == "gets" then e.k, e.len, e.on = "gets", 0.75, l.who; sound(e, 0, B.EFX[l.what] or "gale")
+        elseif l.move == "burn" then e.k, e.len, e.on = "burn", 0.8, l.who; sound(e, 0, B.EFX[l.what or "burn"])
+        elseif l.move == "mend" then e.k, e.len, e.on = "mend", 0.8, l.who; sound(e, 0, "turn")
+        elseif l.move == "rise" then e.k, e.len, e.on = "rise", 1.5, l.who; sound(e, 0.5, "win")
         else
             local id = idOf(l.who)
             local ult = l.move == "ultimate"
@@ -1177,7 +1194,7 @@ function B:Play(log)
             e.slow = (l.move == "heavy" or ult) and HEAVY or 1
             local own = ART.sets[self.f.side[sideOf(s, l.who)].key or ""]; if own and own[l.move] then e.slow = LONG_SLOW[l.move] or e.slow end
             e.hit = (DUR[1] + DUR[2]) * e.slow + DUR[3] + DUR[4]
-            e.fx = ult and (id == "phoenix" and "dawn" or P.SIGN[id] and P.SIGN[id][3] or "lightning") or l.move == "special" and (l.alt and P.ALT_FX[P.SPECIES[id][1]] or P.SPECIAL_FX[id]) or l.move == "heavy" and "heavy" or "strike"
+            e.fx = ult and (id == "phoenix" and "dawn" or P.SIGN[id] and P.SIGN[id][3] or "lightning") or l.move == "special" and (l.alt and P.SECOND[id][3] or P.SPECIAL_FX[id]) or l.move == "heavy" and "heavy" or "strike"
             if l.guarded and l.move ~= "special" and not ult then e.fx = "block" elseif l.crit and l.move ~= "special" and not ult then e.fx = "crit" end
             if e.fx == "bulwark" then e.own = true end
             local lead = max(0, (ART.hit[e.fx] or 0) - e.hit)
@@ -1212,7 +1229,7 @@ function B:Hurt(w, n, l)
     local x = sideOf(s, w) == "L" and LX or RX
     if l.miss then number(o, "Missed!", SOFT, x)
     elseif l.guarded then number(o, "Blocked! " .. n, BLUE, x)
-    elseif l.move == "burn" then number(o, "Burn " .. n, RED, x)
+    elseif l.move == "burn" then number(o, (l.what == "bleed" and "Bleed " or l.what == "poison" and "Poison " or "Burn ") .. n, l.what == "poison" and { 0.65, 0.95, 0.40 } or RED, x)
     elseif l.combo then number(o, l.combo .. "! " .. n, { 0.75, 0.95, 1 }, x)
     elseif l.move == "ultimate" then number(o, "Ultimate! " .. n, GOLD, x)
     elseif l.crit then number(o, "Critical! " .. n, GOLD, x)
@@ -1356,8 +1373,8 @@ function B:Effects()
         local it = e.log.what
         if not e.done then
             e.done = true
-            if it == "snack" then s.hp[e.who] = min(seen(s, e.who).max, s.hp[e.who] + e.dmg) end
-            number(o, it == "snack" and "+" .. e.dmg or P.ITEM_BY[it][2] .. "!", { 0.6, 0.95, 0.6 }, x)
+            if (e.dmg or 0) > 0 then s.hp[e.who] = min(seen(s, e.who).max, s.hp[e.who] + e.dmg) end
+            number(o, (e.dmg or 0) > 0 and "+" .. e.dmg or P.ITEM_BY[it][2] .. "!", { 0.6, 0.95, 0.6 }, x)
         end
         local fx = it == "smoke" and "smoke" or "level"
         if e.t < 0.6 then fxFile(o.fx, fx); o.fx:Show(); putFx(o.fx, self.f.area, fx, min(6, floor(e.t / 0.1) + 1), x, FOOT - 120, 250, false) else o.fx:Hide() end
@@ -1367,8 +1384,18 @@ function B:Effects()
             if e.k == "burn" then self:Hurt(e.on, e.dmg, e.log) else self:Gets(e.on, e.log.what) end
         end
         local o = self.f.side[sideOf(s, e.on)]
-        local fx = (e.k == "burn" or e.log.what == "burn") and "fire" or e.log.what == "chill" and "crystal" or "gale"
+        local fx = B.EFX[e.log.what or "burn"] or "gale"
         if e.t < 0.54 then fxFile(o.fx, fx); o.fx:Show(); putFx(o.fx, self.f.area, fx, min(6, floor(e.t / 0.09) + 1), e.on == s.me and LX or RX, FOOT - 100, 170, false) else o.fx:Hide() end
+    elseif e.k == "mend" or e.k == "rise" then
+        local o, x = self.f.side[sideOf(s, e.on)], e.on == s.me and LX or RX
+        local at = e.k == "rise" and 0.5 or 0
+        if not e.done and e.t >= at then
+            e.done = true
+            s.hp[e.on] = min(seen(s, e.on).max, s.hp[e.on] + e.dmg)
+            number(o, e.k == "rise" and "Back on its feet!" or "+" .. e.dmg, e.k == "rise" and GOLD or { 0.6, 0.95, 0.6 }, x)
+        end
+        local u, fx = e.t - at, e.k == "rise" and "fire" or "level"
+        if u >= 0 and u < 0.6 then fxFile(o.fx, fx); o.fx:Show(); putFx(o.fx, self.f.area, fx, min(6, floor(u / 0.1) + 1), x, FOOT - 120, e.k == "rise" and 320 or 190, false) else o.fx:Hide() end
     elseif e.k == "thorns" then
         if not e.done then e.done = true; self:Hurt(e.on, e.dmg, e.log) end
         local o = self.f.side[sideOf(s, e.on)]

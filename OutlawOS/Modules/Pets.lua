@@ -278,7 +278,20 @@ end
 --              a horn fills the Ultimate and makes the next hit stronger.
 ----------------------------------------------------------------------
 -- Rules 6 (3.00.33): traits, stats that differ a little, weather, and an Ultimate of its own for every legendary.
-P.RULES = 6
+-- Rules 7 (3.00.43): more effects, bad and good, a second special for each pet instead of each type, and items to buy.
+P.RULES = 7
+-- What a pet can be, in the order it is shown: { key, name, what it does, good }. The number on a pet is the turns left.
+P.STATES = {
+    { "burn", "Burning", "Loses 4% of its health at the end of each turn. Rain puts it out." }, { "bleed", "Bleeding", "Loses 7% of its health after every turn it attacks. Guarding is safe." },
+    { "poison", "Poisoned", "Loses health every turn, and more each time: 2.5%, 5%, 7.5%..." }, { "dizzy", "Dizzy", "A third of its attacks miss." },
+    { "chill", "Chilled", "Hits a fifth weaker, and moves slower." }, { "crack", "Exposed", "Takes 20% more damage." },
+    { "tough", "Toughened", "Takes a third less damage.", true }, { "rage", "Fired Up", "Hits 30% harder.", true },
+    { "regen", "Mending", "Heals 6% at the end of each turn.", true }, { "ember", "Phoenix Ember", "If it's knocked out, it gets back up with 30% health.", true },
+}
+P.STATE_BY = {}
+for _, k in ipairs(P.STATES) do P.STATE_BY[k[1]] = k end
+P.BLEED, P.POISON, P.CRACK, P.TOUGH, P.RAGE, P.REGEN, P.EMBER = 0.07, 0.025, 1.20, 0.68, 1.30, 0.06, 0.30
+local TICKS = { burn = true, bleed = true, poison = true }      -- these count down as they hurt, the others at the end of the next turn
 -- Traits: small, and one for each pet for good. { key, name, what it does, how it behaves }
 P.TRAITS = {
     { "brave", "Brave", "Hits 8% harder when it is badly hurt.", "stands in front of you when something growls" }, { "sneaky", "Sneaky", "Critical hits come 3% more often.", "is never where you last saw it" },
@@ -320,8 +333,8 @@ function P.Weather(seed)
 end
 function P.WxNow(b) local w = b.wx; return w and b.turn >= w.from and b.turn <= w.to and P.WEATHER[w.k] or nil, w and w.k end
 -- The legendaries' own Ultimates: a little weaker, and they leave something behind.
-P.SIGN = P.PerKind({ wolf = { "Spirit Howl", "dizzy", "bite", "Leaves them dizzy." }, gryphon = { "Stormbreaker", "dizzy", "lightning", "Leaves them dizzy." }, drake = { "Prism Shatter", "chill", "crystal", "Leaves them chilled." },
-    toad = { "Royal Cannonball", "chill", "bulwark", "Leaves them chilled." }, whelp = { "Inferno", "burn", "fire", "Sets them on fire." }, pup = { "Gates of Hellfire", "burn", "bite", "Sets them on fire." }, phoenix = { "Dawn of the Empress" } })
+P.SIGN = P.PerKind({ wolf = { "Spirit Howl", "dizzy", "bite", "Leaves them dizzy." }, gryphon = { "Stormbreaker", "dizzy", "lightning", "Leaves them dizzy." }, drake = { "Prism Shatter", "crack", "crystal", "Leaves them exposed." },
+    toad = { "Royal Cannonball", "chill", "bulwark", "Leaves them chilled." }, whelp = { "Inferno", "burn", "fire", "Sets them on fire." }, pup = { "Gates of Hellfire", "bleed", "bite", "Leaves them bleeding." }, phoenix = { "Dawn of the Empress" } })
 function P.UltOf(id) return P.SIGN[id] and P.SIGN[id][1] or P.ULT[P.SPECIES[id][1]] end
 -- A draft: five pets out of the battle's own number, the same for both players, all level 20.
 P.DRAFT_LV = 20
@@ -333,14 +346,23 @@ function P.Draft(id)
 end
 function P.DraftFit(id) return { lv = P.DRAFT_LV, alt = nil, perk = "heart" } end
 P.ALT_AT, P.PERK_AT = 5, 3
-P.ALT = { fang = "Searing Claws", feather = "Dizzying Dive", shell = "Frozen Slam" }
-P.ALT_FX = { fang = "fire", feather = "gale", shell = "crystal" }
-P.ALT_TIP = { fang = "Hits, and the burn hurts for two more turns.", feather = "Hits, and leaves the other pet dizzy: a third of its next two attacks miss.", shell = "Hits, and chills the other pet: a fifth weaker and slower for two turns." }
+-- The second special, from level 5: { name, what it leaves behind, the effect on screen, how hard it hits for its type }.
+P.SECOND = P.PerKind({
+    cat = { "Raking Claws", "bleed", "bite", 0.77 }, fox = { "Searing Claws", "burn", "fire", 0.97 }, wolf = { "Grave Bite", "bleed", "bite", 0.77 }, hare = { "Firecracker Kick", "burn", "fire", 0.97 },
+    badger = { "Rending Charge", "bleed", "bite", 0.77 }, stoat = { "Starfall Claws", "burn", "fire", 0.97 }, coon = { "Tin Lid Toss", "crack", "heavy", 1.03 }, pup = { "Triple Bite", "bleed", "bite", 0.77 },
+    crow = { "Blackout Dive", "dizzy", "gale", 0.91 }, owl = { "Lantern Flash", "dizzy", "lantern", 0.91 }, gryphon = { "Static Dive", "dizzy", "lightning", 0.91 }, dove = { "Poisoned Rose", "poison", "thorn", 0.96 },
+    bat = { "Tainted Bite", "poison", "bite", 0.96 }, phoenix = { "Dizzying Dive", "dizzy", "gale", 0.91 }, whelp = { "Cinder Breath", "burn", "fire", 1.22 }, duck = { "Bilge Splash", "poison", "gale", 0.96 },
+    turtle = { "Frozen Slam", "chill", "crystal", 1.12 }, hog = { "Poison Quills", "poison", "thorn", 1.04 }, drake = { "Frost Shards", "chill", "crystal", 1.12 }, beetle = { "Shell Breaker", "crack", "heavy", 1.42 },
+    golem = { "Rockfall", "crack", "heavy", 1.42 }, toad = { "Toxic Tongue", "poison", "thorn", 1.04 }, dillo = { "Rolling Crush", "crack", "heavy", 1.42 },
+})
+P.EFFECT_TIP = { burn = "sets the other pet on fire for two more turns.", bleed = "leaves the other pet bleeding for two turns: attacking costs it health.", poison = "poisons the other pet for three turns. It gets worse each turn.",
+    dizzy = "leaves the other pet dizzy: a third of its next two attacks miss.", chill = "chills the other pet: a fifth weaker and slower for two turns.", crack = "leaves the other pet exposed: it takes 20% more damage for two turns." }
+local LASTS = { burn = 2, bleed = 2, poison = 3, dizzy = 2, chill = 2, crack = 2 }
 P.PERKS = {
     { "claw", "Sharp Claws", "Strikes hit 8% harder.", "Strikes hit 8% harder" }, { "fist", "Steady Paws", "Heavy misses less often: 15% instead of 25%.", "Heavy misses 15%, not 25%" },
     { "shield", "Thick Hide", "Guard blocks 60% instead of half.", "Guard blocks 60%" }, { "heart", "Big Heart", "4% more health.", "4% more health" },
     { "clover", "Lucky Charm", "Critical hits come more often: 17% instead of 12%.", "17% critical hits, not 12%" }, { "bolt", "Fast Learner", "The Ultimate charges 20% faster.", "Ultimate charges 20% faster" },
-    { "boot", "Light Feet", "8% more speed.", "8% more speed" }, { "moon", "Cool Head", "Burn, dizzy and chill wear off a turn sooner.", "Burn, dizzy, chill: one turn less" },
+    { "boot", "Light Feet", "8% more speed.", "8% more speed" }, { "moon", "Cool Head", "Bad effects wear off a turn sooner.", "Bad effects: one turn less" },
 }
 P.PERK_BY = {}
 for _, k in ipairs(P.PERKS) do P.PERK_BY[k[1]] = k end
@@ -376,11 +398,24 @@ local function side(id, level, opt)
     if tough then s.hp = floor(s.hp * tough + 0.5) end
     s.id, s.level, s.alt, s.perk, s.q = P.Base(id), level, opt.alt, opt.perk, opt.q
     if s.perk == "heart" then s.hp = floor(s.hp * 1.04 + 0.5) elseif s.perk == "boot" then s.spd = s.spd * 1.08 end
-    s.max, s.ready, s.charge, s.burn, s.dizzy, s.chill = s.hp, 2, 0, 0, 0, 0
+    s.max, s.ready, s.charge, s.tox = s.hp, 2, 0, 0
+    for _, k in ipairs(P.STATES) do s[k[1]] = 0 end
     if from then s.hp = max(1, floor(s.max * from + 0.5)) end
     return s
 end
-P.ITEMS = { { "snack", "Snack", "Heals 22% of its health. Takes your turn." }, { "smoke", "Smoke Bomb", "Their attack this turn misses, even an Ultimate. Takes your turn." }, { "horn", "War Horn", "Fills the Ultimate, and your next hit is a quarter stronger. Takes your turn." } }
+-- One item a battle, and it takes the turn. The first three are always in the bag; the rest cost Marks, each one once
+-- (Modules/PetBag.lua keeps count). `to`: what they get, `me`: what it gets, and for how many turns; `heal`, `charge`, `cure`.
+P.ITEMS = {
+    { "snack", "Snack", "Heals 22% of its health.", heal = 0.22 }, { "smoke", "Smoke Bomb", "Their attack this turn misses, even an Ultimate." }, { "horn", "War Horn", "Fills the Ultimate, and your next hit is a quarter stronger.", charge = 100 },
+    { "salve", "Soothing Salve", "Cures every bad effect and heals 24% of its health.", price = 10, heal = 0.24, cure = true },
+    { "pepper", "Hot Pepper", "Sets the other pet on fire for 5 turns and leaves it exposed for 3.", price = 10, to = { burn = 5, crack = 3 } },
+    { "herbs", "Mending Herbs", "Heals 6% at the end of each of the next 5 turns.", price = 25, me = { regen = 5 } },
+    { "tonic", "Iron Tonic", "Heals 16%, and your pet takes a third less damage for 5 turns.", price = 25, heal = 0.16, me = { tough = 5 } },
+    { "vial", "Venom Vial", "Poisons the other pet for 4 turns. It gets worse each turn.", price = 25, to = { poison = 4 } },
+    { "drum", "War Drum", "Your pet hits 30% harder for 5 turns, and its Ultimate fills.", price = 50, charge = 100, me = { rage = 5 } },
+    { "ember", "Phoenix Ember", "If your pet is knocked out in the next 5 turns, it gets back up with 30% health.", price = 50, me = { ember = 5 } },
+    { "feast", "Royal Feast", "Heals 28%, cures every bad effect, and your pet takes a third less damage for 2 turns.", price = 100, heal = 0.28, cure = true, me = { tough = 2 } },
+}
 P.ITEM_BY = {}
 for _, k in ipairs(P.ITEMS) do P.ITEM_BY[k[1]] = k end
 -- Two or three pets a side: lists of { id, lv, alt, perk }.
@@ -410,7 +445,7 @@ P.MOVES = { "strike", "heavy", "guard", "special", "ultimate" }
 function P.CanUse(b, who, move)
     local to = b.team and move:match("^to([123])$")
     if to then to = tonumber(to); local s = b.team[who][to]; return s ~= nil and to ~= b.at_[who] and s.hp > 0 end
-    if P.ITEM_BY[move] then return not b.noItems and not (b.used and b.used[who]) end
+    if P.ITEM_BY[move] then return not b.noItems and not (b.used and b.used[who]) and not (b.plain and P.ITEM_BY[move].price) end      -- plain: even levels and drafts
     if move == "special" then return b.turn >= b[who].ready end
     if move == "ultimate" then return b[who].charge >= 100 end
     return move == "strike" or move == "heavy" or move == "guard"
@@ -426,6 +461,9 @@ local function base(b, from, to, mult)
     local late = b.turn - P.SUDDEN * (b.long or 1)
     if late > 0 then mult = mult * (1 + 0.25 * late) end
     if from.chill > 0 then mult = mult * P.CHILL end
+    if (from.rage or 0) > 0 then mult = mult * P.RAGE end
+    if (to.crack or 0) > 0 then mult = mult * P.CRACK end
+    if (to.tough or 0) > 0 then mult = mult * P.TOUGH end
     if from.q == "brave" and from.hp < from.max * 0.4 then mult = mult * 1.08 end
     return from.pow * mult * k * (b.at.all or 1) * (30 / (30 + to.grd)), k
 end
@@ -435,7 +473,7 @@ local MULT = { strike = 1, heavy = 1.5, ultimate = 2 }
 local function worth(s, move)
     local m = MULT[move]
     if move == "special" then
-        if s.alt then m = s.type == "fang" and 1.12 or s.type == "feather" and 0.92 or 0.8
+        if s.alt then m = (s.type == "fang" and 1.12 or s.type == "feather" and 0.92 or 0.8) * P.SECOND[s.id][4]
         else m = s.type == "fang" and 1.4 or s.type == "feather" and 0.8 or 0.75 end
     elseif move == "strike" then m = (s.perk == "claw" and 1.08 or 1) * (s.q == "grumpy" and 1.04 or 1)
     elseif move == "ultimate" and P.SIGN[s.id] and P.SIGN[s.id][2] then m = 1.85 end
@@ -519,9 +557,33 @@ function P.Stir(b, n)
 end
 
 
+-- Gives a pet an effect for some turns. What is there already stays when it lasts longer.
+local function give(b, w, k, n, log, fresh)
+    local s, good = b[w], P.STATE_BY[k][4]
+    if s.hp <= 0 then return end
+    if not good and s.perk == "moon" then n = n - 1 end
+    if n <= 0 then return end
+    s[k] = max(s[k], n)
+    if fresh and not TICKS[k] then fresh[s] = fresh[s] or {}; fresh[s][k] = true end
+    log[#log + 1] = { who = w, move = "gets", what = k }
+end
+local function use(b, w, it, log, later)
+    local s, o, d = b[w], w == "a" and "b" or "a", P.ITEM_BY[it]
+    local n = d.heal and min(s.max - s.hp, floor(s.max * d.heal + 0.5)) or 0
+    s.hp = s.hp + n
+    if d.cure then for _, k in ipairs(P.STATES) do if not k[4] then s[k[1]] = 0 end end; s.tox = 0 end
+    if d.charge then s.charge = min(100, s.charge + d.charge) end
+    if it == "horn" then s.wound = true elseif it == "smoke" then s.dodge, s.smoke = true, true; b[o].dizzy = max(b[o].dizzy, 1) end
+    log[#log + 1] = { who = w, move = "item", what = it, dmg = n }
+    for _, k in ipairs(P.STATES) do
+        if d.me and d.me[k[1]] then later[#later + 1] = { w, k[1], d.me[k[1]] } end
+        if d.to and d.to[k[1]] then later[#later + 1] = { o, k[1], d.to[k[1]] } end
+    end
+end
+
 function P.Turn(b, moveA, moveB)
     if b.over then return {} end
-    local log, mv = {}, { a = moveA, b = moveB }
+    local log, mv, later, fresh = {}, { a = moveA, b = moveB }, {}, {}
     for _, w in ipairs({ "a", "b" }) do if not P.CanUse(b, w, mv[w]) then mv[w] = "strike" end end
     for _, w in ipairs({ "a", "b" }) do
         local s = b[w]
@@ -529,9 +591,7 @@ function P.Turn(b, moveA, moveB)
         if to then enter(b, w, tonumber(to), log); s = b[w]; mv[w] = "rest"
         elseif P.ITEM_BY[mv[w]] then
             b.used = b.used or {}; b.used[w] = true
-            local it, n = mv[w], 0
-            if it == "snack" then n = min(s.max - s.hp, floor(s.max * 0.22 + 0.5)); s.hp = s.hp + n elseif it == "smoke" then s.dodge, s.smoke = true, true; local t = b[w == "a" and "b" or "a"]; t.dizzy = max(t.dizzy, 1) else s.charge = min(100, s.charge + 100); s.wound = true end
-            log[#log + 1] = { who = w, move = "item", what = it, dmg = n }
+            use(b, w, mv[w], log, later)
             mv[w] = "rest"
         end
         s.guarding, s.thorns = mv[w] == "guard", nil
@@ -541,6 +601,7 @@ function P.Turn(b, moveA, moveB)
             if s.type == "shell" and not s.alt then s.thorns, s.guarding = true, true end
         end
     end
+    for _, q in ipairs(later) do if not (q[2] == "burn" and P.WxNow(b) and b.wx.k == "rain") then give(b, q[1], q[2], q[3], log) end end      -- both items first, then what they do
     local function pace(w)
         local p = b[w].spd * (b[w].chill > 0 and 0.6 or 1) * (0.8 + 0.4 * roll(b))
         if mv[w] == "heavy" then p = p - 100 elseif mv[w] == "special" then p = p + 100 elseif mv[w] == "ultimate" then p = p + 200 end
@@ -551,7 +612,6 @@ function P.Turn(b, moveA, moveB)
     if P.WxNow(b) and wk == "snow" and mv.a ~= "ultimate" and mv.b ~= "ultimate" then pa, pb = pb, pa end
     local wet = P.WxNow(b) and wk == "rain"
     local order = pa >= pb and { "a", "b" } or { "b", "a" }
-    local fresh = {}
     for _, w in ipairs(order) do
         local s, t = b[w], b[w == "a" and "b" or "a"]
         if s.hp > 0 and t.hp > 0 and mv[w] ~= "guard" and mv[w] ~= "rest" then
@@ -559,36 +619,46 @@ function P.Turn(b, moveA, moveB)
             local landed = hit(b, s, t, mv[w], log, w)
             if mv[w] == "special" then
                 if s.alt and landed and t.hp > 0 then
-                    local k = s.type == "fang" and "burn" or s.type == "feather" and "dizzy" or "chill"
-                    local n = 2 + (k == "burn" and b.at.burn or 0) - (t.perk == "moon" and 1 or 0)
-                    t[k] = max(t[k], n)
-                    if k ~= "burn" then fresh[t] = k end      -- counted from the next turn on
-                    log[#log + 1] = { who = w == "a" and "b" or "a", move = "gets", what = k }
+                    local k = P.SECOND[s.id][2]
+                    give(b, w == "a" and "b" or "a", k, LASTS[k] + (k == "burn" and b.at.burn or 0), log, fresh)
                 elseif not s.alt and s.type == "feather" then s.dodge = true end
             end
             local sg = mv[w] == "ultimate" and landed and t.hp > 0 and P.SIGN[s.id]
             if sg and sg[2] and not (sg[2] == "burn" and wet) then
-                t[sg[2]] = max(t[sg[2]], 2 - (t.perk == "moon" and 1 or 0))
-                if sg[2] ~= "burn" then fresh[t] = sg[2] end
-                log[#log + 1] = { who = w == "a" and "b" or "a", move = "gets", what = sg[2] }
+                give(b, w == "a" and "b" or "a", sg[2], 2, log, fresh)
             end
         end
     end
     for _, w in ipairs(order) do
         local s, t = b[w], b[w == "a" and "b" or "a"]
         if wet then s.burn = 0 end
-        if s.burn > 0 then
-            s.burn = s.burn - 1
-            if s.hp > 0 and t.hp > 0 then
-                local d = max(1, floor(s.max * P.BURN + 0.5))
-                s.hp = max(0, s.hp - d)
-                log[#log + 1] = { who = w, move = "burn", dmg = d }
+        -- a share of its health, but never of more than three times what the other pet has: the guild boss is far bigger
+        local swung = mv[w] ~= "guard" and mv[w] ~= "rest"
+        for _, k in ipairs({ "burn", "bleed", "poison" }) do
+            if s[k] > 0 then
+                s[k] = s[k] - 1
+                if k == "poison" then s.tox = s.tox + 1 end
+                if s.hp > 0 and t.hp > 0 and (k ~= "bleed" or swung) then
+                    local d = max(1, floor(min(s.max, t.max * 3) * (k == "burn" and P.BURN or k == "bleed" and P.BLEED or P.POISON * s.tox) + 0.5))
+                    s.hp = max(0, s.hp - d)
+                    log[#log + 1] = { who = w, move = "burn", what = k, dmg = d }
+                end
+                if k == "poison" and s[k] == 0 then s.tox = 0 end
             end
         end
-        for _, k in ipairs({ "dizzy", "chill" }) do if s[k] > 0 and fresh[s] ~= k then s[k] = s[k] - 1 end end
+        if s.regen > 0 and s.hp > 0 and t.hp > 0 then
+            local d = min(s.max - s.hp, floor(s.max * P.REGEN + 0.5))
+            s.hp = s.hp + d
+            if d > 0 then log[#log + 1] = { who = w, move = "mend", dmg = d } end
+        end
+        for _, k in ipairs(P.STATES) do k = k[1]; if not TICKS[k] and s[k] > 0 and not (fresh[s] and fresh[s][k]) then s[k] = s[k] - 1; if k == "ember" and s[k] == 0 and s.hp <= 0 then s[k] = 1 end end end
         if mv[w] == "guard" then s.wound = true end
         s.guarding, s.thorns, s.dodge, s.smoke = nil, nil, nil, nil
         s.m2, s.m1 = s.m1, mv[w]
+    end
+    for _, w in ipairs(order) do      -- the ember
+        local s = b[w]
+        if s.hp <= 0 and s.ember > 0 then s.ember, s.hp = 0, max(1, floor(s.max * P.EMBER + 0.5)); for _, k in ipairs(P.STATES) do if not k[4] then s[k[1]] = 0 end end; s.tox = 0; log[#log + 1] = { who = w, move = "rise", dmg = s.hp } end
     end
     b.turn = b.turn + 1
     if b.team then
@@ -775,8 +845,22 @@ function P:Fit(id)
     if not o then return {} end
     return P.CleanOpt(P.LevelOf(o.x), o.sp == 2, o.pk, o.q, o.g)
 end
-function P.SpecialOf(id, alt) return alt and P.ALT[P.SPECIES[id][1]] or P.SPECIAL[id] end
-function P.SpecialTip(id, alt) return (alt and P.ALT_TIP or P.SPECIAL_TIP)[P.SPECIES[id][1]] end
+-- How many of an item are in the bag: what was bought (Modules/Marks.lua keeps that) less what was used here.
+function P:Stock(key)
+    local it, d, M = P.ITEM_BY[key or ""], self:DB(), GuildOS.Marks
+    if not it then return 0 elseif not it.price then return 1 end
+    local f = M and M.MyFam and M:MyFam()
+    local a = f and M:Calc().fam[f]
+    return max(0, (a and a.petBag and a.petBag[key] or 0) - (d and type(d.bagUsed) == "table" and tonumber(d.bagUsed[key]) or 0))
+end
+function P:UseUp(key)
+    local it, d = P.ITEM_BY[key or ""], self:DB()
+    if not (it and it.price and d) then return end
+    d.bagUsed = type(d.bagUsed) == "table" and d.bagUsed or {}
+    d.bagUsed[key] = (tonumber(d.bagUsed[key]) or 0) + 1
+end
+function P.SpecialOf(id, alt) return alt and P.SECOND[id][1] or P.SPECIAL[id] end
+function P.SpecialTip(id, alt) return alt and "Hits, and " .. P.EFFECT_TIP[P.SECOND[id][2]] or P.SPECIAL_TIP[P.SPECIES[id][1]] end
 P.ULT = { fang = "Outlaw's Fury", feather = "Skyfall", shell = "Earthshaker" }
 function P.RandomFit(level) return P.CleanOpt(level, math.random() < 0.5, P.PERKS[math.random(1, #P.PERKS)][1], P.TRAITS[math.random(1, #P.TRAITS)][1]) end
 

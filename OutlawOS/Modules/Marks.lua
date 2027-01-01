@@ -1278,6 +1278,13 @@ function M:_Build(sliced)
                         if (e.amt == M.ITEMS.wish.price or e.amt == 60) and a.wishSlots < 2 then a.wishSlots = a.wishSlots + 1; a.spent = a.spent + e.amt; a.history[#a.history + 1] = e end
                     elseif it == "xspin" then
                         if e.amt == M.ITEMS.xspin.price and not a.xBuyDay[day] then a.xBuyDay[day] = true; a.xTok = a.xTok + 1; a.spent = a.spent + e.amt; a.history[#a.history + 1] = e end
+                    elseif it == "petitem" then
+                        -- a battle item (3.00.43): how many were bought; the bag counts what was used (Modules/Pets.lua, P:Stock)
+                        local w1 = GuildOS.Pets and GuildOS.Pets.ITEM_BY and GuildOS.Pets.ITEM_BY[e.arg or ""]
+                        if w1 and w1.price and e.amt == w1.price then
+                            a.petBag = a.petBag or {}; a.petBag[e.arg] = (a.petBag[e.arg] or 0) + 1
+                            a.spent = a.spent + e.amt; a.history[#a.history + 1] = e
+                        end
                     elseif it == "petwear" then
                         -- a piece for the pets (Modules/PetWear.lua); dyes only come out of crates and have no price
                         local w1 = GuildOS.Pets and GuildOS.Pets.WEAR_BY and GuildOS.Pets.WEAR_BY[e.arg or ""]
@@ -2233,6 +2240,15 @@ function M:BuyPetWear(key)
     return done, res
 end
 
+function M:BuyPetItem(key)
+    local w = GuildOS.Pets and GuildOS.Pets.ITEM_BY[key or ""]
+    if not (w and w.price) then return false, "That one is not for sale." end
+    local ok, why = enough(w.price); if not ok then return false, why end
+    local done, res = self:Append({ k = "buy", it = "petitem", arg = key, amt = w.price })
+    if done and M.onChange then pcall(M.onChange) end
+    return done, res
+end
+
 -- Returns what was inside: { pet = id or nil, treats = { ... } }
 -- Is this week's free one still there? `kind`: "w" for the weekly goals, "p" for the puzzles. (It has to be earned: Modules/PetSolo.lua, FreeCrate.)
 function M:PetCrateFree(kind)
@@ -2733,6 +2749,7 @@ local function describe(e)
         if e.it == "frame" then what = "frame " .. tostring(e.arg) end
         if e.it == "opt" then local o = M.OPT_BY[e.arg or ""]; what = o and (o.name .. " (" .. M.OPT_SLOT[o.slot].label .. ")") or tostring(e.arg) end
         if e.it == "reroll" then what = "shop re-roll " .. tostring(e.arg or "1") end
+        if e.it == "petitem" then local w1 = GuildOS.Pets and GuildOS.Pets.ITEM_BY[e.arg or ""]; what = (w1 and w1[2] or "a battle item") .. " for pet battles" end
         if e.it == "petwear" then local w1 = GuildOS.Pets and GuildOS.Pets.WEAR_BY[e.arg or ""]; what = (w1 and w1.name or "something") .. " for the pets" end
         if e.it == "crate" then what = (M.CRATES[tonumber(e.arg) or 0] or { name = "crate" }).name end
         if e.it == "pass" then what = "Season Pass " .. tostring(e.arg) end
@@ -2800,6 +2817,7 @@ function M:HistoryRows(name)
         if e.it == "frame" then local fr = M.FRAME_BY[e.arg or ""]; return (fr and fr[2] or tostring(e.arg)) .. " frame" end
         if e.it == "opt" then local o = M.OPT_BY[e.arg or ""]; return o and (o.name .. " (" .. M.OPT_SLOT[o.slot].label .. ")") or tostring(e.arg) end
         if e.it == "reroll" then return "Shop re-roll " .. tostring(e.arg or "1") end
+        if e.it == "petitem" then local w1 = GuildOS.Pets and GuildOS.Pets.ITEM_BY[e.arg or ""]; return "Pet item: " .. (w1 and w1[2] or tostring(e.arg)) end
         if e.it == "petwear" then local w1 = GuildOS.Pets and GuildOS.Pets.WEAR_BY[e.arg or ""]; return "Pet: " .. (w1 and w1.name or tostring(e.arg)) end
         if e.it == "crate" then return (M.CRATES[tonumber(e.arg) or 0] or { name = "Crate" }).name end
         if e.it == "pass" then local sn = M.SEASONS[e.arg or ""]; return (sn and sn.name or "Season") .. " Pass" end

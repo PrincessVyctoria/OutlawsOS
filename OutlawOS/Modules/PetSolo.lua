@@ -60,7 +60,7 @@ S.Best = best
 S.POOL = {
     { "win", 2, "Win 2 battles" }, { "battle", 3, "Fight 3 battles" }, { "special", 4, "Use a special move 4 times" }, { "ultimate", 2, "Use an Ultimate twice" },
     { "combo", 2, "Finish 2 combos" }, { "crit", 3, "Land 3 critical hits" }, { "guard", 4, "Guard 4 times" }, { "treat", 1, "Feed a pet a treat" },
-    { "stroke", 1, "Pet one of your pets" }, { "daily", 1, "Try the daily challenge" }, { "wave", 3, "Beat 3 opponents in Survival" }, { "status", 2, "Burn, dizzy or chill them twice" },
+    { "stroke", 1, "Pet one of your pets" }, { "daily", 1, "Try the daily challenge" }, { "wave", 3, "Beat 3 opponents in Survival" }, { "status", 2, "Put a bad effect on them twice" },
     { "fang", 1, "Win with a Fang pet" }, { "feather", 1, "Win with a Feather pet" }, { "shell", 1, "Win with a Shell pet" }, { "rung", 1, "Climb a rung of the ladder" },
 }
 S.WEEKPOOL = {

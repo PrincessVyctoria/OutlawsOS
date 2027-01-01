@@ -28,8 +28,8 @@ function B:RangeText(move)
     return "\n|cffffd678Hits for " .. lo .. " to " .. hi .. (miss > 0 and (", " .. floor(miss * 100 + 0.5) .. "% chance to miss") or "") .. ".|r" .. (c and ("\n|cffbfefff" .. c[1] .. " combo! " .. c[5] .. "|r") or "")
 end
 
-local STATE = { "burn", "dizzy", "chill" }
-local STATE_TIP = { burn = { "Burning", "Hurts at the end of each turn." }, dizzy = { "Dizzy", "A third of its attacks miss." }, chill = { "Chilled", "Weaker and slower." } }
+local STATE, STATE_TIP = {}, {}
+for i, k in ipairs(P.STATES) do STATE[i], STATE_TIP[k[1]] = k[1], { k[2], k[3] } end
 local function hud(f)
     for w, o in pairs(f.side) do
         local right, p = w == "R", o.plate
@@ -42,7 +42,7 @@ local function hud(f)
             b:SetSize(30, 30); b:EnableMouse(true); b:Hide(); b.i = i
             b.tex = b:CreateTexture(nil, "OVERLAY"); b.tex:SetPoint("CENTER")
             b.n = txt(b, 13, IVORY); b.n:SetPoint("BOTTOMRIGHT", 3, -3)
-            b:SetScript("OnEnter", function() if GameTooltip then GameTooltip:SetOwner(b, "ANCHOR_BOTTOM"); GameTooltip:SetText(STATE_TIP[k][1], 1, 0.84, 0.47); GameTooltip:AddLine(STATE_TIP[k][2], 1, 1, 1); GameTooltip:Show() end end)
+            b:SetScript("OnEnter", function() if GameTooltip then GameTooltip:SetOwner(b, "ANCHOR_BOTTOM"); GameTooltip:SetText(STATE_TIP[k][1], 1, 0.84, 0.47); GameTooltip:AddLine(STATE_TIP[k][2], 1, 1, 1, true); GameTooltip:AddLine("The number is how many turns are left.", 0.7, 0.7, 0.65); GameTooltip:Show() end end)
             b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
         end
         p.perk = CreateFrame("Frame", nil, p); p.perk:SetSize(24, 24); p.perk:SetPoint(right and "TOPLEFT" or "TOPRIGHT", right and 8 or -8, -5); p.perk:EnableMouse(true); p.perk:Hide()
@@ -92,10 +92,12 @@ local function hud(f)
     f.item:SetScript("OnClick", function() f.bag = not f.bag; B:PaintHud() end)
     f.goods = {}
     for i, k in ipairs(P.ITEMS) do
-        local b = button(f.hud, k[2], 128, 30, "gold", 13); f.goods[i] = b; b:SetPoint("BOTTOMLEFT", 12 + (i - 1) * 134, 40); b:SetFrameLevel(f.hud:GetFrameLevel() + 8)
+        local b = button(f.hud, k[2], 128, 30, "gold", 13); f.goods[i] = b; b:SetFrameLevel(f.hud:GetFrameLevel() + 8); b.key = k[1]
         b:SetScript("OnClick", function() f.bag = nil; B:Choose(k[1]); B:PaintHud() end)
-        b:SetScript("OnEnter", function() b.over = true; b.Look(); if GameTooltip then GameTooltip:SetOwner(b, "ANCHOR_TOP"); GameTooltip:SetText(k[2], 1, 0.84, 0.47); GameTooltip:AddLine(k[3], 1, 1, 1, true); GameTooltip:Show() end end)
+        b:SetScript("OnEnter", function() b.over = true; b.Look(); if GameTooltip then GameTooltip:SetOwner(b, "ANCHOR_TOP"); GameTooltip:SetText(k[2], 1, 0.84, 0.47); GameTooltip:AddLine(k[3] .. " Takes your turn.", 1, 1, 1, true); if k.price then GameTooltip:AddLine("In your bag: " .. P:Stock(k[1]), 0.62, 0.92, 0.62) end; GameTooltip:Show() end end)
     end
+    f.more = button(f.hud, "Buy items", 128, 30, "dark", 13); f.more:SetFrameLevel(f.hud:GetFrameLevel() + 8)
+    f.more:SetScript("OnClick", function() if GuildOS.PetItems then GuildOS.PetItems:Open() end end)
     f.eyes = txt(f.hud, 13, IVORY); f.eyes:SetPoint("TOP", 0, -48)
     f.hudDone = true
 end
@@ -146,7 +148,19 @@ function B:PaintHud()
     local can = free and P.CanUse(s.b, s.me, "snack")
     f.item:SetShown(fight and not s.watch and not s.b.noItems or false); f.item.on = can or false; f.item.Look()
     if not can then f.bag = nil end
-    for _, b in ipairs(f.goods) do b:SetShown(f.bag and can or false) end
+    -- the bag: the free ones, what was bought, and the way to the shop; five in a row, the next rows above the Item button
+    local at = 0
+    local function put(b, on)
+        b:SetShown(on)
+        if on then local row = floor(at / 5); b:ClearAllPoints(); b:SetPoint("BOTTOMLEFT", 12 + (at % 5) * 134, row == 0 and 40 or 70 + row * 34); at = at + 1 end
+    end
+    for _, b in ipairs(f.goods) do
+        local it = P.ITEM_BY[b.key]
+        local n = it.price and P:Stock(b.key) or 1
+        put(b, f.bag and can and n > 0 and P.CanUse(s.b, s.me, b.key) or false)
+        if b:IsShown() then b.label:SetText(it[2] .. (it.price and " x" .. n or "")) end
+    end
+    put(f.more, f.bag and can and not s.b.plain or false)
     local n = 0; for _ in pairs(s.eyes or {}) do n = n + 1 end
     f.eyes:SetText(fight and n > 0 and (n == 1 and "1 guildmate is watching" or n .. " guildmates are watching") or "")
     for w, o in pairs(f.side) do

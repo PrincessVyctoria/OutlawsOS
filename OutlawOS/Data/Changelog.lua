@@ -5,8 +5,9 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "3.00.42",
-    text = [[- The guild pet boss shows everybody the same health. Restart WoW fully after updating.
+    version = "3.00.43",
+    text = [[- New: pet battle items for 10 to 100 Marks (/petitems), and new effects. Restart WoW fully after updating.
+- The guild pet boss shows everybody the same health.
 - Your companion wanders around the OutlawOS window. Settings can keep it still.
 - Fewer hitches: guild messages are read a little at a time, and My Toon opens faster.
 - New pets from eggs: a raccoon, a duck, an armadillo and a three-headed pup.
@@ -14,8 +15,6 @@ GuildOS.RELEASE_NOTES = {
 - 5 free Pet Crates for updating! /petcrate
 - New: pet battle replays, cheers, pick a winner, Find a Battle, recaps and Mastery badges.
 - The Dreadfire Dragon has attacks of its own.
-- New: donor badges and the Donor Wall. /donors
-- New: /createraid raids from Discord are in the calendar.
 - New: Outlaw Pets. Pick your free first pet. /pets
 - New: Pet Adventures on My Pets: a story, a ladder, survival, a daily challenge, puzzles and quests.
 - New: the Pet Arena: seasons, a weekly cup, a guild boss, teams, and battles to watch.

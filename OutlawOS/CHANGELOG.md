@@ -1,3 +1,15 @@
+## 3.00.43 (31 Dec 2026) — [Feature] New effects, and battle items to buy
+
+- **Eight battle items for 10 to 100 Marks:** Soothing Salve, Hot Pepper, Mending Herbs, Iron Tonic, Venom Vial, War Drum, Phoenix Ember and Royal Feast. Buy them under Items on My Pets, from the Item button in a battle, or with `/petitems`. Each is used up when you use it.
+- Snack, Smoke Bomb and War Horn are still free in every battle. It's still one item a battle, and it takes your turn.
+- **Even Levels and draft battles allow only the free three.** Puzzles and the daily challenge have no items, as before.
+- **New bad effects:** Bleeding, Poisoned and Exposed. Many second specials now leave one of these, so have a look at your pets' skills.
+- **New good effects, from items:** Toughened, Fired Up, Mending and Phoenix Ember.
+- **"How it works" has four pages:** Basics, Effects, Items and More. The text no longer runs off the bottom.
+- **The guild boss takes less from burning.** It lost a share of its huge health every turn, far more than any hit does.
+- **Both players need this version to battle each other.** Older replays can't be played any more.
+- **Do this:** restart WoW fully after updating (there are new files). `/reload` is not enough.
+
 ## 3.00.42 (31 Dec 2026) — [Fix] Everybody sees the same guild boss health
 
 - **The guild boss has the same health for everybody.** Hits made while you were offline reach you when you log in. They used to be missed.

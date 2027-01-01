@@ -54,23 +54,33 @@ local OPTIONS = {
     { "petNoEvoNews", "Guildmates' pet news", true }, { "petNoHint", "Warn when their special is ready", true },
     { "petNoWatch", "Guildmates can watch", true }, { "petNoTalk", "Battle chat", true }, { "petNoCrowd", "Cheers from the crowd", true }, { "petNoFightNews", "Pop-up: battles to watch", true }, { "petNoCheer", "Companion cheers for you", true }, { "petNoVisit", "Guildmates' pets visit", true }, { "petNoWander", "Companion wanders around", true },
 }
+local function H(t) return "|cffffd678" .. t .. "|r\n" end
+local function states(good) local out = {}; for _, k in ipairs(P.STATES) do if (k[4] or false) == good then out[#out + 1] = "|cffbfe0ff" .. k[2] .. ":|r " .. k[3] end end return table.concat(out, "\n") end
+local function goods(price) local out = {}; for _, k in ipairs(P.ITEMS) do if k.price == price then out[#out + 1] = "|cffbfe0ff" .. k[2] .. ":|r " .. k[3] end end return table.concat(out, "\n") end
+-- One page each, so that a page never runs out of the window.
 local HELP = {
-    "|cffffd678Taking turns|r\nYou both pick a move at the same time. You can change it until the other player locks in. After 30 seconds your pet uses Strike.",
-    "|cffffd678Moves|r\nStrike is steady. Heavy hits harder, but goes last and can miss. Guard blocks half and makes your next hit stronger. Your special is ready on turn 2, then every third turn. Point at a move to see what it can do.",
-    "|cffffd678Ultimate|r\nIt charges when you hit, get hit or guard. When it's full it hits about twice as hard as Strike, goes first and never misses. Guard still blocks it. A legendary's own Ultimate also leaves the other pet burning, dizzy or chilled.",
-    "|cffffd678Combos|r\nBreaker: Strike, Strike, Heavy (can't miss, 15% harder). Riposte: Strike, Guard, Strike (20% harder). Flurry: Heavy, Strike, special (20% harder).",
-    "|cffffd678Burn, dizzy and chill|r\nBurn hurts at the end of each turn. A dizzy pet misses a third of its attacks. A chilled pet is weaker and slower. From level 5 every pet can learn a second special that does one of these.",
-    "|cffffd678Types and arenas|r\nFang is strong against Feather, Feather against Shell, Shell against Fang. Every arena has one small rule, the same for both. Some battles get rain, fog, snow or sun for three turns.",
-    "|cffffd678Teams and items|r\nIn a team, click a pet under your health bar to swap: that takes your turn. When one is knocked out the next steps in. Once a battle you can use an item instead of a move.",
-    "|cffffd678Rewards|r\nBeating a guildmate pays Marks, once a day for each person. After three turns you can give up and still learn a little. After turn 15 it's sudden death.",
+    { "Basics", function() return table.concat({
+        H"Taking turns" .. "You both pick a move at the same time. You can change it until the other player locks in. After 30 seconds your pet uses Strike.",
+        H"Moves" .. "Strike is steady. Heavy hits harder, but goes last and can miss. Guard blocks half and makes your next hit stronger. Your special is ready on turn 2, then every third turn. Point at a move to see what it can do.",
+        H"Ultimate" .. "It charges when you hit, get hit or guard. When it's full it hits about twice as hard as Strike, goes first and never misses. Guard still blocks it. A legendary's own Ultimate also leaves a bad effect.",
+        H"Combos" .. "Breaker: Strike, Strike, Heavy (can't miss, 15% harder). Riposte: Strike, Guard, Strike (20% harder). Flurry: Heavy, Strike, special (20% harder)." }, "\n\n") end },
+    { "Effects", function() return H"Bad ones" .. states(false) .. "\n\n" .. H"Good ones, from items" .. states(true) .. "\n\nFrom level 5 every pet can learn a second special that leaves a bad effect. The number on a pet is how many turns are left." end },
+    { "Items", function() return "One item a battle, instead of a move. What you buy is used up.\n\n" .. H"Free, in every battle" .. goods(nil) .. "\n\n" .. H"10 Marks" .. goods(10) .. "\n\n" .. H"25 Marks" .. goods(25) .. "\n\n" .. H"50 and 100 Marks" .. goods(50) .. "\n" .. goods(100) end },
+    { "More", function() return table.concat({
+        H"Types" .. "Fang is strong against Feather, Feather against Shell, Shell against Fang.",
+        H"Arenas and weather" .. "Every arena has one small rule, the same for both. Some battles get rain, fog, snow or sun for three turns.",
+        H"Teams" .. "Click a pet under your health bar to swap: that takes your turn. When one is knocked out the next steps in.",
+        H"Even levels and drafts" .. "Only the three free items can be used there.",
+        H"Rewards" .. "Beating a guildmate pays Marks, once a day for each person. After three turns you can give up and still learn a little. After turn 15 it's sudden death." }, "\n\n") end },
 }
 local MOVE = { strike = "Strike", heavy = "Heavy" }
 local function logLine(s, l)
     local q = (l.who == s.me and s.mine or s.his)
     local who = { name = l.nm or q.name, id = l.pid or q.id }
     local n = "|cffb8ad99" .. l.turn .. "|r  " .. (l.who == s.me and "|cff9fd4ff" or "|cffffb0a0") .. who.name .. "|r "
-    if l.move == "enters" then return n .. "steps in." elseif l.move == "item" then return n .. "uses a " .. P.ITEM_BY[l.what][2] .. (l.what == "snack" and ": +" .. l.dmg or "") .. "." end
-    if l.move == "gets" then return n .. (l.what == "burn" and "is burning." or l.what == "chill" and "is chilled." or "is dizzy.") elseif l.move == "burn" then return n .. "burns for " .. l.dmg .. "." end
+    if l.move == "enters" then return n .. "steps in." elseif l.move == "item" then return n .. "uses " .. P.ITEM_BY[l.what][2] .. ((l.dmg or 0) > 0 and ": +" .. l.dmg or "") .. "." end
+    if l.move == "gets" then local k = P.STATE_BY[l.what]; return n .. "is now " .. (k and k[1] ~= "ember" and k[2]:lower() or "carrying an ember") .. "." elseif l.move == "burn" then return n .. (l.what == "bleed" and "bleeds for " or l.what == "poison" and "loses " or "burns for ") .. l.dmg .. (l.what == "poison" and " to the poison." or ".") end
+    if l.move == "mend" then return n .. "heals " .. l.dmg .. "." elseif l.move == "rise" then return n .. "gets back up with " .. l.dmg .. " health!" end
     if l.move == "guard" then return n .. "guards." elseif l.move == "thorns" then return n .. "throws back " .. l.dmg .. "." end
     n = n .. "uses " .. (MOVE[l.move] or l.move == "ultimate" and P.UltOf(who.id) or P.SpecialOf(who.id, l.alt)) .. ": "
     if l.miss then return n .. "missed." end
@@ -106,10 +116,21 @@ function B:Panel(kind)
     local p = panel(f)
     if p.kind == kind then p.kind = nil; p:Hide(); self:PaintExtras(); return end
     p.kind, p.off = kind, 0
-    p:SetHeight(kind == "opt" and 484 or 448)
+    p:SetHeight((kind == "opt" or kind == "help") and 484 or 448)
     if f.emo then for _, b in ipairs(f.emo) do b:Hide() end end
     p.title:SetText(kind == "help" and "How it works" or kind == "log" and "Battle log" or "Options")
-    p.body:SetText(kind == "help" and table.concat(HELP, "\n") or "")
+    p.help = p.help or {}
+    for i, h in ipairs(HELP) do
+        local b = p.help[i]
+        if not b then
+            b = button(p, h[1], 126, 30, "dark", 14); p.help[i] = b; b:SetPoint("TOPLEFT", 36 + (i - 1) * 134, -50)
+            b:SetScript("OnClick", function() p.at = i; p.kind = nil; B:Panel("help") end)
+        end
+        b:SetShown(kind == "help"); if b.label then local c = i == (p.at or 1) and GOLD or IVORY; b.label:SetTextColor(c[1], c[2], c[3]) end
+    end
+    p.body:ClearAllPoints(); p.body:SetPoint("TOPLEFT", 26, kind == "help" and -92 or -50)
+    p.body:SetText(kind == "help" and HELP[p.at or 1][2]() or "")
+    if kind == "help" then p:SetHeight(max(448, 92 + (p.body:GetStringHeight() or 0) + 56)) end      -- as tall as the page needs
     if kind == "opt" then
         for i, o in ipairs(OPTIONS) do
             local b = p.opt[i]

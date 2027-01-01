@@ -144,7 +144,7 @@ function V:Build(panel)
     -- the four big doors, from the right
     local side = back
     for _, q in ipairs({ { "adv", "Pet Adventures", 160, function() if GuildOS.PetAdventures then GuildOS.PetAdventures:Open() end end }, { "arena", "Pet Arena", 126, function() if GuildOS.PetArena then GuildOS.PetArena:Open() end end },
-        { "boss", "Guild Boss", 130, function() if GuildOS.PetArena then GuildOS.PetArena:Open("boss") end end }, { "quests", "Quests", 106, function() if GuildOS.PetAdventures then GuildOS.PetAdventures:Open("quests") end end } }) do
+        { "boss", "Guild Boss", 130, function() if GuildOS.PetArena then GuildOS.PetArena:Open("boss") end end }, { "quests", "Quests", 96, function() if GuildOS.PetAdventures then GuildOS.PetAdventures:Open("quests") end end }, { "items", "Items", 84, function() if GuildOS.PetItems then GuildOS.PetItems:Open() end end } }) do
         local b = GuildOS.MarksPanel.mkBtn(r, q[2], q[3], 38, "gold", 15); r[q[1]] = b
         b:SetPoint("RIGHT", side, "LEFT", side == back and -10 or -5, 0); b:SetScript("OnClick", q[4]); side = b
     end
