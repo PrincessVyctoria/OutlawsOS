@@ -18,7 +18,7 @@ function S:SeesAll() return GuildOS.EKO and GuildOS.EKO.IsGMAccount and GuildOS.
 -- { key, column, what it counts, how early it goes when the window is narrow }
 S.COLS = {
     { "days", "Days seen", "Days somebody saw them online. OutlawOS keeps the last 30." },
-    { "talk", "Talked", "Days they wrote in guild chat while this computer was online. Counted since version 3.00.22; what they wrote is not kept.", 5 },
+    { "talk", "Talked", "Days they wrote in guild chat while this computer was online. Counted since version 3.00.09; what they wrote is not kept.", 5 },
     { "joins", "Recruited", "Members who joined through them and are credited in the join log." },
     { "stay", "Stayed", "How many of those are still in the guild." },
     { "trials", "Trials", "Trials they approved or declined." },

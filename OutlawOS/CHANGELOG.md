@@ -1,29 +1,30 @@
-## 3.00.37 (31 Dec 2026) — [Performance] Fewer hitches
+## 3.00.38 (31 Dec 2026) — [Performance] Fewer hitches
 
+- **One version number** from now on, here and on GitHub. That's why this one follows 3.00.23.
 - **Long guild messages are read a little each frame** instead of all in one: the calendar, the guild bank, Winter Veil and the rest.
 - **Winter Veil sends much less.** At every login, several guildmates sent the whole event to somebody who already had it. The savings grow as the guild updates.
 - **My Toon opens faster.** It drew the hidden Notoriety window every time it opened or refreshed.
 - **Officers:** a member saying again which alts are theirs no longer sends the whole alt list to the guild.
 
-## 3.00.36 (31 Dec 2026) — [Feature] Battle on My Toon invites a guildmate
+## 3.00.23 (31 Dec 2026) — [Feature] Battle on My Toon invites a guildmate
 
 - **Battle** on My Toon asks who you want to battle. Start typing and names of guildmates who are online fill in. Click one, or press Tab for the first. Those who show pets on their card come first.
 - **Practice Battle** is still on My Pets.
 
-## 3.00.35 (31 Dec 2026) — [Feature] New attacks for the Dreadfire Dragon
+## 3.00.22 (31 Dec 2026) — [Feature] New attacks for the Dreadfire Dragon
 
 - The **Dreadfire Dragon** has attacks of its own now. Its **Strike** leaves fiery claw marks, **Dragonfire** is a real stream of fire, and with **Inferno**, its Ultimate, it rises in a ring of fire, dives and explodes.
 - Hats and glasses stay on its head through all of it.
 - Guild boss Dreadfire uses them too, from Monday.
 
-## 3.00.34 (31 Dec 2026) — [Feature] Four new pets from eggs
+## 3.00.21 (31 Dec 2026) — [Feature] Four new pets from eggs
 
 - **Alley Raccoon, Dock Duck and Dust Armadillo** hatch from eggs only. Half of all dungeon eggs hold one of them. They grow up to be the Heist Master, Captain Quackbeard and the Desert Marshal.
 - **Three-Headed Pup:** a new legendary, from raid eggs only (8%). It grows into the Hellgate Cerberus, and its Ultimate sets the other pet on fire.
 - **New egg pictures** for dungeon and raid eggs.
 - All four can wear your hats and glasses. The captain and the marshal keep their own hats on.
 
-## 3.00.33 (31 Dec 2026) — [Feature] Pet eggs, traits, weather and draft battles
+## 3.00.20 (31 Dec 2026) — [Feature] Pet eggs, traits, weather and draft battles
 
 Pet battles have new rules, so both players need this version to fight or watch each other.
 
@@ -38,14 +39,14 @@ Pet battles have new rules, so both players need this version to fight or watch 
 - **A new guild boss:** Dreadfire, from Monday.
 - Your own battles from before this version can't be played back any more.
 
-## 3.00.32 (31 Dec 2026) — [Fix] Pet trades, treats and watching battles
+## 3.00.19 (31 Dec 2026) — [Fix] Pet trades, treats and watching battles
 
 - **Fixed: pet trades and treats for guildmates' pets** never arrived, because the game writes our names with a last name. Both players need this version.
 - **Fixed: "Finding a seat..."** when you watched a battle that was already over. Battles leave the Watch page as soon as they end. If one can't be reached, you hear why and it goes off the list.
 - **Watching is more reliable:** if the seat takes too long, your game asks a second way.
 - Your own entry in the pet rankings and the champion's belt use your full name.
 
-## 3.00.31 (31 Dec 2026) — [Feature] Free Pet Crates, replays, cheers and more for pet battles
+## 3.00.18 (31 Dec 2026) — [Feature] Free Pet Crates, replays, cheers and more for pet battles
 
 - **5 free Pet Crates** for everybody who has this version. They wait in the Pet Crate window (Shop > Crates, or `/petcrate`). Open them by January 31.
 - **Pick a winner:** when you watch a pet battle, say who wins before turn 3. A right pick is worth 2 treats, 5 times a day.
@@ -56,25 +57,25 @@ Pet battles have new rules, so both players need this version to fight or watch 
 - **Battle recap:** after a battle, Recap shows your damage, your best hit, what to work on, and a tip. In practice too.
 - **Mastery badges:** win 25, 50 or 100 battles against guildmates with one pet for a Bronze, Silver or Gold badge on its picture. Wins you have already count.
 
-## 3.00.30 (31 Dec 2026) — [Fix] Watchers see emotes in pet battles
+## 3.00.17 (31 Dec 2026) — [Fix] Watchers see emotes in pet battles
 
 - **Emotes for everybody:** guildmates who watch a pet battle see the fighters' emotes over their pets. Emote from your seat and it shows in the Battle Chat, for example "Somebody laughs".
 
-## 3.00.29 (31 Dec 2026) — [Feature] Chat in pet battles, and a banner to come and watch
+## 3.00.16 (31 Dec 2026) — [Feature] Chat in pet battles, and a banner to come and watch
 
 - **Battle Chat:** a chat panel beside the pet battle, for the two who fight and everybody who watches. It isn't guild chat: only people with that battle open see it. **Hide chat** puts it away.
 - **Come and watch:** when two guildmates start a pet battle, a banner says so. Click it to take a seat. It comes every 3 minutes at most, and never in combat, in an instance or during your own battle.
 - As many guildmates as like can watch a battle now. It was 10.
 - Both can be turned off under Options in a battle: **Battle chat** and **Pop-up: battles to watch**. **Guildmates can watch** still keeps your own battles private.
 
-## 3.00.28 (31 Dec 2026) — [Feature] A new pet: the Cinder Whelp
+## 3.00.15 (31 Dec 2026) — [Feature] A new pet: the Cinder Whelp
 
 - **The Cinder Whelp:** a tiny orange dragon that hiccups fire. At level 10 it is an Ashfire Drake, at level 25 a Dreadfire Dragon. It is a Feather pet with a move of its own, Dragonfire, and the first legendary that evolves twice.
 - It is in Pet Crates from now on. Crates you opened before keep what was in them.
 - It wears every hat, and all the glasses too.
 - Both players need this version to battle with it.
 
-## 3.00.27 (31 Dec 2026) — [Feature] Outfits and home items in Pet Crates, and rarer legendaries
+## 3.00.14 (31 Dec 2026) — [Feature] Outfits and home items in Pet Crates, and rarer legendaries
 
 - **Pet Crates hold more.** 1 crate in 4 also has something for your pets to wear (hats, faces, auras, frames, entrances, victory moves) or something for their home (furniture and rooms). Never one you already have. You can still buy them with Marks.
 - **Legendary pets are harder to find.** Once you have the three rare pets, a lucky Pet Crate has a legendary 1 time in 4, and something else new the other times. The 5th lucky crate in a row always has a legendary.
@@ -82,156 +83,78 @@ Pet battles have new rules, so both players need this version to fight or watch 
 - With every pet found, crates go on until you have everything else in them.
 - Nobody loses a pet. Crates you opened before keep what was in them.
 
-## 3.00.26 (31 Dec 2026) — [Fix] Promote adds to the wave everywhere
+## 3.00.13 (31 Dec 2026) — [Fix] Promote adds to the wave everywhere
 
 - **For officers:** every Promote button now adds a Recruit to your promotion wave: the right-click menu on Roster, the member card, Ready for Review and Inner Circle. A line in chat says so, with how many are in it.
 - Promote still opens the game's guild window, because the game doesn't let addons change ranks. Set the rank there and the wave shows it as promoted.
 - Fixed: Promote on a member's card did nothing, or gave a "blocked" message.
 
-## 3.00.25 (31 Dec 2026) — [Feature] A switch to turn pets off
+## 3.00.12 (31 Dec 2026) — [Feature] A switch to turn pets off
 
 - **Not into pets?** Settings > Notices has a **Pets** switch. Off means no offer of a first pet, no battle invites or trades, no pet news and no companion on the window. My Pets stays, and your pets keep everything.
 - The "Choose your first pet" window that opens after logging in has a **Don't ask again** button. (It comes three times at most.)
 - The guild's Discord feed can show new pets and rare, epic and legendary finds from crates. If you opted out of the feed, yours stay out.
 
-## 3.00.24 (31 Dec 2026) — [Feature] More ways for Discord raids to repeat
+## 3.00.11 (31 Dec 2026) — [Feature] More ways for Discord raids to repeat
 
 - **For raid leaders:** a raid made in Discord can run several nights in a row, and repeat every week, every other week or every month, with an end if you like. The calendar shows all of it.
 
-## 3.00.23 (31 Dec 2026) — [Feature] Raids changed in Discord reach the calendar
+## 3.00.10 (31 Dec 2026) — [Feature] Raids changed in Discord reach the calendar
 
 - **For raid leaders:** a raid that was changed with `/editraid` in Discord gets its new name, time, size, roles and notes on the calendar too, for that raid or for every week after it. Everybody who signed up stays on the list.
 
-## 3.00.22 (31 Dec 2026) — [Feature] Officer Activity shows more
+## 3.00.09 (31 Dec 2026) — [Feature] Mark prizes paid, and a better Officer Activity page
 
+- **For officers:** every line under Still to pay in Staff Kit > Gold has a **Mark paid** button, with Undo for a wrong click. It counts on the Raffle page, in the Toolkit and in Shop > Admin too.
+- Raffle prizes from earlier weeks can be marked paid now.
+- Marking several prizes quickly reaches the other officers in full.
 - **For the Guild Master and officers:** Inner Circle > People > Officer Activity counts more: prizes paid, notes, raids they came to, mentoring, events planned, how many recruits stayed, days they talked in guild chat, and when they were last on. Polls and the rest are still there.
 - **Click an officer** to see what is behind the numbers, with dates. Click a column to sort. **Copy for Discord** works here too.
 - The guild log keeps 2,000 entries instead of 1,000. In a guild our size it no longer reached back 30 days, so Recruited, Ranks and Removed were too low.
 - Location of the Week prizes remember who marked them paid.
 
-## 3.00.21 (31 Dec 2026) — [Feature] Mark prizes paid in the Staff Kit
-
-- **For officers:** every line under Still to pay in Staff Kit > Gold has a **Mark paid** button, with Undo for a wrong click. It counts on the Raffle page, in the Toolkit and in Shop > Admin too.
-- Raffle prizes from earlier weeks can be marked paid now.
-- Marking several prizes quickly reaches the other officers in full.
-
-## 3.00.20 (31 Dec 2026) — [Feature] A Pet Crate for the puzzles
+## 3.00.08 (31 Dec 2026) — [Feature] A Pet Crate for the puzzles
 
 - **Solve all three puzzles of the week and get a free Pet Crate.** Open it on the Puzzles page before the new puzzles come. It is on top of the one for the weekly goals, so there are two free crates to earn a week.
 - Already solved all three this week? Your crate is waiting.
 
-## 3.00.19 (31 Dec 2026) — [Fix] Clearer weekly pet goals
+## 3.00.07 (31 Dec 2026) — [Fix] Clearer weekly pet goals
 
 - **The free Pet Crate of the week** comes from finishing all three weekly goals on the Quests page, and solving puzzles is one of them. The page, the Puzzles page and the chat say so now.
 - A mascot from the Shop, a crate or a gift is a pet too. You get a message when it joins you.
 
-## 3.00.18 (31 Dec 2026) — [Fix] No more hitch after login
+## 3.00.06 (31 Dec 2026) — [Fix] No more hitch after login
 
 - **Smoother after logging in:** checking challenges and new keepsakes could stop the game for about a sixth of a second, half a minute after login and now and then later. That work is spread over many frames now.
 - Working out everyone's Marks takes a little over half the time it did, so buying something and opening crates in the Shop is quicker too.
 
-## 3.00.17 (31 Dec 2026) — [Fix] Bigger previews in crates
+## 3.00.05 (31 Dec 2026) — [Fix] Bigger previews in crates
 
 - **Crate prizes are easier to see:** collection stands, profile banners, Showcase and Collection backdrops and shelf lighting fill the card now. A stand shows with three of your keepsakes on it.
 - Long titles are no longer cut off.
 
-## 3.00.16 (31 Dec 2026) — [Feature] Mix your own crate gifts
+## 3.00.04 (31 Dec 2026) — [Feature] Mix your own crate gifts
 
 - **For the Guild Master and officers:** sending free crates opens a picker with a number for each kind: Plain to Kingpin, the festival crate and Pet Crates. Mix them as you like, up to 50 at once. Officers can send what is left of their weekly gifts.
 
-## 3.00.15 (31 Dec 2026) — [Fix] Every pet home can be visited
+## 3.00.03 (31 Dec 2026) — [Fix] Every pet home can be visited
 
 - **Visit Home:** a member's card has a button for it, under their pet.
 - **Your pets show on your card by themselves:** your companion first, then your highest level ones. Before, nobody could visit you until you pressed Add to Showcase on My Pets. Your own choice there still counts.
 - Members show up once they have this version too.
 
-## 3.00.14 (31 Dec 2026) — [Feature] Pet Crates as gifts, and pet battles that no longer get stuck
+## 3.00.02 (31 Dec 2026) — [Feature] Pet Crates as gifts, and pet battles that no longer get stuck
 
 - **For the Guild Master and officers:** free Pet Crates and festival crates can be sent from the Shop's Admin page, to one member or, by the Guild Master, to everyone or on a date.
 - A Pet Crate you were given waits in **Shop > Inventory**, and in the Pet Crate window. You need this version to see it.
 - **Pet battles no longer get stuck** with one side waiting for the other to pick. A message that gets lost on the way is sent again.
 - **Your free first pet comes first:** if you have not picked it yet, opening a Pet Crate lets you pick it before the crate.
 
-## 3.00.13 (31 Dec 2026) — [Fix] Guild bank requests always answer
+## 3.00.01 (31 Dec 2026) — [Fix] Guild bank requests and the Donor Wall button
 
 - **Asking for an item from the bank:** the form now tells you right there whether your request was sent, or what is missing. Before, that was only in the chat window behind it.
 - Enter sends it from every box, part of an item's name is enough, and you see which item was found while you type.
-
-## 3.00.12 (31 Dec 2026) — [Fix] The Donor Wall is easy to find
-
 - The Bank page has a **Donor Wall** button at the top right. Before, it was only inside View ledger, or `/donors`.
-
-## 3.00.11 (31 Dec 2026) — [Feature] Buttons under the bug reports in Discord
-
-- **Do this:** close WoW fully, update, and start it again (new file).
-- **Bug reports in Discord have buttons:** Me Too, Add Details, Still Broken on a fixed one, and Set Status for staff. What is pressed reaches the report Inbox in OutlawOS.
-- **The Winter Veil greeting** counts down to the day the globes close (end of January 1), not to the day the tab goes away.
-
-## 3.00.10 (31 Dec 2026) — [Fix] Purchases stay with you when your main changes
-
-- **Showcase slots locked again:** Marks purchases were filed under your main, so when your main changed to another of your characters they stayed behind. They now come along: Showcase slots, styles, frames, keepsakes, the Season Pass, crates and leftover Marks.
-- If you already bought something again because of this, you get those Marks back for Showcase slots and other one-time items.
-- Guildmates see it once they have this version too.
-
-## 3.00.09 (31 Dec 2026) — [Fix] A smaller download
-
-- Seven old pictures that nothing used are gone.
-
-## 3.00.08 (30 Dec 2026) — [Feature] New art for the Founder's crow and turtle
-
-- **Do this:** close WoW fully, update, and start it again (new pictures).
-- **The Founder's crow** is painted anew in every pose and evolution, with a gold scarf, a feather medallion and gilded feathers.
-- **The Founder's turtle** too, with a navy and gold scarf, a gold-trimmed shell and a feather shield. Hats and glasses fit them all.
-- My Pets: the badges no longer cover the line with the level.
-
-## 3.00.07 (30 Dec 2026) — [Feature] New art for the Founder's cat
-
-- **Do this:** close WoW fully, update, and start it again (new pictures).
-- **The Founder's Rogue Cat, Shadow Lynx and Masked Lion** are painted anew in every pose, with a gold-trimmed mask, a feather medallion and gilded armor. Hats and glasses fit them.
-
-## 3.00.06 (30 Dec 2026) — [Feature] The Matriarch's Throne
-
-- **Do this:** close WoW fully, update, and start it again (new pictures). Pet battles need this version on both sides.
-- **The Matriarch's Throne:** a one on one battle with the Phoenix Empress is fought before her throne. No arena tricks there.
-- **Her own effects:** Royal Gale sends a wave of golden feathers, and her Ultimate raises a golden sun over the other pet. Feathers circle her on My Pets, and she has her own frame.
-- **Founder's pets** have a new painted frame and badge.
-- **A badge for the Matriarch's Trial:** beat her phoenix and it shows on My Pets. Call your pets "the Worthy" and it shows in battles too.
-
-## 3.00.05 (30 Dec 2026) — [Feature] The Matriarch's Trial
-
-- **Do this:** close WoW fully, update, and start it again (new pictures).
-- **The Phoenix Empress** belongs to the Matriarch alone. She rises from the ashes at the start of a battle and has her own animation for every move.
-- **Crates cost less:** Plain 50, Fine 100, Gilded 150, Grand 200, Kingpin 250 and the festival crate 75 Marks. Crates you already bought, and the Shards they gave, stay as they are. A crate pays 20% of its price in Shards, so new ones pay a little less.
-- **The Matriarch's Trial:** when she opens it, a banner shows. Click it to challenge her, or right-click her name and pick Invite to Pet Battle. Beat her phoenix one on one for a trophy and the title "the Worthy".
-- It opens once an hour at most. Not taking pet battle invites, or Quiet mode, hides it.
-
-## 3.00.04 (30 Dec 2026) — [Feature] Founder's pets get their own look
-
-- **Do this:** close WoW fully, update, and start it again (new pictures).
-- **Founder's pets:** if you bought the cat, crow or turtle mascot by the end of December 30 (server time), yours is a Founder's pet. It wears a gold scarf in every pose and evolution, and has its own gold and navy frame and a Founder's medal.
-- **Guildmates see it too:** in battles, on your member card, in your pet home and next to your companion.
-- A frame you put on yourself with Dress Up still shows instead. A mascot bought later comes as a normal pet.
-
-## 3.00.03 (30 Dec 2026) — [Feature] Guild Boss and Quests buttons, and what stats and moves do
-
-- **Guild Boss** and **Quests** have their own buttons at the top of My Pets, next to Pet Arena and Pet Adventures.
-- **Moves on My Pets show their numbers:** damage from least to most and the chance to hit, and the Ultimate is listed too. Point at one for critical hits, combos, how it charges and what your perk adds.
-- **Point at a stat** to see what it does: how many Strikes your pet lasts, how much its Defense takes off, how often it goes first.
-- **Daily Challenge:** on days in the Hideout the page stopped halfway and had no Play button. It works every day now.
-- **Puzzles:** a long list of moves no longer runs into the line below it.
-- **Quests:** the names of the collection gifts are no longer cut off.
-
-## 3.00.02 (30 Dec 2026) — [Feature] Raid sign-ups from the website
-
-- **Raid sign-ups on our website and under a raid's Discord post** now reach raids that were made in OutlawOS too. They come in at login or `/reload` on the PC the Discord bot runs on, and sync to the guild from there.
-- **The newest answer counts,** whether you gave it in OutlawOS, on Discord or on the website.
-
-## 3.00.01 (30 Dec 2026) — [Feature] See what guildmates find in Pet Crates
-
-- **When a guildmate finds a pet in a Pet Crate,** a small banner shows who and which pet. It has no sound, click it to close it.
-- **It stays calm:** at least five minutes apart and four an hour at most. Finds in between share one banner, and a legendary is the one named. Never in combat, a dungeon, a raid or a pet battle, or in the first two minutes after logging in.
-- **Turn it off:** Guildmates' pet news in the pet battle Options. Quiet mode and Guild crate openings in Settings stop it too.
-- **`/pp`** has a preview of it: click again for a legendary, then for several finds at once.
 
 ## 3.00.00 (30 Dec 2026) — [Feature] Outlaw Pets
 
@@ -243,6 +166,39 @@ Pet battles have new rules, so both players need this version to fight or watch 
 - **Donor badges and the Donor Wall** for gold given to the guild bank. `/donors`
 - **The Matriarch's login** is announced to the guild again.
 - Everything since 2.46 in detail is in the sections below.
+- **Bug reports in Discord have buttons:** Me Too, Add Details, Still Broken on a fixed one, and Set Status for staff. What is pressed reaches the report Inbox in OutlawOS.
+- **The Winter Veil greeting** counts down to the day the globes close (end of January 1), not to the day the tab goes away.
+- **Showcase slots locked again:** Marks purchases were filed under your main, so when your main changed to another of your characters they stayed behind. They now come along: Showcase slots, styles, frames, keepsakes, the Season Pass, crates and leftover Marks.
+- If you already bought something again because of this, you get those Marks back for Showcase slots and other one-time items.
+- Guildmates see it once they have this version too.
+- Seven old pictures that nothing used are gone.
+- **The Founder's crow** is painted anew in every pose and evolution, with a gold scarf, a feather medallion and gilded feathers.
+- **The Founder's turtle** too, with a navy and gold scarf, a gold-trimmed shell and a feather shield. Hats and glasses fit them all.
+- My Pets: the badges no longer cover the line with the level.
+- **The Founder's Rogue Cat, Shadow Lynx and Masked Lion** are painted anew in every pose, with a gold-trimmed mask, a feather medallion and gilded armor. Hats and glasses fit them.
+- **The Matriarch's Throne:** a one on one battle with the Phoenix Empress is fought before her throne. No arena tricks there.
+- **Her own effects:** Royal Gale sends a wave of golden feathers, and her Ultimate raises a golden sun over the other pet. Feathers circle her on My Pets, and she has her own frame.
+- **Founder's pets** have a new painted frame and badge.
+- **A badge for the Matriarch's Trial:** beat her phoenix and it shows on My Pets. Call your pets "the Worthy" and it shows in battles too.
+- **The Phoenix Empress** belongs to the Matriarch alone. She rises from the ashes at the start of a battle and has her own animation for every move.
+- **Crates cost less:** Plain 50, Fine 100, Gilded 150, Grand 200, Kingpin 250 and the festival crate 75 Marks. Crates you already bought, and the Shards they gave, stay as they are. A crate pays 20% of its price in Shards, so new ones pay a little less.
+- **The Matriarch's Trial:** when she opens it, a banner shows. Click it to challenge her, or right-click her name and pick Invite to Pet Battle. Beat her phoenix one on one for a trophy and the title "the Worthy".
+- It opens once an hour at most. Not taking pet battle invites, or Quiet mode, hides it.
+- **Founder's pets:** if you bought the cat, crow or turtle mascot by the end of December 30 (server time), yours is a Founder's pet. It wears a gold scarf in every pose and evolution, and has its own gold and navy frame and a Founder's medal.
+- **Guildmates see it too:** in battles, on your member card, in your pet home and next to your companion.
+- A frame you put on yourself with Dress Up still shows instead. A mascot bought later comes as a normal pet.
+- **Guild Boss** and **Quests** have their own buttons at the top of My Pets, next to Pet Arena and Pet Adventures.
+- **Moves on My Pets show their numbers:** damage from least to most and the chance to hit, and the Ultimate is listed too. Point at one for critical hits, combos, how it charges and what your perk adds.
+- **Point at a stat** to see what it does: how many Strikes your pet lasts, how much its Defense takes off, how often it goes first.
+- **Daily Challenge:** on days in the Hideout the page stopped halfway and had no Play button. It works every day now.
+- **Puzzles:** a long list of moves no longer runs into the line below it.
+- **Quests:** the names of the collection gifts are no longer cut off.
+- **Raid sign-ups on our website and under a raid's Discord post** now reach raids that were made in OutlawOS too. They come in at login or `/reload` on the PC the Discord bot runs on, and sync to the guild from there.
+- **The newest answer counts,** whether you gave it in OutlawOS, on Discord or on the website.
+- **When a guildmate finds a pet in a Pet Crate,** a small banner shows who and which pet. It has no sound, click it to close it.
+- **It stays calm:** at least five minutes apart and four an hour at most. Finds in between share one banner, and a legendary is the one named. Never in combat, a dungeon, a raid or a pet battle, or in the first two minutes after logging in.
+- **Turn it off:** Guildmates' pet news in the pet battle Options. Quiet mode and Guild crate openings in Settings stop it too.
+- **`/pp`** has a preview of it: click again for a legendary, then for several finds at once.
 
 ## 2.53.01 (30 Dec 2026) — [Fix] The Matriarch's login is announced again
 
