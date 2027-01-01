@@ -1,3 +1,10 @@
+## 3.00.37 (31 Dec 2026) — [Performance] Fewer hitches
+
+- **Long guild messages are read a little each frame** instead of all in one: the calendar, the guild bank, Winter Veil and the rest.
+- **Winter Veil sends much less.** At every login, several guildmates sent the whole event to somebody who already had it. The savings grow as the guild updates.
+- **My Toon opens faster.** It drew the hidden Notoriety window every time it opened or refreshed.
+- **Officers:** a member saying again which alts are theirs no longer sends the whole alt list to the guild.
+
 ## 3.00.36 (31 Dec 2026) — [Feature] Battle on My Toon invites a guildmate
 
 - **Battle** on My Toon asks who you want to battle. Start typing and names of guildmates who are online fill in. Click one, or press Tab for the first. Those who show pets on their card come first.

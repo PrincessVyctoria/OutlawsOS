@@ -150,6 +150,11 @@ function GuildOS:LinkAlt(altKey, mainKey)
         self:Print(L["Error: "] .. altKey .. L[" is already the main of that group. Unlink it first."])
         return false
     end
+    if self.db.altLinks[altKey] == mainKey then   -- already so: nothing to change, and nothing to send the whole list for
+        local mine = false
+        for _, v in pairs(self.db.altLinks) do if v == altKey then mine = true break end end
+        if not mine then return true end
+    end
     self.db.altLinks[altKey] = mainKey
     self.altRev = (self.altRev or 0) + 1
     self:StampAltLink(altKey)

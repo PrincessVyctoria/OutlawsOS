@@ -289,6 +289,7 @@ local function buildArt(view, ctx)
   -- Fill it -------------------------------------------------------------------------------------
   local ladOpenedAt
   local function refresh()
+    if not view:IsVisible() then return end   -- it paints when it opens, not with every My Toon behind it
     local E = eko()
     if not (E and E.Notoriety and E.NotorietyLevel) then
       heroLevel:SetText(L["Notoriety is not available"]); heroTitle:SetText("")
@@ -658,6 +659,7 @@ function MySpecs.BuildNotoriety(view, ctx)
 
   -- Fill it ---------------------------------------------------------------
   refresh = function()
+    if not view:IsVisible() then return end
     local E = eko()
     if not (E and E.Notoriety and E.NotorietyLevel) then
       heroLevel:SetText("Notoriety is not available")

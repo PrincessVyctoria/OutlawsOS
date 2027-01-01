@@ -1001,7 +1001,7 @@ function MySpecs.BuildExtras(panel, ctx)
 
   local refreshing = false
   local function refresh()
-    if refreshing or not panel:IsVisible() then return end
+    if refreshing or not host:IsVisible() then return end   -- the art page hides the Overview under it
     refreshing = true
     local compact = isCompact()
     scroll:SetShown(not compact)

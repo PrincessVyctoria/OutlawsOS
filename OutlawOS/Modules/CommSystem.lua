@@ -49,8 +49,19 @@ CommSystem.THROTTLE_INTERVAL = 5  -- seconds between broadcasts
 CommSystem.PULL_EVERY = 3600      -- seconds between two of this client's routine "send me what I missed" requests
 CommSystem.lastBroadcast = 0
 
+-- 3.00.37: a long message is unpacked a little each frame instead of all in one. One at a time; the rest wait their turn.
+CommSystem.STEP_FROM = 1500    -- bytes as sent; shorter ones are read at once
+CommSystem.STEP_MS, CommSystem.STEP_BUSY = 2, 6   -- the most one frame gives to it, and with STEP_MANY or more waiting
+CommSystem.STEP_MANY = 12
+CommSystem.unpacking = {}      -- [sender] = what else came from them meanwhile
+local jobs, stepper = {}, CreateFrame("Frame")
+stepper:Hide()
+
 -- One addon message, read now.
 function CommSystem:Take(msg, channel, sender)
+    -- 3.00.37: a long message of theirs is still being unpacked: what they sent after it waits, so it is read in order.
+    local held = self.unpacking[sender]
+    if held then held[#held + 1] = { msg, channel }; return end
     -- Timed by the type it carried (issue #324); a chunk still waiting for the rest says "chunk".
     local st, t = GuildOS.State.comm, GuildOS.Perf:Start()
     st.recvKind, st.recvBytes = nil, nil
@@ -447,6 +458,13 @@ function CommSystem:OnMessageReceived(msg, channel, sender)
         encoded = msg
     end
 
+    if #encoded >= self.STEP_FROM and debugprofilestop and type(sender) == "string" then
+        self.unpacking[sender] = {}
+        jobs[#jobs + 1] = { sender = sender, channel = channel, encoded = encoded }
+        stepper:Show()
+        return
+    end
+
     -- Decode and decompress. The outer per-message timer retains total allocation
     -- accounting; these nested timers split the CPU time without double-counting garbage.
     -- A message that fails here is lost with its type unknown: counted (issue #312).
@@ -461,7 +479,51 @@ function CommSystem:OnMessageReceived(msg, channel, sender)
     local decompressed = LibDeflate:DecompressDeflate(decoded, self:_MaxInflate(channel))
     if perf then perf:Stop("guild sync decompress", decompressStart, #decoded, true) end
     if not decompressed then self:_CountPayload(sender, "dropped", "decompress"); return end
+    return self:_Dispatch(sender, channel, encoded, decompressed)
+end
 
+-- A long message, a slice a frame: unpacked first, handed over in a frame of its own.
+local function unpackJob(job)
+    local function pause() if debugprofilestop() >= job.till then coroutine.yield() end end
+    local decoded = LibDeflate:DecodeForWoWAddonChannel(job.encoded)
+    if not decoded then return nil, "decode" end
+    coroutine.yield()
+    local text = LibDeflate:DecompressDeflateInSteps(decoded, CommSystem:_MaxInflate(job.channel), pause)
+    return text, "decompress"
+end
+local function finish(job)
+    local st, t = GuildOS.State.comm, GuildOS.Perf:Start()
+    st.recvKind, st.recvBytes = nil, nil
+    local ok, err = pcall(CommSystem._Dispatch, CommSystem, job.sender, job.channel, job.encoded, job.text)
+    if not ok then st.recvErrors = (st.recvErrors or 0) + 1; st.lastRecvError = tostring(err) end
+    GuildOS.Perf:Stop("guild sync in " .. (st.recvKind or "chunk"), t, #job.encoded)
+end
+-- The job is over, read or not: what the same guildmate sent after it comes next (and waits again behind another long one).
+local function done(job)
+    table.remove(jobs, 1)
+    local held = CommSystem.unpacking[job.sender] or {}
+    CommSystem.unpacking[job.sender] = nil
+    for _, m in ipairs(held) do CommSystem:Take(m[1], m[2], job.sender) end
+end
+stepper:SetScript("OnUpdate", function(f)
+    local job = jobs[1]
+    if not job then f:Hide() return end
+    if job.text then finish(job) done(job) return end
+    local perf = GuildOS.Perf
+    local t = perf:Start(true)
+    job.till = debugprofilestop() + (#jobs >= CommSystem.STEP_MANY and CommSystem.STEP_BUSY or CommSystem.STEP_MS)
+    job.co = job.co or coroutine.create(unpackJob)
+    local ok, text, why = coroutine.resume(job.co, job)
+    perf:Stop("guild sync unpack, a slice", t, nil, true)
+    if ok and coroutine.status(job.co) ~= "dead" then return end
+    job.co = nil
+    if ok and text then job.text = text return end
+    CommSystem:_CountPayload(job.sender, "dropped", ok and why or "decompress")
+    done(job)
+end)
+
+-- An unpacked message, to whoever handles its kind.
+function CommSystem:_Dispatch(sender, channel, encoded, decompressed)
     -- Parse message type
     local msgType, data = decompressed:match("^(%w+):(.*)$")
     if not msgType then return end

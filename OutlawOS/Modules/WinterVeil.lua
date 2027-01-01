@@ -319,7 +319,7 @@ end
 local function publish(act, data)
     if WV.demo or not GuildOS.SyncService then return end
     -- a player's own action (wrap, open, thank, gallery choice, sign-up) goes by the fast lane
-    local fast = act == "wrap" or act == "open" or act == "thx" or act == "pub" or act == "ent"
+    local fast = act == "wrap" or act == "open" or act == "thx" or act == "pub" or act == "ent" or act == "ans"
     GuildOS.SyncService:Publish("veil", act, data, { priority = "NORMAL", now = fast })
 end
 
@@ -650,6 +650,8 @@ function WV:OnSync(env, sender)
             if d.t then any = takeThanks(d.k, d.t) or any end
             if d.p then any = takePub(d.k, d.p) or any end
         end
+    elseif act == "ans" then   -- somebody is about to answer with this much: a long answer takes seconds to arrive
+        self._ansAt, self._ansWraps = GetTime and GetTime() or 0, tonumber(d.n) or 0
     elseif act == "pull" then
         self:_AnswerPull(type(d) == "table" and d or nil)
     elseif act == "snap" then
@@ -694,20 +696,38 @@ end
 -- Somebody asked for the event: one answer is enough, so wait a moment and stay quiet if another came first,
 -- unless that answer carried fewer globes than this client holds (each client only hears the wraps sent while it
 -- was online, so the first answer can be missing many; issue: the Chimney stuck at 1 of 83).
+-- 3.00.37: the asker says what they hold (Sum), and nobody sends the whole event to somebody who has it. Whoever does
+-- answer says so first. Every login used to bring the same 13 KB from several guildmates at once.
+function WV:Sum()
+    local s, out = self:Store(), {}
+    for i, name in ipairs({ "entrants", "wraps", "opens", "thanks", "pubs" }) do
+        local n, sum = 0, 0
+        for k, r in pairs(s[name] or {}) do
+            local h = (tonumber(r.at) or 0) % 1000003
+            for c = 1, #k do h = (h * 31 + k:byte(c)) % 1000003 end
+            n, sum = n + 1, (sum + h) % 1000003
+        end
+        out[i] = n .. "." .. sum
+    end
+    return table.concat(out, ",") .. "," .. tostring(s.draw and s.draw.seed or "")
+end
 function WV:_AnswerPull(d)
     local s = self:Store()
     if not next(s.entrants) then return end
+    if d and type(d.h) == "string" and d.h == self:Sum() then return end
     local t = GetTime and GetTime() or 0
     if self._answeredAt and t - self._answeredAt < 120 then return end
     local asked = t
     GuildOS.Compat.After(GuildOS.SyncService:WaitFor(d and d.to, 2, 8), function()
         if (self._snapSeenAt or -1) >= asked and (self._snapSeenWraps or 0) >= countKeys(s.wraps) then return end
+        if (self._ansAt or -1) >= asked and (self._ansWraps or 0) >= countKeys(s.wraps) then return end
         self._answeredAt = GetTime and GetTime() or 0
+        publish("ans", { n = countKeys(s.wraps) })
         publish("snap", self:Snapshot())
     end)
 end
 
-function WV:Pull() publish("pull", { to = GuildOS.SyncService and GuildOS.SyncService:PickOne() }) end
+function WV:Pull() publish("pull", { to = GuildOS.SyncService and GuildOS.SyncService:PickOne(), h = not self.demo and self:Sum() or nil }) end
 
 -- Once per login, re-send this character's own part (sign-up, globe, opening, thank-you, gallery choice). The live
 -- message only reached guildmates online at the time; this lets everyone online now merge it (each merge keeps the

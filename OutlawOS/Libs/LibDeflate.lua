@@ -2504,6 +2504,7 @@ local function DecodeUntilEndOfBlock(state, lcodes_huffman_bitlens,
   local dictionary = state.dictionary
   local dict_string_table
   local dict_strlen
+  local pause, turns = state.pause, 0   -- OutlawOS: see DecompressDeflateInSteps
 
   local buffer_end = 1
   if dictionary and not buffer[0] then
@@ -2569,6 +2570,11 @@ local function DecodeUntilEndOfBlock(state, lcodes_huffman_bitlens,
 
     if ReaderBitlenLeft() < 0 then
       return 2 -- available inflate data did not terminate
+    end
+
+    if pause then
+      turns = turns + 1
+      if turns >= 256 then turns = 0; pause() end
     end
 
     if buffer_size >= 65536 then
@@ -2738,7 +2744,7 @@ local function DecompressDynamicBlock(state)
   local lcodes_err, lcodes_huffman_bitlen_counts, lcodes_huffman_symbols,
         lcodes_huffman_min_bitlen = GetHuffmanForDecode(lcodes_huffman_bitlens,
                                                         nlen - 1, 15,
-                                                        "d_l_c", "d_l_s")
+                                                        not state.pause and "d_l_c", not state.pause and "d_l_s")
   -- dynamic block code description: invalid literal/length code lengths,
   -- Incomplete code ok only for single length 1 code
   if (lcodes_err ~= 0 and
@@ -2748,7 +2754,7 @@ local function DecompressDynamicBlock(state)
   local dcodes_err, dcodes_huffman_bitlen_counts, dcodes_huffman_symbols,
         dcodes_huffman_min_bitlen = GetHuffmanForDecode(dcodes_huffman_bitlens,
                                                         ndist - 1, 15,
-                                                        "d_d_c", "d_d_s")
+                                                        not state.pause and "d_d_c", not state.pause and "d_d_s")
   -- dynamic block code description: invalid distance code lengths,
   -- Incomplete code ok only for single length 1 code
   if (dcodes_err ~= 0 and
@@ -2805,6 +2811,15 @@ local function DecompressDeflateInternal(str, dictionary, max_out)
 
   local bytelen_left = (bitlen_left - bitlen_left % 8) / 8
   return result, bytelen_left
+end
+
+-- OutlawOS: the same, for a caller inside a coroutine: `pause` is called every 256 codes and may yield. Another message
+-- can be read meanwhile: this one has its own state and its own code tables. Raises on a broken stream's worst cases, as
+-- there is no pcall here (Lua 5.1 cannot yield across one): the coroutine's resume is the net. nil when it fails.
+function LibDeflate:DecompressDeflateInSteps(str, max_out, pause)
+  local R, B, D, Left, Skip, Reset = CreateReader(str)
+  return (Inflate({ ReadBits = R, ReadBytes = B, Decode = D, ReaderBitlenLeft = Left, SkipToByteBoundary = Skip, Reset = Reset,
+    buffer_size = 0, buffer = {}, result_buffer = {}, max_out = max_out, pause = pause }))
 end
 
 -- @see LibDeflate:DecompressZlib(str)
