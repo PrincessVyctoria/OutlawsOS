@@ -1,3 +1,8 @@
+## 3.12.01 (1 Jan 2027) — [Improvement] A trickier lock in The Great Heist
+
+- **"Crack the lock" is harder.** The rings turn faster, your click has to be closer, and you have 30 seconds. The two inner rings also change direction now and then, but never just before the notch reaches your pick.
+- You can still try as often as you like.
+
 ## 3.12.00 (1 Jan 2027) — [Feature] The Great Heist, January 4 to 18
 
 - **The guild robs the Frozen Vault together.** Pick a role (Lockpick, Lookout, Muscle or Getaway Driver) and do three small jobs a day. They tick themselves, and one is a mini-game you can play alone.

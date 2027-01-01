@@ -314,7 +314,7 @@ local GAMES = {}
 local CX, CY = 671.5, 379.5
 local RING = { { "ring1", 471, 197 }, { "ring2", 341, 138 }, { "ring3", 223, 84 } }      -- the picture, how big, and how far from the middle its notch is
 GAMES[1] = {
-    help = "Click when the green notch is at the tip of the pick. Three rings, three picks, 45 seconds.", lives = 3, secs = 45, press = "Click!",
+    help = "Click when the green notch is at the tip of the pick. Three rings, three picks, 30 seconds. The inner ones change direction!", lives = 3, secs = 30, press = "Click!",
     build = function(f, g)
         f.hub = f:CreateTexture(nil, "ARTWORK", nil, 0); f.hub:SetTexture(KU.GLOW); f.hub:SetVertexColor(0.9, 0.65, 0.3, 0.35); f.hub:SetSize(560, 560); f.hub:SetPoint("CENTER", f, "TOPLEFT", CX, -CY)
         f.rings = {}
@@ -327,13 +327,20 @@ GAMES[1] = {
         f.spark = KU.glow(f, 70, 1, 0.75, 0.3, 0.8, "OVERLAY", 4)
     end,
     ring = function(f, s)
-        s.at = pi / 2; s.w = ({ 0.30, 0.30, 0.34 })[s.ring]; s.v = ({ 1.7, -2.2, 2.7 })[s.ring]
+        s.at = pi / 2; s.w = ({ 0.17, 0.15, 0.14 })[s.ring]; s.v = ({ 2.2, -2.9, 3.6 })[s.ring]; s.turn = s.ring > 1 and 1 + random() * 1.5 or nil
         s.a = s.at + pi * (0.7 + random() * 0.6); s.to = CX + RING[s.ring][3]
         f.lit:ClearAllPoints(); f.lit:SetPoint("CENTER", f, "TOPLEFT", s.to, -CY)
     end,
     start = function(f, s) s.ring, s.u = 1, 0; f.dial:Shown(false); f.dial.run = nil; for i, o in ipairs(f.rings) do o.a = i * 2; o.done = nil; o.t:Show(); o.t:SetVertexColor(1, 1, 1) end GAMES[1].ring(f, s); s.tip = s.to + 60 end,
     tick = function(f, s, el)
-        s.a = (s.a + s.v * el) % (2 * pi); s.u = s.u + el; s.tip = s.tip + (s.to - s.tip) * min(1, el * 7)
+        s.a = (s.a + s.v * el) % (2 * pi); s.u = s.u + el
+        -- the two inner rings turn round now and then, but never when the notch is about to reach the pick
+        if s.turn then
+            s.turn = s.turn - el
+            local to = ((s.at - s.a) * (s.v > 0 and 1 or -1)) % (2 * pi)
+            if s.turn <= 0 and to > 1.3 and to < 2 * pi - 0.5 then s.v = -s.v; s.turn = 1 + random() * 1.5 end
+        end
+        s.tip = s.tip + (s.to - s.tip) * min(1, el * 7)
         for i, o in ipairs(f.rings) do
             if i == s.ring then o.a = s.a
             elseif o.done then o.a = o.a + (s.at - o.a) * min(1, el * 10)
@@ -349,7 +356,7 @@ GAMES[1] = {
     hit = function(f, s, g)
         local off = math.abs((s.a - s.at + pi) % (2 * pi) - pi)
         s.push = 0.25
-        if off <= s.w + 0.05 then
+        if off <= s.w + 0.02 then
             local o = f.rings[s.ring]; o.done = true; o.a = s.at + ((s.a - s.at + pi) % (2 * pi) - pi); g.Spark("gold", s.to, CY, 8, 30)
             if s.ring == 3 then
                 s.over = true; g:Say("Click. Click. Click!", GOLD); sound("heavy")
