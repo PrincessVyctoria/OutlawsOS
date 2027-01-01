@@ -441,7 +441,7 @@ GAMES[3] = {
     end,
     set = function(f, s, g)
         -- hard on purpose; from the fourth lost try in a row on, the green gets a little wider each time
-        s.w = ({ 60, 50, 42, 36, 30 })[s.hit] * min(2, 1 + 0.12 * max(0, (g.lost or 0) - 2)); s.x = random(20, floor(460 - s.w)); s.v = ({ 2.5, 3, 3.5, 4, 4.4 })[s.hit]; s.d = ({ 0, 30, 50, 75, 105 })[s.hit] * (random() < 0.5 and -1 or 1)
+        s.w = ({ 66, 55, 46, 39, 33 })[s.hit] * min(2, 1 + 0.12 * max(0, (g.lost or 0) - 2)); s.x = random(20, floor(460 - s.w)); s.v = ({ 2.4, 2.9, 3.3, 3.7, 4.1 })[s.hit]; s.d = ({ 0, 20, 40, 60, 85 })[s.hit] * (random() < 0.5 and -1 or 1)
         f.zone:SetWidth(s.w); f.zone:ClearAllPoints(); at(f.zone, f, 432 + s.x, 574); if s.hit == 1 then f.ice.run = nil; f.ice:Set("ice", 1) end
     end,
     start = function(f, s, g) s.hit, s.u = 1, 0; GAMES[3].set(f, s, g) end,

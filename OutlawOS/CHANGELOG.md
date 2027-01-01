@@ -1,3 +1,7 @@
+## 3.12.04 (1 Jan 2027) — [Improvement] The ice, a touch easier
+
+- **"Break the ice" in The Great Heist:** the green is a little wider, and the mark and the green are a little slower.
+
 ## 3.12.03 (1 Jan 2027) — [Improvement] Much tougher ice in The Great Heist
 
 - **"Break the ice" is much harder.** The green is smaller, the mark is faster, and after the first hit the green moves. You have 25 seconds.
