@@ -1,3 +1,7 @@
+## 3.12.08 (1 Jan 2027) — [Improvement] The Heart of the Vault comes alive
+
+- **The Great Heist:** behind the vault door, the great gem turns, floats and glows with a slow heartbeat, and sparks circle it. Restart WoW fully after updating to see it.
+
 ## 3.12.07 (1 Jan 2027) — [Improvement] Steer the sled with your mouse
 
 - **"The sled run" in The Great Heist:** the sled follows your mouse now, no more clicking a lane. A and D or the arrow keys work too. The road you steer to glows, and two arrows show the way at the start.

@@ -163,6 +163,7 @@ G.TAN = { 0.87, 0.75, 0.53 }
 -- The moving pictures: where the cut out part is in a frame of 256 (left, top, width, height), then for every frame the
 -- sheet (reel1 and on) and its place there.
 G.REEL = {
+    gem = { 64, 1, 127, 254, { "_gem", 0, 1 }, { "_gem", 128, 1 }, { "_gem", 256, 1 }, { "_gem", 384, 1 }, { "_gem", 512, 1 }, { "_gem", 640, 1 }, { "_gem", 768, 1 }, { "_gem", 896, 1 }, { "_gem", 0, 257 }, { "_gem", 128, 257 }, { "_gem", 256, 257 }, { "_gem", 384, 257 }, { "_gem", 512, 257 }, { "_gem", 640, 257 }, { "_gem", 768, 257 }, { "_gem", 896, 257 }, { "_gem", 0, 1 } },      -- a sixth of a turn, and then it looks the same again
     door1 = { 28, 14, 201, 241, { 1, 188, 513 }, { 1, 391, 513 }, { 1, 594, 513 }, { 1, 797, 513 }, { 1, 1, 769 }, { 1, 204, 769 }, { 1, 407, 769 }, { 1, 610, 769 }, { 1, 813, 769 }, { 2, 1, 1 } },
     door2 = { 34, 1, 185, 254, { 1, 1, 1 }, { 1, 188, 1 }, { 1, 375, 1 }, { 1, 562, 1 }, { 1, 749, 1 }, { 1, 1, 257 }, { 1, 188, 257 }, { 1, 375, 257 }, { 1, 562, 257 }, { 1, 749, 257 }, { 1, 749, 257 }, { 1, 1, 513 } },
     door3 = { 23, 19, 187, 224, { 6, 1, 455 }, { 6, 190, 455 }, { 6, 379, 455 }, { 6, 568, 455 }, { 6, 757, 455 }, { 6, 1, 681 }, { 6, 190, 681 }, { 6, 379, 681 }, { 6, 568, 681 } },
@@ -176,7 +177,7 @@ G.REEL = {
     dial = { 20, 19, 217, 218, { 7, 718, 443 }, { 7, 1, 664 }, { 7, 1, 664 }, { 7, 220, 664 }, { 7, 439, 664 }, { 7, 658, 664 }, { 8, 1, 1 }, { 8, 220, 1 }, { 8, 439, 1 }, { 8, 658, 1 }, { 8, 1, 221 }, { 8, 220, 221 } },
     sack = { 24, 6, 208, 231, { 4, 1, 1 }, { 4, 211, 1 }, { 4, 1, 1 }, { 4, 421, 1 }, { 4, 631, 1 }, { 4, 1, 234 }, { 4, 211, 234 }, { 4, 421, 234 }, { 4, 631, 234 }, { 4, 1, 467 }, { 4, 211, 467 }, { 4, 421, 467 } },
 }
-local LOW = { [8] = 512 }      -- the last sheet is only half as high
+local LOW = { [8] = 512, _gem = 512 }      -- the last sheet is only half as high
 -- One that plays: o:Set(name, 3.4) shows the third frame with the fourth coming through (hard: no mixing, for a figure);
 -- o:Play(name, { frames }, per second, hard, what happens after). It stays on the last one.
 function G.Reel(p, size, layer, sub)
@@ -220,6 +221,39 @@ function G.Reel(p, size, layer, sub)
         else o:Set(r[1], b == a + 1 and not r[4] and a + r[6] % 1 or a, r[4]) end
     end)
     o:Size(size); return o
+end
+-- The Heart of the Vault: it turns, floats, and glows in time with a slow heartbeat. h is its height; h:Live(time, how much of it
+-- shows) moves it. Sparks circle it, behind it and in front.
+function G.Heart(p, h, at_, x, y)
+    local o, full = {}, h * 256 / 192
+    o.wave = KU.glow(p, h, 0.30, 0.62, 1, 1, "ARTWORK", 2); o.halo = KU.glow(p, h * 2.4, 0.22, 0.52, 1, 1, "ARTWORK", 2)
+    o.pool = KU.glow(p, h, 0.30, 0.75, 1, 1, "ARTWORK", 2); o.pool:SetSize(h * 2.1, h * 0.42); o.pool:SetPoint("CENTER", at_, "CENTER", x, y - h * 0.86)
+    o.gem = G.Reel(p, full, "ARTWORK", 3); o.core = KU.glow(p, h, 0.45, 0.80, 1, 1, "ARTWORK", 5)
+    for _, t in ipairs({ o.gem.a, o.gem.b }) do if t.SetSnapToPixelGrid then t:SetSnapToPixelGrid(false) end if t.SetTexelSnappingBias then t:SetTexelSnappingBias(0) end end      -- or it would grow in little jumps
+    o.sparks = {}
+    for i = 1, 9 do o.sparks[i] = KU.glow(p, h * (0.10 + 0.03 * (i % 3)), 0.75, 0.92, 1, 1, "ARTWORK", 6) end
+    function o:Live(t, k)
+        local on = k > 0
+        for _, q in ipairs({ self.wave, self.halo, self.pool, self.core }) do q:SetShown(on) end
+        for _, q in ipairs(self.sparks) do q:SetShown(on) end
+        self.gem:Shown(on)
+        if not on then return end
+        local u = t % 2.4 / 2.4                                  -- one beat: quickly up, slowly down
+        local beat = u < 0.16 and sin(u / 0.16 * 1.5708) or (1 - (u - 0.16) / 0.84) ^ 2
+        local yy = y + h * 0.035 * sin(t * 1.3)
+        self.gem:Set("gem", 1 + t * 12 % 16); self.gem:Size(full * (1 + 0.05 * beat)); self.gem:Alpha(k); self.gem:Point("CENTER", at_, "CENTER", x, yy)
+        local function put(q, size, a) if size then q:SetSize(size, size) end q:SetAlpha(a * k); if q ~= self.pool then q:ClearAllPoints(); q:SetPoint("CENTER", at_, "CENTER", x, yy) end end
+        put(self.halo, h * (2.2 + 0.35 * beat), 0.42 + 0.40 * beat); put(self.core, h * (0.75 + 0.25 * beat), 0.10 + 0.34 * beat); put(self.pool, nil, 0.25 + 0.35 * beat)
+        put(self.wave, h * (1.2 + 2.6 * u), 0.5 * (1 - u) ^ 2)
+        for i, q in ipairs(self.sparks) do
+            local a = t * (0.7 + 0.12 * (i % 4)) + i * 2.4
+            local z = sin(a + 1.5708)                            -- 1 is in front, -1 behind
+            q:SetDrawLayer("ARTWORK", z > 0 and 6 or 2); q:ClearAllPoints()
+            q:SetPoint("CENTER", at_, "CENTER", x + h * (0.48 + 0.05 * (i % 3)) * sin(a), yy + h * (0.42 * sin(i * 1.9 + t * 0.35) - 0.07 * z))
+            q:SetAlpha(k * (0.55 + 0.35 * z) * (0.7 + 0.3 * sin(t * 5 + i * 2)))
+        end
+    end
+    o:Live(0, 0); return o
 end
 -- The fountain of coins: sixteen frames of light.
 function G.Fountain(p, size)

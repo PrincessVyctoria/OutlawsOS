@@ -440,7 +440,7 @@ FIN = { build = function(v)
     v.open.g = KU.glow(v.open, 620, 1, 0.8, 0.35, 0.8, "ARTWORK", 0); v.open.in_ = v.open:CreateTexture(nil, "BACKGROUND", nil, 3); v.open.in_:SetAllPoints(); G.Scene(v.open.in_, "vault", AW, AH, 0.5, 0.45); v.open.in_:SetAlpha(0)
     v.open.pic = G.Reel(v.open, 380, "ARTWORK", 2); v.open.pic:Point("CENTER", v, "TOP", 0, -262); v.open.g:SetPoint("CENTER", v, "TOP", 0, -262)
     v.open.foun = CreateFrame("Frame", nil, v.open); v.open.foun:SetAllPoints(); v.open.foun = G.Fountain(v.open.foun, 560)
-    v.open.gem = KU.glow(v.open, 420, 0.45, 0.75, 1, 1, "ARTWORK", 1); v.open.gem:SetPoint("CENTER", v, "TOP", 0, -290); v.open.warden = G.Reel(v.open, 250, "ARTWORK", 5); v.open.warden:Point("CENTER", v, "TOPLEFT", 960, -330)
+    v.open.warden = G.Reel(v.open, 250, "ARTWORK", 5); v.open.warden:Point("CENTER", v, "TOPLEFT", 960, -330)
     v.open.flash = KU.glow(v.open, 900, 1, 0.9, 0.6, 1, "OVERLAY", 3); v.open.flash:SetPoint("CENTER", v, "TOP", 0, -262); v.open.flash:SetAlpha(0)
     v.open.coins = {}
     for i = 1, 40 do local c = pic(v.open, i % 4 == 0 and "gold" or "gift1", random(18, 34), "ARTWORK", 1); v.open.coins[i] = { t = c, x = random(20, AW - 50), y = -random(0, 560), v = 120 + random() * 160 } end
@@ -526,7 +526,7 @@ end, tick = function(v, el)
         o.pic:Alpha(1 - k); o.pic:Size(380 + 260 * k); o.in_:SetAlpha(k); o.g:SetAlpha((1 - k) * min(1, u / 2) * 0.8)
         o.flash:SetAlpha(u < 2 and 0.5 * (u / 2) ^ 3 or max(0, 0.9 - math.abs(u - 2.9)))
         if u > 1.9 and u < 9 and not o.went then o.went = true; o.foun:Go(v, AW / 2, 470) end
-        o.sp = (o.sp or 0) + el; o.gem:SetAlpha(k * (0.38 + 0.16 * sin(o.sp * 2)))
+        o.sp = (o.sp or 0) + el; if o.heart then o.heart:Live(o.sp, k) end
         o.warden:Alpha(k); o.warden:Set("warden", 15 + floor(o.sp * 2) % 2, true)
     else v.open.u, v.open.went = nil, nil end
     if v.open:IsShown() and ph == "vault" then
@@ -611,6 +611,7 @@ VIEW.score = { label = "The Big Score", page = "loot", head = "mid", build = fun
         if ui.fin then return end
         ui.fin = z; FIN.build(z)
     for _, q in ipairs({ { z.back, "corridor", 0.56 }, { z.alarm }, { z.open.in_, "vault", 0.45 } }) do q[1]:SetAllPoints(f); if q[2] then G.Scene(q[1], q[2], 1244, 490, 0.5, q[3]) end end
+        local big = 1 / z:GetScale(); z.open.heart = G.Heart(z.open, 172 * big, z.open.in_, 1 * big, -8 * big)      -- where the picture has its place for it
         local sh = z.open.shade; sh:ClearAllPoints(); sh:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 2, 2); sh:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -2, 2)
     end
 end, refresh = function(v)
