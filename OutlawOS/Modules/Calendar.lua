@@ -1064,7 +1064,7 @@ end
 --- cannot freeze the list.
 function Calendar:UpsertWebRaid(roster, answeredAt)
     local id = self:WebEventId(roster)
-    if not id then return nil end
+    if not id or self:IsDeleted(id) then return nil end      -- deleted here: the companion's list doesn't bring it back (3.14.01)
     if not GuildOS:IsOfficer() then return nil end
 
     local when = tonumber(roster.startsAt) or 0

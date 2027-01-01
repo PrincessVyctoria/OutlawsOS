@@ -24,7 +24,7 @@ UI:RegisterFeature({
 })
 
 UI:RegisterFeature({
-    id = "raids", label = L["Raids"], order = 45,
+    id = "raids", label = L["Raids"], order = 20.4,      -- left of the Calendar (3.14.01)
     subs = { "raidnight", "sessions", "raiders", "cores", "audit", "raidtools", "spoils", "rule", "accounts", "lists", "history" },
     build = function(c, win) GuildOS:CreateRaidHubPanel(c, win) end,
 })
@@ -153,7 +153,7 @@ UI:RegisterFeature({
     officerOnly = true,
 })
 
--- The Calendar tab (between Gilded Feather and My Toon): the guild's events, the raid sign-ups and the
+-- The Calendar tab (between Raids and the Newsroom): the guild's events, the raid sign-ups and the
 -- calendar's own views. It was Gilded Feather's Calendar sub-tab.
 UI:RegisterFeature({
     id = "calendar", label = L["Calendar"], order = 20.5,

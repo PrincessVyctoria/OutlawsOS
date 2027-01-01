@@ -1,3 +1,8 @@
+## 3.14.01 (1 Jan 2027) — [Improvement] Raids next to the Calendar
+
+- **The Raids tab moved:** it sits right before the Calendar now.
+- **Deleted means deleted:** a raid planned on the old companion site no longer comes back after an officer deletes it from the calendar.
+
 ## 3.14.00 (1 Jan 2027) — [New] Getting ready for the Outlaws app
 
 - **The Shop, crates, pets and the Great Heist are on their way to your phone.** OutlawOS can now share them, and your Marks, with the Outlaws app, the website and Discord. It happens when an officer with the web companion on logs out or does /reload.
