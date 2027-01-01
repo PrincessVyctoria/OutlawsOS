@@ -11613,7 +11613,7 @@ EKO.extraSlash = function(cmd, rest)
     if cmd == "promoted" then
         -- /eko promoted [rank]: look at the "You've been promoted!" window
         local arg = strtrim(rest or "")
-        if GuildOS.PromotedNotice then GuildOS.PromotedNotice:Show(arg ~= "" and arg or "Outlaw", "Eastern Kingdoms Outlaws", nil) end
+        if GuildOS.PromotedNotice then GuildOS.PromotedNotice:Show(arg ~= "" and arg or "Outlaw", "Eastern Kingdoms Outlaws") end
         return true
     end
     if cmd == "ksnew" then

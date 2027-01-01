@@ -1,3 +1,9 @@
+## 3.13.02 (1 Jan 2027) — [Improvement] The promotion window, for everybody
+
+- **Promoted while you're on?** The window shows right away now, not only after you were away.
+- **It never gets in the way.** In a fight, a dungeon, a raid or a battleground it waits until you're out.
+- **It goes by itself** after five seconds, or with a click.
+
 ## 3.13.01 (1 Jan 2027) — [Improvement] "You've been promoted!", and a lighter Heist
 
 - **Promoted while you were away?** The next time you log in, a window tells you your new rank, who gave it to you when the log knows, and thanks you for being an Outlaw.
