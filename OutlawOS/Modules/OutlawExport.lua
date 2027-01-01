@@ -41,6 +41,9 @@
 --       left = "Name=1797000000;Name=1796000000",              -- left or removed in the last 90 days and not back
 --       hidden = "Name;Name",                                  -- in the guild, kept out of outside tools: no rank given
 --     },
+--     app = {                 -- for the Outlaws app and its Companion (3.14.00): the Shop, crates, everybody's Marks and pets, the
+--                             -- festival, and what became of actions from the app. Modules/AppLink.lua; docs/SYNC.md of the app
+--     },
 --     problems = {            -- only from the Guild Master's or her helper's client, web companion or not (2.44.00):
 --                             -- problem reports for OutlawBot to post, oldest first, at most 60, no names in them
 --       { id = "...", also = { "ids merged into it" }, kind = "It's laggy", page = "Calendar", title = "..." or nil,
@@ -587,13 +590,16 @@ function OE:ProblemReports()
 end
 
 -- Each section is built in its own pcall: one that fails leaves the others, and the error is kept for /outlawos errors.
-OE.SECTIONS = { "roster", "leave", "trials", "rosterlog", "notes", "polls", "bulletin", "gazette", "showcase", "bank", "motd", "marks", "finds", "problems", "people", "heist" }
+OE.SECTIONS = { "roster", "leave", "trials", "rosterlog", "notes", "polls", "bulletin", "gazette", "showcase", "bank", "motd", "marks", "finds", "problems", "people", "heist", "app" }
 OE.BUILDERS = { roster = "Roster", leave = "Leave", trials = "Trials", rosterlog = "RosterLog", notes = "OfficerNotes",
-    polls = "Polls", bulletin = "Bulletin", gazette = "Gazette", showcase = "Showcase", bank = "Bank", motd = "Motd", marks = "MarksBalances", finds = "Finds", problems = "ProblemReports", people = "People", heist = "HeistNow" }
+    polls = "Polls", bulletin = "Bulletin", gazette = "Gazette", showcase = "Showcase", bank = "Bank", motd = "Motd", marks = "MarksBalances", finds = "Finds", problems = "ProblemReports", people = "People", heist = "HeistNow", app = "App" }
 OE.ALWAYS = { roster = true, problems = true, people = true }   -- the ones that decide for themselves
 
 -- The Great Heist for the website: how far the guild is, nobody's name.
 function OE:HeistNow() local H = GuildOS.Heist; return H and H.Public and H:Public() or nil end
+
+-- For the Outlaws app, the website and Discord: the Shop, crates, Marks, pets, the festival (Modules/AppLink.lua, docs/SYNC.md of the app)
+function OE:App() return GuildOS.AppLink and GuildOS.AppLink:Export() or nil end
 
 function OE:Build()
     local guild, _, _, realm = GetGuildInfo and GetGuildInfo("player")

@@ -1,3 +1,11 @@
+## 3.14.00 (1 Jan 2027) — [New] Getting ready for the Outlaws app
+
+- **The Shop, crates, pets and the Great Heist are on their way to your phone.** OutlawOS can now share them, and your Marks, with the Outlaws app, the website and Discord. It happens when an officer with the web companion on logs out or does /reload.
+- **All of your pets can come along,** not only the ones you show off. Your game tells the officers' games about them, and nobody else keeps that list.
+- **Groundwork for playing from your phone:** the app can leave the game a message, and the game answers. Buying, opening crates and looking after pets from the app come later.
+- **Left out of the web companion?** Then you stay out of all of this too.
+- **Do this:** restart WoW fully after updating (there are new files).
+
 ## 3.13.02 (1 Jan 2027) — [Improvement] The promotion window, for everybody
 
 - **Promoted while you're on?** The window shows right away now, not only after you were away.
