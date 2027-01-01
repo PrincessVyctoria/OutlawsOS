@@ -30,7 +30,7 @@ M.MENTOR_BONUS = 250          -- the mentor's Marks for each mentee who graduate
 -- A one-time thank-you gift for everyone who updates to the Marks release. Paid once per family, claimed automatically at login.
 M.WELCOME = { c = "welcome1", amt = 500 }
 -- The Great Heist (Modules/Heist.lua): each once, between these times. The title comes with the five days.
-M.HEIST_CLAIMS = { heist1 = { 25 }, heist6 = { 50, from = 1800151200 }, heistd5 = { 50, from = 1799388000, opt = "ti:safecracker" }, heistcut = { 20, 40, 60, from = 1800597600 } }
+M.HEIST_CLAIMS = { heist1 = { 25 }, heist6 = { 100, from = 1800151200 }, heistd5 = { 50, from = 1799388000, opt = "ti:safecracker" }, heistcut = { 20, 40, 60, from = 1800338400 } }
 M.HEIST_FROM, M.HEIST_TO = 1799042400, 1800943200
 M.STREAK_CLAIMS = { streak4 = { weeks = 4, amt = 30 }, streak8 = { weeks = 8, amt = 60 }, streak12 = { weeks = 12, amt = 100 } }
 M.EVENT_MARKS, M.EVENT_WEEK_MAX = 5, 15

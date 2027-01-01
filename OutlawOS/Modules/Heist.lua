@@ -60,7 +60,7 @@ H.DOORS = {
     { name = "The Clockwork Lock",  goal = 7600,  from = 6, by = 9,  gift = "A Frozen Vault room for your pets' home", icon = "Interface\\Icons\\INV_Misc_Gear_01" },
     { name = "The Beast Pen",       goal = 10800, from = 8, by = 11,  gift = "A free Pet Crate", icon = "Interface\\Icons\\Ability_Hunter_BeastCall" },
     { name = "The Hall of Mirrors", goal = 14000, from = 10, by = 13, gift = "A heist mask for your pets", icon = "Interface\\Icons\\INV_Misc_Gem_Diamond_01" },
-    { name = "The Frozen Vault",    gift = "50 Marks, a free Pet Crate and the Heart of the Vault", icon = "Interface\\Icons\\INV_Misc_Gem_Sapphire_01" },
+    { name = "The Frozen Vault",    gift = "100 Marks, a free Pet Crate and the Heart of the Vault", icon = "Interface\\Icons\\INV_Misc_Gem_Sapphire_01" },
 }
 H.DAY_GIFTS = { { 3, "Your role's keepsake" }, { 5, "50 Marks and the title \"the Safecracker\"" }, { 10, "The Vault Penguin, a new pet" } }
 H.CUT = { { 0, 60 }, { 50, 40 }, { 100, 20 } }      -- Heat up to, Marks
@@ -574,8 +574,8 @@ function H:Collect(i)
     elseif i == 2 then if not (Sl and P and P:DB()) then return false, "Your pets are still loading." end text = "You found " .. Sl:Treats(3) .. "."
     elseif i == 3 then text = "The Frozen Vault is yours. Move in under My Pets, Home."
     elseif i == 4 or i == 6 then
-        if i == 6 then ok, why = marks("heist6", 50); if not ok then return false, why end end
-        text = (i == 6 and "50 Marks and a" or "A") .. " free Pet Crate! Open it under My Pets, or with /petcrate."
+        if i == 6 then ok, why = marks("heist6", 100); if not ok then return false, why end end
+        text = (i == 6 and "100 Marks and a" or "A") .. " free Pet Crate! Open it under My Pets, or with /petcrate."
     elseif i == 5 then text = "The heist mask is yours. Put it on under My Pets, Dress Up, Face."
     elseif i == "d3" then text = "The keepsake is in your collection."
     elseif i == "d5" then ok, why = marks("heistd5", 50); text = "50 Marks, and you're \"the Safecracker\" now. Wear the title under Customize Profile."

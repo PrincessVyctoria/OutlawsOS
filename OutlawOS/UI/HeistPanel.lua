@@ -219,7 +219,7 @@ VIEW.jobs = { label = "My Jobs", page = "plain", head = "jobs", build = function
         local c = CreateFrame("Button", nil, v.pick); c:SetSize(269, 474); at(c, v.pick, x, 229)
         c.lit = UI_(c, "lit", -24, -24, "ARTWORK", 2); c.lit:SetBlendMode("ADD"); c.lit:SetAlpha(0)
         c.sh = KU.glow(c, 300, 1, 0.9, 0.5, 0.5, "ARTWORK", 3); c.sh:SetPoint("CENTER", c, "TOP", 0, -137); c.sh:SetAlpha(0)
-        c.mine = NAR(c, 16, GREEN, "CENTER"); c.mine:SetWidth(200); at(c.mine, c, 34, 14)
+        c.mine = NAR(c, 19, { 0.72, 1, 0.66 }, "CENTER", "OUTLINE"); c.mine:SetWidth(200); at(c.mine, c, 34, 14)
         c:SetScript("OnEnter", function() c.over = true; G.Sound("turn") end); c:SetScript("OnLeave", function() c.over = nil end)
         G.Live(c, function(t, el) c.u = max(0, min(1, (c.u or 0) + (c.over and el or -el) * 5)); c.lit:SetAlpha(c.u * (0.92 + 0.08 * sin(t * 5))); c.sh:SetAlpha(c.u * (0.14 + 0.08 * sin(t * 3))) end)
         c:SetScript("OnClick", function()
@@ -407,8 +407,9 @@ local FIN
 FIN = { build = function(v)
     v.back = v:CreateTexture(nil, "BACKGROUND", nil, 1); v.back:SetAllPoints(); G.Scene(v.back, "corridor", AW, AH, 0.5, 0.56); v.back:SetVertexColor(0.55, 0.60, 0.72)
     v.alarm = fill(v, 1, 0.12, 0.05, 1, "BACKGROUND", 2); v.alarm:SetAllPoints(); v.alarm:SetAlpha(0); G.Snow(v, 0, 0, AW, AH, 40)
-    v.h = txt(v, 34, "serifBold", GOLD, "CENTER"); v.h:SetWidth(1240); at(v.h, v, 24, 18)
-    v.s = txt(v, 18, "serif", CREAM, "CENTER"); v.s:SetWidth(1100); v.s:SetWordWrap(true); v.s:SetSpacing(3); at(v.s, v, 94, 64)
+    local over = CreateFrame("Frame", nil, v); over:SetAllPoints(); over:SetFrameLevel(v:GetFrameLevel() + 9)      -- above whatever the evening shows
+    v.h = txt(over, 34, "serifBold", GOLD, "CENTER"); v.h:SetWidth(1240); at(v.h, v, 24, 18)
+    v.s = txt(over, 18, "serif", CREAM, "CENTER"); v.s:SetWidth(1100); v.s:SetWordWrap(true); v.s:SetSpacing(3); at(v.s, v, 94, 64)
     -- before
     v.wait = CreateFrame("Frame", nil, v); v.wait:SetAllPoints()
     v.wait.pic = G.Reel(v.wait, 330); v.wait.pic:Set("door6", 1); v.wait.g = KU.glow(v.wait, 460, 0.5, 0.8, 1, 0.5, "ARTWORK", 0); v.wait.g:SetPoint("CENTER", v, "TOP", 0, -232)
@@ -443,7 +444,7 @@ FIN = { build = function(v)
     v.open.flash = KU.glow(v.open, 900, 1, 0.9, 0.6, 1, "OVERLAY", 3); v.open.flash:SetPoint("CENTER", v, "TOP", 0, -262); v.open.flash:SetAlpha(0)
     v.open.coins = {}
     for i = 1, 40 do local c = pic(v.open, i % 4 == 0 and "gold" or "gift1", random(18, 34), "ARTWORK", 1); v.open.coins[i] = { t = c, x = random(20, AW - 50), y = -random(0, 560), v = 120 + random() * 160 } end
-    local shade = fill(v.open, 0.02, 0.03, 0.08, 0.6, "ARTWORK", 7); shade:SetPoint("BOTTOMLEFT"); shade:SetPoint("BOTTOMRIGHT"); shade:SetHeight(158); v.open.t = txt(v.open, 18, "serif", CREAM, "CENTER"); v.open.t:SetWidth(900); v.open.t:SetWordWrap(true); at(v.open.t, v.open, 194, 420)
+    local shade = fill(v.open, 0.02, 0.03, 0.08, 0.6, "ARTWORK", 7); shade:SetPoint("BOTTOMLEFT"); shade:SetPoint("BOTTOMRIGHT"); shade:SetHeight(158); v.open.shade = shade; v.open.t = txt(v.open, 18, "serif", CREAM, "CENTER"); v.open.t:SetWidth(900); v.open.t:SetWordWrap(true); at(v.open.t, v.open, 194, 420)
     v.open.go = button(v.open, "Collect the big loot", 260, 50, function() local ok, t = H:Collect(6); if ok then KU.Burst(ui, GOLD); v.open.foun:Go(v, AW / 2, 470); G.Sound("win") end did(ok, t) end, "gold", 19); v.open.go:SetPoint("BOTTOM", 0, 22)
 end, refresh = function(v)
     local ph, left = H:Phase()
@@ -610,6 +611,7 @@ VIEW.score = { label = "The Big Score", page = "loot", head = "mid", build = fun
         if ui.fin then return end
         ui.fin = z; FIN.build(z)
     for _, q in ipairs({ { z.back, "corridor", 0.56 }, { z.alarm }, { z.open.in_, "vault", 0.45 } }) do q[1]:SetAllPoints(f); if q[2] then G.Scene(q[1], q[2], 1244, 490, 0.5, q[3]) end end
+        local sh = z.open.shade; sh:ClearAllPoints(); sh:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 2, 2); sh:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -2, 2)
     end
 end, refresh = function(v)
     local live = H:Live() or H:Phase() == "wait" and H.FINALE_AT - H:Now() < 1800

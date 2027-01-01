@@ -1,3 +1,9 @@
+## 3.12.06 (1 Jan 2027) — [Improvement] 100 Marks for the Big Score
+
+- **The Great Heist:** the big loot behind the last door is 100 Marks now, up from 50, plus the free Pet Crate and the Heart of the Vault.
+- **Fixed:** "Your cut" can be collected from January 19. It would have been refused until January 22.
+- **Fixed:** the words "The vault is open!" were hidden behind the picture.
+
 ## 3.12.05 (1 Jan 2027) — [Improvement] The last hit on the ice is easier
 
 - **"Break the ice" in The Great Heist:** the fifth hit is about as hard as the fourth now, no longer a big step up.
