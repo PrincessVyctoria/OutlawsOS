@@ -204,7 +204,7 @@ end
 function Old:TrimFestivals()
     local db, n = GuildOS.db, 0
     local list = { { GuildOS.WinterVeil, "veil" }, { GuildOS.NewYear, "newyear" }, { GuildOS.LoveIsInTheAir, "love" }, { GuildOS.LunarNewYear, "lunar" },
-        { GuildOS.EggHunt, "egghunt" }, { GuildOS.ChildrensWeek, "childweek" }, { GuildOS.Midsummer, "midsummer" } }
+        { GuildOS.EggHunt, "egghunt" }, { GuildOS.ChildrensWeek, "childweek" }, { GuildOS.Midsummer, "midsummer" }, { GuildOS.Heist, "heist" } }
     for _, f in ipairs(list) do
         local M, stores = f[1], db[f[2]]
         -- The same festival has come round again: a year has passed, and its pages read the new year's store.

@@ -2,7 +2,7 @@
 ## Title: |cffFFD700OutlawOS|r |cff888888Guild Manager|r
 ## Notes: Guild manager for WoW: Forever and Retail: roster, raid attendance, cores, recruitment and professions
 ## Author: Chehul (danielcosta42)
-## Version: 3.11.01
+## Version: 3.12.00
 ## SavedVariables: GuildOSDB, OutlawOSExport
 ## DefaultState: enabled
 ## IconTexture: Interface\AddOns\OutlawOS\Media\minimap-logo
@@ -157,6 +157,7 @@ Modules\EggHunt.lua
 Modules\FestKit.lua
 Modules\ChildrensWeek.lua
 Modules\Midsummer.lua
+Modules\Heist.lua
 Modules\OutlawExport.lua
 Modules\RaidSignup.lua
 Modules\AllianceRaids.lua
@@ -237,6 +238,8 @@ UI\EggHuntPanel.lua
 UI\FestKitUI.lua
 UI\ChildrensWeekPanel.lua
 UI\MidsummerPanel.lua
+UI\HeistGames.lua
+UI\HeistPanel.lua
 UI\Festivals.lua
 UI\FestivalAmbience.lua
 UI\NowFestive.lua

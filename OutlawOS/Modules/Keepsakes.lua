@@ -148,6 +148,23 @@ K.CATALOG = {
       flavor = "Dog-eared at the good parts.", how = "Come to the guild's Children's Week Story Night. An officer hands these out." },
     { id = "cwhero", name = "Hero to the Little Ones", cat = "seasonal", rarity = "legendary", icon = "ks_cwhero", src = "Children's Week",
       flavor = "Every wish, every toy, every lesson. They'll remember you.", how = "Grant all 8 wishes, give 3 toys and log 3 mentor runs in Children's Week." },
+    -- The Great Heist 2027 (Modules/Heist.lua)
+    { id = "htkey", name = "Frozen Vault Key", cat = "seasonal", rarity = "uncommon", icon = "ks_htkey", src = "The Great Heist",
+      flavor = "It fits nothing until it thaws.", how = "Do a job for the Great Heist (Jan 4 to 18)." },
+    { id = "htplan", name = "Torn Blueprint", cat = "seasonal", rarity = "rare", icon = "ks_htplan", src = "The Great Heist",
+      flavor = "The corner with the trap is missing. Of course it is.", how = "Pick a role in the first three days of the Great Heist." },
+    { id = "htlock", name = "Golden Lockpicks", cat = "seasonal", rarity = "rare", icon = "ks_htlock", src = "The Great Heist",
+      flavor = "Click.", how = "Do jobs on 3 days of the Great Heist as a Lockpick." },
+    { id = "htlook", name = "Frosted Spyglass", cat = "seasonal", rarity = "rare", icon = "ks_htlook", src = "The Great Heist",
+      flavor = "Saw them coming. Saw them going, too.", how = "Do jobs on 3 days of the Great Heist as a Lookout." },
+    { id = "htmuscle", name = "Ribboned Crowbar", cat = "seasonal", rarity = "rare", icon = "ks_htmuscle", src = "The Great Heist",
+      flavor = "The ribbon makes it a gift.", how = "Do jobs on 3 days of the Great Heist as the Muscle." },
+    { id = "htdrive", name = "Lucky Sled Charm", cat = "seasonal", rarity = "rare", icon = "ks_htdrive", src = "The Great Heist",
+      flavor = "Never once hit a tree. Twice is another story.", how = "Do jobs on 3 days of the Great Heist as a Getaway Driver." },
+    { id = "htgem", name = "Heart of the Vault", cat = "seasonal", rarity = "legendary", icon = "ks_htgem", src = "The Great Heist",
+      flavor = "Cold as the Warden's stare, and a good deal prettier.", how = "Help the guild open the Frozen Vault (Jan 16)." },
+    { id = "htmedal", name = "Crew of the Year Medal", cat = "seasonal", rarity = "epic", icon = "ks_htmedal", src = "The Great Heist",
+      flavor = "Four names, one alibi.", how = "Be in the best crew of the Great Heist." },
     -- Outlaws' Midsummer Fire Festival 2027 (Modules/Midsummer.lua)
     { id = "msflowercrown", name = "Flower Crown", cat = "seasonal", rarity = "rare", icon = "ks_msflowercrown", src = "Midsummer", give = true,
       flavor = "Woven at the bonfire, a little singed at the edges.", how = "Come to the guild's Midsummer Bonfire Night. An officer hands these out." },
@@ -210,7 +227,7 @@ K.CATALOG = {
       flavor = "Worn over the heart, on the first kill.", how = "Take a first boss kill with a raid core. An officer hands these out." },
 }
 -- Which festival a seasonal keepsake belongs to (several share a label or spell it two ways), and the year's order for sorting.
-K.FESTS = { "Winter Veil", "Outlaws' New Year", "Love Is in the Air", "Lunar New Year", "Outlaws' Egg Hunt", "Children's Week",
+K.FESTS = { "Winter Veil", "Outlaws' New Year", "The Great Heist", "Love Is in the Air", "Lunar New Year", "Outlaws' Egg Hunt", "Children's Week",
     "Midsummer", "Brewfest", "Hallow's End", "Pilgrim's Bounty", "Guild events", "Secrets" }
 local FEST_OF = { ["Lunar Festival"] = "Lunar New Year", Event = "Guild events", Feast = "Guild events", Secret = "Secrets" }
 function K.festOf(c) return FEST_OF[c.src] or c.src end
@@ -411,6 +428,23 @@ AUTO[#AUTO + 1] = function(fam, out)   -- Children's Week and Midsummer (FestKit
             a = MS:GiftAt("flame", k, 3); if a then take(out, "mslantern", a) end
             a = MS:FindAt(k, 8); if a then take(out, "msbadge", a) end
             a = MS:FindAt(k, MS.spots.n); if a then take(out, "msheart", a) end
+        end
+    end
+end
+AUTO[#AUTO + 1] = function(fam, out)   -- The Great Heist: a job, the plan, three days of a role, the vault, the best crew
+    local HS = GuildOS.Heist
+    if not (HS and HS.DayAt) or HS.demo then return end
+    local s = HS:Data()
+    for k in pairs(fam.shorts) do
+        local p = s.p[k]
+        local one = p and HS:DayAt(k, 1)
+        if one then
+            take(out, "htkey", one)
+            if p.rt and p.rt < HS:DayStart(4) then take(out, "htplan", p.rt) end
+            local three = HS:DayAt(k, 3)
+            if three and p.r then take(out, HS.ROLES[p.r].keep, three) end
+            if HS:DoorOpen(6) then take(out, "htgem", HS.FINALE_AT + HS.OPEN_SEC) end
+            if HS:Closed() then local c = HS:TopCrews(1)[1]; if c then for _, w in ipairs(c.who) do if w == k then take(out, "htmedal", HS.CLOSE_AT) end end end end
         end
     end
 end

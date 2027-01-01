@@ -225,6 +225,12 @@ UI:RegisterFeature({
     condition = function() return ownTab("midsummer") end,
     build = function(c) return GuildOS.MidsummerPanel:Build(c) end,
 })
+-- The Great Heist (2027): Jan 4 to Jan 18 (the cut until Jan 25).
+UI:RegisterFeature({
+    id = "heist", label = "The Great Heist", order = 6,
+    condition = function() return ownTab("heist") end,
+    build = function(c) return GuildOS.HeistPanel:Build(c) end,
+})
 -- Lunar New Year (2027): Feb 6 to Feb 20.
 UI:RegisterFeature({
     id = "lunar", label = "Lunar New Year", order = 6,

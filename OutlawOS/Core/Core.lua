@@ -405,6 +405,8 @@ local MODULE_START = {
     -- Children's Week (May 3 to 10, 2027) and the Midsummer Fire Festival (Jun 21 to Jul 5), on FestKit.
     { "ChildrensWeek", season = true },
     { "Midsummer", season = true },
+    -- The Great Heist (Jan 4 to 18, 2027), on FestKit too.
+    { "Heist", season = true },
     -- What OutlawBot and the Companion read (1.51.61): written at /reload and logout.
     { "OutlawExport" },
     { "Milestones" },

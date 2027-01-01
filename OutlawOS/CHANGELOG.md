@@ -1,3 +1,14 @@
+## 3.12.00 (1 Jan 2027) — [Feature] The Great Heist, January 4 to 18
+
+- **The guild robs the Frozen Vault together.** Pick a role (Lockpick, Lookout, Muscle or Getaway Driver) and do three small jobs a day. They tick themselves, and one is a mini-game you can play alone.
+- **Six doors.** Everything everybody does counts toward the next one, and each has something for everybody: Marks, treats, a room and a mask for your pets, free Pet Crates.
+- **Crews of up to four.** Start one, invite friends, or let "Find me a crew" match you.
+- **The Big Score, live:** Saturday, January 16, 9 PM Eastern (8 PM server). Four locks, the Warden, the vault. Can't make it? The loot waits until January 25.
+- **The Getaway, January 17 and 18:** jobs cool the Heat down. The cooler it is, the bigger everybody's cut.
+- **New to collect:** eight keepsakes, the title "the Safecracker", and the Vault Penguin for jobs on ten days.
+- **All painted and animated:** the doors swing open, the lock turns, the guards look out, the sled flies.
+- **Do this:** restart WoW fully after updating (there are new files). `/reload` is not enough.
+
 ## 3.11.01 (1 Jan 2027) — [Fix] The Winter Veil tab closes after January 7
 
 - **The Winter Veil tab goes away after Thursday, January 7.** It was the 15th. What you collected stays yours.

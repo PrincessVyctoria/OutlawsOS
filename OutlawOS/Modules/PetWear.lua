@@ -15,7 +15,7 @@ P.WEAR = {
         { "flowers", "Flower Crown", 120, "hats2_flowers" }, { "top", "Top Hat", 120, "hats2_top" }, { "chef", "Chef's Hat", 120, "hats2_chef" }, { "pumpkin", "Pumpkin Cap", 120, "hats2_pumpkin" },
         { "wizard", "Wizard Hat", 150, "hats1_wizard" }, { "knight", "Knight's Helm", 180, "hats2_knight" }, { "crown", "Golden Crown", 250, "hats1_crown" }, { "halo", "Halo", 250, "hats2_halo" } },
     f = { label = "Face", { "specs", "Reading Glasses", 80, "faces_specs" }, { "patch", "Eyepatch", 80, "faces_patch" }, { "bandana", "Bandit's Bandana", 80, "faces_bandana" },
-        { "shades", "Cool Shades", 100, "faces_shades" }, { "monocle", "Monocle", 120, "faces_monocle" }, { "masque", "Masquerade Mask", 150, "faces_masque" } },
+        { "shades", "Cool Shades", 100, "faces_shades" }, { "monocle", "Monocle", 120, "faces_monocle" }, { "masque", "Masquerade Mask", 150, "faces_masque" }, { "heist", "Heist Mask", nil, "faces_heist", "The Heist" } },
     a = { label = "Aura", { "snow", "Snowfall", 120, "auras_snow" }, { "petal", "Petals", 120, "auras_petal" }, { "redleaf", "Autumn Leaves", 120, "auras_redleaf" }, { "goldleaf", "Golden Leaves", 120, "auras_goldleaf" },
         { "bubble", "Bubbles", 120, "auras_bubble" }, { "feather", "Feathers", 120, "auras_feather" }, { "heart", "Hearts", 150, "auras_heart" }, { "mist", "Mist", 150, "auras_mist" },
         { "sparkle", "Sparkles", 150, "auras_sparkle" }, { "ember", "Embers", 180, "auras_ember" }, { "flame", "Flames", 200, "auras_flame" }, { "star", "Stars", 200, "auras_star" } },
@@ -37,7 +37,7 @@ function P:WearOwned()
     local a = M and M.MyFam and M:MyFam() and M:Calc().fam[M:MyFam()]
     return a and a.wear or {}
 end
-function P:HasWear(key) return self:WearOwned()[key] ~= nil or (P.Gifted and self:Gifted(key)) or false end      -- gifts: Modules/PetSolo.lua
+function P:HasWear(key) return self:WearOwned()[key] ~= nil or (P.Gifted and self:Gifted(key)) or (key == "f:heist" and GuildOS.Heist and GuildOS.Heist:Owns("5")) or false end      -- gifts: Modules/PetSolo.lua
 -- What a pet has on: { h = "outlaw", ... }, only pieces that are owned.
 function P:Outfit(id)
     local o = self:Own(id)
@@ -124,6 +124,7 @@ end
 function P:HowText(id)
     local kind = P.SPECIES[id][7]
     if P.Base(id) == "pup" then return "Hatches from raid eggs only. Raid bosses leave one 10% of the time." end
+    if kind == "heist" then return "Loot from the Great Heist, January 2027: for jobs on ten days." end
     if kind == "dungeon" then return "Hatches from eggs. Dungeon bosses leave one 3% of the time, raid bosses 10%." end
     if kind == "festival" then
         local w, now_ = festNow()

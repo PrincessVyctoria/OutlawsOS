@@ -1764,7 +1764,7 @@ function GuildOS:DropDeparted()
         -- Festival records older than last year: the account's collections (Winter Veil globes, keepsakes)
         -- are kept elsewhere, so a finished year's sign-ups, gifts and finds are only weight.
         local thisYear = tonumber(date("%Y", t)) or 0
-        for _, key in ipairs({ "veil", "lunar", "love", "egghunt", "newyear", "childweek", "midsummer" }) do
+        for _, key in ipairs({ "veil", "lunar", "love", "egghunt", "newyear", "childweek", "midsummer", "heist" }) do
             local years = self.db[key]
             if type(years) == "table" then
                 for y in pairs(years) do

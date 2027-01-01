@@ -40,6 +40,8 @@ A.PRESETS = {
         edge = { 0.75, 0.95, 0.60 }, emblem = "navicon_egg", gazette = "egg", greet = "Happy hunting, %s! The eggs are out." },
     childrensweek = { label = "Children's Week", fxLabel = "Confetti", fx = { { kind = "confetti", n = 90 } }, tracks = {},
         edge = { 0.60, 0.85, 1.00 }, emblem = "navicon_cw", greet = "Happy Children's Week, %s!" },
+    heist = { label = "The Great Heist", fxLabel = "Glitter", fx = { { kind = "glitter", n = 40 } }, tracks = {},
+        edge = { 0.62, 0.84, 1.00 }, emblem = "navicon_heist", greet = "Keep your voice down, %s. We have a vault to rob." },
     midsummer = { label = "Midsummer", fxLabel = "Embers", fx = { { kind = "embers", n = 90, col = { 1.0, 0.55, 0.15 } }, { kind = "fireflies", n = 26 } }, tracks = {},
         edge = { 1.00, 0.65, 0.30 }, emblem = "navicon_ms", gazette = "midsummer", greet = "Happy Midsummer, %s! Keep the fires burning." },
 }
@@ -622,7 +624,7 @@ end
 
 -- Every festival panel gets its ambience when it is built (Winter Veil places its own buttons).
 local PANELS = { lunar = "LunarNewYearPanel", love = "LoveIsInTheAirPanel", newyear = "NewYearPanel", egghunt = "EggHuntPanel",
-    childrensweek = "ChildrensWeekPanel", midsummer = "MidsummerPanel" }
+    childrensweek = "ChildrensWeekPanel", midsummer = "MidsummerPanel", heist = "HeistPanel" }
 for id, name in pairs(PANELS) do
     local P = GuildOS[name]
     if P and P.Build and not P.__ambWrapped then
@@ -672,6 +674,9 @@ function A:Countdown()
             if NY.MIDNIGHTS and NY.MIDNIGHTS[1] then steps[1] = { NY.MIDNIGHTS[1].at, "midnight" } end
             steps[#steps + 1] = { NY.SHOW_UNTIL, "the end" }
         end
+    elseif id == "heist" then
+        local HS = GuildOS.Heist
+        if HS then steps = { { HS.SHOW_FROM, "the plan" }, { HS.FINALE_AT, "the Big Score" }, { HS.CLOSE_AT, "the split" }, { HS.SHOW_UNTIL, "the end" } } end
     else
         local mods = { lunar = "LunarNewYear", love = "LoveIsInTheAir", egghunt = "EggHunt", childrensweek = "ChildrensWeek", midsummer = "Midsummer" }
         local m = GuildOS[mods[id] or ""]

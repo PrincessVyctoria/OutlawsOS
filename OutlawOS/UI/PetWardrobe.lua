@@ -127,7 +127,7 @@ function W:Paint()
     elseif self.slot == "v" then f.info:SetText("What it does when it wins.")
     else f.info:SetText(own and "" or "Trying it on. Nothing is paid yet.") end
     if own then f.go.label:SetText(wear and "Take it off" or "Put it on"); f.go:SetEnabled(true)
-    elseif not w.price then f.go.label:SetText(w.id == "golden" and "A gift at 16 pets" or "Found in Pet Crates"); f.go:SetEnabled(false)
+    elseif not w.price then f.go.label:SetText(w.id == "golden" and "A gift at 16 pets" or w.id == "heist" and "Loot from the Great Heist" or "Found in Pet Crates"); f.go:SetEnabled(false)
     else
         local price, was = GuildOS.Marks:PetPrice(self.slot .. ":" .. w.id)
         f.go.label:SetText((was and "On sale: " or "Buy for ") .. price .. " Marks"); f.go:SetEnabled(balance() >= price)

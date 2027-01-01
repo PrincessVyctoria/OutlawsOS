@@ -216,7 +216,7 @@ function L:SendHome() local d = P:DB(); if d then d.noVisit = today() end end
 -- Home. A room and up to ten pieces of furniture. d.home = { bg = "stage", it = { { key, x, y, flipped }, ... } }, x and y in 100ths.
 ----------------------------------------------------------------------
 L.ROOMS = { { "stage", "Tavern Stage", 0, "pg_stage" }, { "hideout", "The Hideout", 100, "ar_hideout" }, { "clearing", "Moonlit Clearing", 100, "ar_clearing" }, { "deck", "Smuggler's Deck", 100, "ar_deck" }, { "canyon", "Bandit Canyon", 100, "ar_canyon" },
-    { "snow", "Frostbite Pass", 100, "ar_snow" }, { "forge", "The Emberforge", 120, "ar_forge" }, { "grave", "Whispering Graveyard", 120, "ar_grave" }, { "vault", "The Gold Vault", 250, "ar_vault" } }
+    { "snow", "Frostbite Pass", 100, "ar_snow" }, { "forge", "The Emberforge", 120, "ar_forge" }, { "grave", "Whispering Graveyard", 120, "ar_grave" }, { "vault", "The Gold Vault", 250, "ar_vault" }, { "frozen", "The Frozen Vault", 0, "ar_frozen", "3" } }      -- the fifth: behind which door of the Great Heist
 -- key, name, price, picture, height in the room
 L.DECOR = { { "crate", "Wooden Crate", 0, "props_crate", 78 }, { "barrel", "Barrel", 0, "props_barrel", 92 }, { "cushion", "Velvet Cushion", 40, "props_cushion", 48 }, { "books", "Pile of Books", 40, "props_books", 66 }, { "tomb", "Mossy Stone", 60, "props_tomb", 96 }, { "banner", "Guild Banner", 80, "decor_banner", 150 },
     { "candles", "Candelabra", 80, "decor_candles", 150 }, { "chest", "Treasure Chest", 100, "props_chest", 80 }, { "fire", "Campfire", 120, "decor_fire", 118 }, { "rack", "Weapon Rack", 120, "decor_rack", 130 }, { "owl", "Stone Owl", 150, "decor_owl", 160 }, { "gold", "Heap of Gold", 250, "decor_gold", 82 } }
@@ -224,7 +224,7 @@ L.ROOM_BY, L.DECOR_BY = {}, {}
 for _, r in ipairs(L.ROOMS) do L.ROOM_BY[r[1]] = r; if r[3] > 0 then P.WEAR_BY["g:" .. r[1]] = { slot = "g", id = r[1], name = r[2], price = r[3], art = r[4] } end end
 for _, r in ipairs(L.DECOR) do L.DECOR_BY[r[1]] = r; if r[3] > 0 then P.WEAR_BY["d:" .. r[1]] = { slot = "d", id = r[1], name = r[2], price = r[3], art = r[4] } end end
 L.MAX = 10
-function L:HasRoom(k) local r = L.ROOM_BY[k]; return r and (r[3] == 0 or P:HasWear("g:" .. k)) or false end
+function L:HasRoom(k) local r = L.ROOM_BY[k]; if r and r[5] then return GuildOS.Heist ~= nil and GuildOS.Heist:Owns(r[5]) end return r and (r[3] == 0 or P:HasWear("g:" .. k)) or false end
 function L:HasDecor(k) local r = L.DECOR_BY[k]; return r and (r[3] == 0 or P:HasWear("d:" .. k)) or false end
 function L:Home()
     local d = P:DB()

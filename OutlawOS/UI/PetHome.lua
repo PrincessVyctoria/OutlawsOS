@@ -233,10 +233,11 @@ function H:Paint()
             local price, was = GuildOS.Marks:PetPrice((g and "g:" or "d:") .. e[1]); price = price or e[3]
             if g then B.Item(c.ic, nil); c.ic:SetTexture(MEDIA .. e[4]); c.ic:SetTexCoord(0.15, 0.85, 0.05, 0.95); c.ic:SetSize(74, 44) else B.Item(c.ic, e[4], 44) end
             c.ic:SetAlpha(own and 1 or 0.6)
-            c.t:SetText(own and (g and (on and "Here" or "Yours") or "Put it in") or price .. (was and " (sale)" or " Marks")); local k = on and GREEN or own and IVORY or GOLD; c.t:SetTextColor(k[1], k[2], k[3])
+            c.t:SetText(own and (g and (on and "Here" or "Yours") or "Put it in") or g and e[5] and "The Heist" or price .. (was and " (sale)" or " Marks")); local k = on and GREEN or own and IVORY or GOLD; c.t:SetTextColor(k[1], k[2], k[3])
             c.edge:SetColorTexture(on and 0.4 or 0.30, on and 0.75 or 0.34, on and 0.45 or 0.42, 1)
-            c.tip = { e[2], own and (g and "Click to move in." or "Click to put one in the room.") or "Bought once, " .. price .. " Marks" .. (was and " instead of " .. was .. " this week." or ".") }
+            c.tip = { e[2], own and (g and "Click to move in." or "Click to put one in the room.") or g and e[5] and "Loot from the Great Heist." or "Bought once, " .. price .. " Marks" .. (was and " instead of " .. was .. " this week." or ".") }
             c.go = function()
+                if g and e[5] and not own then H:Say("That one is loot from the Great Heist.", true); return end
                 if g then if L:HasRoom(e[1]) or H:Buy("g:" .. e[1], e[2], e[3]) then h.bg = e[1]; H:Changed() end
                 elseif L:HasDecor(e[1]) or H:Buy("d:" .. e[1], e[2], e[3]) then H:Add(e[1]) end
                 H:Paint()

@@ -92,6 +92,8 @@ function S:FreeCrate(only)
     if not (M and M.PetCrateFree) then return false end
     if only ~= "p" and self:GoalsDone() >= 3 and M:PetCrateFree("w") then return "w" end
     if only ~= "w" and self:PuzzlesDone() == 3 and M:PetCrateFree("p") then return "p" end
+    local Hs = GuildOS.Heist
+    if not only and Hs then for _, d in ipairs({ "4", "6" }) do if Hs:Owns(d) and M:PetCrateFree("h" .. d) then return "h" .. d end end end
     if not only and M:PetCrateFree("u") then return "u" end
     return false
 end
@@ -223,11 +225,11 @@ end
 -- The ladder: ten rungs, new opponents every week, the same for everybody
 ----------------------------------------------------------------------
 S.RUNGS = 10
-function S:Rung(i)
+function S:Rung(i)      -- the first six faces only: the same list as ever, whatever joins it
     local r = dice(S.Week() * 101 + i * 17)
     local id, lv = P.ORDER[r(P.WILD)], 1 + i * 3 - (i == 10 and 1 or 0)
     local hats, faces = P.WEAR.h, P.WEAR.f
-    return { id = id, lv = lv, hpk = 0.94 + 0.02 * i, w = { h = hats[r(#hats)][1], f = r(2) == 1 and faces[r(#faces)][1] or nil }, fit = P.CleanOpt(lv, r(2) == 1, P.PERKS[r(#P.PERKS)][1]) },
+    return { id = id, lv = lv, hpk = 0.94 + 0.02 * i, w = { h = hats[r(#hats)][1], f = r(2) == 1 and faces[r(6)][1] or nil }, fit = P.CleanOpt(lv, r(2) == 1, P.PERKS[r(#P.PERKS)][1]) },
         i <= 3 and "easy" or i <= 7 and "normal" or "hard", (GuildOS.PetBattle.ARENA_ORDER)[r(7)]
 end
 function S:LadderFight()

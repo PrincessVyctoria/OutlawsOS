@@ -26,8 +26,8 @@ P.SUDDEN = 15
 P.BEATS = { fang = "feather", feather = "shell", shell = "fang" }
 P.TYPE_NAME = { fang = "Fang", feather = "Feather", shell = "Shell" }
 
-P.SPECIAL = { cat = "Ambush", crow = "Gale", turtle = "Bulwark", fox = "Fire Burst", owl = "Lantern Light", hog = "Thorn Burst", wolf = "Ghost Bite", gryphon = "Lightning", drake = "Crystal Burst", hare = "Firework Kick", dove = "Petal Storm", beetle = "Sunburst", bat = "Harvest Glow", golem = "Stone Slam", badger = "Banner Charge", stoat = "Falling Star", toad = "Royal Belly Flop", whelp = "Dragonfire", coon = "Pickpocket", duck = "Broadside", dillo = "Tumbleweed", pup = "Triple Bite", phoenix = "Royal Gale" }
-P.SPECIAL_FX = { cat = "ambush", crow = "gale", turtle = "bulwark", fox = "fire", owl = "lantern", hog = "thorn", wolf = "bite", gryphon = "lightning", drake = "crystal", hare = "fire", dove = "gale", beetle = "lantern", bat = "fire", golem = "bulwark", badger = "ambush", stoat = "crystal", toad = "bulwark", whelp = "fire", coon = "ambush", duck = "gale", dillo = "bulwark", pup = "bite", phoenix = "royal" }
+P.SPECIAL = { cat = "Ambush", penguin = "Snowball", crow = "Gale", turtle = "Bulwark", fox = "Fire Burst", owl = "Lantern Light", hog = "Thorn Burst", wolf = "Ghost Bite", gryphon = "Lightning", drake = "Crystal Burst", hare = "Firework Kick", dove = "Petal Storm", beetle = "Sunburst", bat = "Harvest Glow", golem = "Stone Slam", badger = "Banner Charge", stoat = "Falling Star", toad = "Royal Belly Flop", whelp = "Dragonfire", coon = "Pickpocket", duck = "Broadside", dillo = "Tumbleweed", pup = "Triple Bite", phoenix = "Royal Gale" }
+P.SPECIAL_FX = { cat = "ambush", penguin = "crystal", crow = "gale", turtle = "bulwark", fox = "fire", owl = "lantern", hog = "thorn", wolf = "bite", gryphon = "lightning", drake = "crystal", hare = "fire", dove = "gale", beetle = "lantern", bat = "fire", golem = "bulwark", badger = "ambush", stoat = "crystal", toad = "bulwark", whelp = "fire", coon = "ambush", duck = "gale", dillo = "bulwark", pup = "bite", phoenix = "royal" }
 P.SPECIAL_TIP = { fang = "Hits much harder than a Strike.", feather = "Hits, then dodges the next attack this turn.", shell = "Hits, blocks half, and throws some of it back." }
 
 
@@ -55,6 +55,7 @@ P.SPECIES = {
     duck    = { "feather", { "Dock Duck", "Deckhand Drake", "Captain Quackbeard" },                    101, 20.8, 10.6, 13, "dungeon" },
     dillo   = { "shell",   { "Dust Armadillo", "Canyon Roller", "Desert Marshal" },                    112, 20, 12.4, 8,   "dungeon" },
     pup     = { "fang",    { "Three-Headed Pup", "Gatekeeper Hound", "Hellgate Cerberus" },            104, 21.8, 10.2, 12.5, "legendary" },
+    penguin = { "feather", { "Vault Penguin", "Safecracker Penguin", "Penguin Mastermind" },            101, 20.6, 10.7, 13, "heist" },
     toad    = { "shell",   { "Toad King" },                                                         112, 19.8, 12, 6,  "legendary" },
 }
 ----------------------------------------------------------------------
@@ -65,7 +66,7 @@ function P.Base(id) return type(id) == "string" and id:match("^(%l+)_%d+$") or i
 function P.PerKind(t) return setmetatable(t, { __index = function(_, k) local b = type(k) == "string" and k:match("^(%l+)_%d+$"); return b and rawget(t, b) or nil end }) end
 P.PerKind(P.SPECIES); P.PerKind(P.SPECIAL); P.PerKind(P.SPECIAL_FX)
 P.MOST = 40                                          -- pets in all
-P.ORDER = { "cat", "crow", "turtle", "fox", "owl", "hog", "wolf", "gryphon", "drake", "hare", "dove", "beetle", "bat", "golem", "badger", "toad", "stoat", "phoenix", "whelp", "coon", "duck", "dillo", "pup" }      -- new ones at the end: puzzles count from the front
+P.ORDER = { "cat", "crow", "turtle", "fox", "owl", "hog", "wolf", "gryphon", "drake", "hare", "dove", "beetle", "bat", "golem", "badger", "toad", "stoat", "phoenix", "whelp", "coon", "duck", "dillo", "pup", "penguin" }      -- new ones at the end: puzzles count from the front
 P.WILD = 16                                          -- how many of them, from the front, turn up as opponents: not the secret one, not the Matriarch's
 
 
@@ -158,7 +159,7 @@ function P:CrateLeft() local n, got = 0, self:Crates().got; for _, k in ipairs(P
 -- never sad, hungry or less of a friend.
 ----------------------------------------------------------------------
 P.FAV = { cat = "fish", crow = "berries", turtle = "berries", fox = "meat", owl = "cookie", hog = "cheese", wolf = "meat", gryphon = "fish", drake = "cupcake",
-    hare = "berries", dove = "cookie", beetle = "cupcake", bat = "berries", golem = "cheese", badger = "meat", stoat = "cheese", toad = "cupcake", phoenix = "berries", whelp = "meat", coon = "cookie", duck = "berries", dillo = "cheese", pup = "meat" }
+    hare = "berries", dove = "cookie", beetle = "cupcake", bat = "berries", golem = "cheese", badger = "meat", stoat = "cheese", toad = "cupcake", phoenix = "berries", whelp = "meat", coon = "cookie", duck = "berries", dillo = "cheese", pup = "meat", penguin = "fish" }
 P.PerKind(P.FAV)
 P.BOND = { 0, 20, 60, 130, 230, 360 }                -- friendship points for 0 to 5 hearts
 P.BOND_NAME = { "New friend", "Friend", "Good friend", "Close friend", "Best friend", "Inseparable" }
@@ -213,7 +214,7 @@ function P:Listed()
     local d, out = self:DB(), {}
     for _, id in ipairs(P.ORDER) do
         local k = P.SPECIES[id][7]
-        if ((k ~= "secret" and k ~= "matriarch") or (d and d.own[id])) and not BESIDE[id] then out[#out + 1] = id end
+        if ((k ~= "secret" and k ~= "matriarch" and k ~= "heist") or (d and d.own[id])) and not BESIDE[id] then out[#out + 1] = id end
         for _, k in ipairs(AFTER[id] or {}) do out[#out + 1] = k end
     end
     if d then      -- the others of its kind stand behind the first; one that is only there as a second takes its place
@@ -354,7 +355,7 @@ P.SECOND = P.PerKind({
     crow = { "Blackout Dive", "dizzy", "gale", 0.91 }, owl = { "Lantern Flash", "dizzy", "lantern", 0.91 }, gryphon = { "Static Dive", "dizzy", "lightning", 0.91 }, dove = { "Poisoned Rose", "poison", "thorn", 0.96 },
     bat = { "Tainted Bite", "poison", "bite", 0.96 }, phoenix = { "Dizzying Dive", "dizzy", "gale", 0.91 }, whelp = { "Cinder Breath", "burn", "fire", 1.22 }, duck = { "Bilge Splash", "poison", "gale", 0.96 },
     turtle = { "Frozen Slam", "chill", "crystal", 1.12 }, hog = { "Poison Quills", "poison", "thorn", 1.04 }, drake = { "Frost Shards", "chill", "crystal", 1.12 }, beetle = { "Shell Breaker", "crack", "heavy", 1.42 },
-    golem = { "Rockfall", "crack", "heavy", 1.42 }, toad = { "Toxic Tongue", "poison", "thorn", 1.04 }, dillo = { "Rolling Crush", "crack", "heavy", 1.42 },
+    golem = { "Rockfall", "crack", "heavy", 1.42 }, toad = { "Toxic Tongue", "poison", "thorn", 1.04 }, dillo = { "Rolling Crush", "crack", "heavy", 1.42 }, penguin = { "Cold Shoulder", "chill", "crystal", 0.94 },
 })
 P.EFFECT_TIP = { burn = "sets the other pet on fire for two more turns.", bleed = "leaves the other pet bleeding for two turns: attacking costs it health.", poison = "poisons the other pet for three turns. It gets worse each turn.",
     dizzy = "leaves the other pet dizzy: a third of its next two attacks miss.", chill = "chills the other pet: a fifth weaker and slower for two turns.", crack = "leaves the other pet exposed: it takes 20% more damage for two turns." }

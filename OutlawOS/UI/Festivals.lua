@@ -19,6 +19,8 @@ F.LIST = {
       mod = function() return GuildOS.EggHunt end, panel = function() return GuildOS.EggHuntPanel end },
     { id = "childrensweek", label = "Children's Week", icon = "navicon_cw",
       mod = function() return GuildOS.ChildrensWeek end, panel = function() return GuildOS.ChildrensWeekPanel end },
+    { id = "heist",      label = "The Great Heist",    icon = "navicon_heist",
+      mod = function() return GuildOS.Heist end, panel = function() return GuildOS.HeistPanel end },
     { id = "midsummer",  label = "Midsummer",          icon = "navicon_ms",
       mod = function() return GuildOS.Midsummer end, panel = function() return GuildOS.MidsummerPanel end },
     { id = "winterveil", label = "Winter Veil",        icon = "navicon_veil",

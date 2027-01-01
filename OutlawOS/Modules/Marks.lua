@@ -29,6 +29,9 @@ M.GAMBLE = { stakes = { 5, 10, 25, 50, 100, 250, 500 }, lossWeek = 1000,
 M.MENTOR_BONUS = 250          -- the mentor's Marks for each mentee who graduates (the mentee's own bonus is M.EARN.gradMentee)
 -- A one-time thank-you gift for everyone who updates to the Marks release. Paid once per family, claimed automatically at login.
 M.WELCOME = { c = "welcome1", amt = 500 }
+-- The Great Heist (Modules/Heist.lua): each once, between these times. The title comes with the five days.
+M.HEIST_CLAIMS = { heist1 = { 25 }, heist6 = { 50, from = 1800151200 }, heistd5 = { 50, from = 1799388000, opt = "ti:safecracker" }, heistcut = { 20, 40, 60, from = 1800597600 } }
+M.HEIST_FROM, M.HEIST_TO = 1799042400, 1800943200
 M.STREAK_CLAIMS = { streak4 = { weeks = 4, amt = 30 }, streak8 = { weeks = 8, amt = 60 }, streak12 = { weeks = 12, amt = 100 } }
 M.EVENT_MARKS, M.EVENT_WEEK_MAX = 5, 15
 M.RAID_MARKS, M.RAID_WEEK, M.RAID_FROM = 25, 3, 1798088400   -- 2.30.00: signed up a day ahead and was there; at most 3 raids a week, from 24 Dec 2026
@@ -341,7 +344,7 @@ M.OPT_SLOTS = {
         { "bard", "the Bard" }, { "path", "the Pathfinder" }, { "owl", "the Night Owl" }, { "hunter", "the Bounty Hunter" },
         { "sleepy", "the Sleepy" }, { "snacks", "the Snack Bringer" }, { "weekend", "the Weekend Warrior" }, { "befuddled", "the Befuddled" }, { "cheery", "the Enthusiast" },
         { "regular", "the Dungeon Regular" }, { "stalwart", "the Stalwart" }, { "cheerful", "the Cheerful" }, { "wander", "the Wanderer" }, { "silver", "the Silver-Tongued" },
-        { "unbroken", "the Unbroken" }, { "shadow", "the Shadow Walker" }, { "blade", "the Gilded Blade" }, { "storm", "the Stormcaller" }, { "keeper", "the Secret Keeper" },
+        { "safecracker", "the Safecracker" }, { "unbroken", "the Unbroken" }, { "shadow", "the Shadow Walker" }, { "blade", "the Gilded Blade" }, { "storm", "the Stormcaller" }, { "keeper", "the Secret Keeper" },
         { "legend", "the Legend" }, { "eternal", "the Eternal" }, { "dragon", "the Dragonbane" }, { "kingmaker", "the Kingmaker" }, { "undying", "the Undying" } } },
     { key = "bd", label = "Portrait backdrop", price = 150, what = "A scene behind your portrait.", list = {
         { "tavern", "Tavern", { { 0.40, 0.22, 0.08 }, { 0.12, 0.07, 0.03 } } }, { "harbor", "Harbor", { { 0.10, 0.38, 0.48 }, { 0.04, 0.12, 0.20 } } },
@@ -440,7 +443,7 @@ end
 -- Titles come in four rarities, each priced on its own. The first twelve are all common (60).
 M.KB_RARITY = { hideout = "common", wanted = "common", maproom = "uncommon", cove = "uncommon", keep = "rare", archive = "rare", throne = "epic", sanctum = "epic",
     hall = "legendary", vwinter = "legendary" }
-M.OPT_NOBUY = { ["kb:vwinter"] = true }   -- earned only: the last Premium tier of the Winter Veil pass
+M.OPT_NOBUY = { ["kb:vwinter"] = true, ["ti:safecracker"] = true }   -- earned only: the last Premium tier of the Winter Veil pass
 M.TITLE_PRICE = { common = 60, uncommon = 90, rare = 140, epic = 220 }
 M.TITLE_RARITY = {}
 for rar, ids in pairs({ uncommon = { "regular", "stalwart", "cheerful", "wander", "silver" }, rare = { "unbroken", "shadow", "blade", "storm", "keeper" },
@@ -1367,6 +1370,8 @@ function M:_Build(sliced)
                         local fk = tostring(e.arg) == "w" .. w and w or tostring(e.arg) == "p" .. w and "p" .. w or nil
                         -- five for whoever updates, "u1" to "u5", once each (3.00.31)
                         if not fk and Pt and e.at <= Pt.THANKS.till and tostring(e.arg):match("^u[1-" .. Pt.THANKS.n .. "]$") then fk = e.arg end
+                        -- two from the Great Heist: behind the fourth door and in the vault
+                        if not fk and (e.arg == "h4" or e.arg == "h6") and e.at >= M.HEIST_FROM and e.at < M.HEIST_TO + 30 * DAY then fk = e.arg end
                         local free = Pt and e.amt == 0 and fk and not (a.petFree and a.petFree[fk])
                         if free then a.petFree = a.petFree or {}; a.petFree[fk] = true end
                         -- one that was sent as a gift, each once
@@ -1610,6 +1615,13 @@ function M:_Build(sliced)
                     local cl = M.STREAK_CLAIMS[e.c or ""]
                     if e.c == M.WELCOME.c then
                         if e.amt == M.WELCOME.amt and not a.c_welcome1 then a.c_welcome1 = true; a.claims = a.claims + e.amt; a.history[#a.history + 1] = e end
+                    elseif M.HEIST_CLAIMS[e.c or ""] then
+                        local hc, fits = M.HEIST_CLAIMS[e.c], false
+                        for _, v in ipairs(hc) do if v == e.amt then fits = true end end
+                        if fits and e.at >= (hc.from or M.HEIST_FROM) and e.at < M.HEIST_TO and not a["c_" .. e.c] then
+                            a["c_" .. e.c] = true; a.claims = a.claims + e.amt; a.history[#a.history + 1] = e
+                            if hc.opt then a.opts[hc.opt] = a.opts[hc.opt] or e.at end
+                        end
                     elseif cl and e.amt == cl.amt and not a["c_" .. e.c] then a["c_" .. e.c] = true; a.claims = a.claims + cl.amt; a.history[#a.history + 1] = e
                     elseif e.c and e.c:match("^ev:") and e.amt == M.EVENT_MARKS and not a["c_" .. e.c] then
                         local used = a.evUsed[w] or 0
@@ -2317,6 +2329,15 @@ function M:BuyPetWear(key)
     return done, res
 end
 
+function M:ClaimHeist(c, amt)
+    local f = self:MyFam()
+    if not f then return false, "Your Marks are still loading. Try again in a moment." end
+    local a = self:Calc().fam[f]
+    if a and a["c_" .. c] then return true end      -- this account has it already, maybe from the other computer
+    local done, res = self:Append({ k = "claim", c = c, amt = amt })
+    if done and M.onChange then pcall(M.onChange) end
+    return done, res
+end
 function M:BuyPetItem(key)
     local w = GuildOS.Pets and GuildOS.Pets.ITEM_BY[key or ""]
     if not (w and w.price) then return false, "That one is not for sale." end
@@ -2338,6 +2359,7 @@ function M:PetCrateFree(kind)
         for i = 1, Pt.THANKS.n do if not (a and a.petFree and a.petFree["u" .. i]) then n = n + 1 end end
         return n > 0 and now() <= Pt.THANKS.till and n or false
     end
+    if kind == "h4" or kind == "h6" then return not (a and a.petFree and a.petFree[kind]) and now() < M.HEIST_TO + 30 * DAY end
     return not (a and a.petFree and a.petFree[kind == "p" and "p" .. wk(now()) or wk(now())])
 end
 -- Pet Crates sent to me that I have not opened, oldest first. None once there is nothing left to find: they could not be opened.
@@ -2364,7 +2386,7 @@ function M:BuyPetCrate(free, gift)   -- `free`: "w" or "p" (PetCrateFree). `gift
     elseif free then
         if not self:PetCrateFree(free) then return nil, "You already opened that free crate." end
         local u = free == "u" and "u" .. (Pt.THANKS.n + 1 - self:PetCrateFree("u"))
-        done, res = self:Append({ k = "buy", it = "petcrate", arg = u or (free == "p" and "p" or "w") .. wk(now()), amt = 0, b = Pt.CRATE_RULE })
+        done, res = self:Append({ k = "buy", it = "petcrate", arg = u or (free == "h4" or free == "h6") and free or (free == "p" and "p" or "w") .. wk(now()), amt = 0, b = Pt.CRATE_RULE })
     else done, res = self:BuyItem("petcrate") end
     if not done then return nil, res end
     local r = Pt:Crates().last
@@ -2840,6 +2862,7 @@ local function describe(e)
     elseif e.k == "claim" then
         local wk = tostring(e.c or ""):match("^streak(%d+)$")
         if wk then return "Reward: " .. wk .. "-week streak (+" .. e.amt .. ")" end
+        if M.HEIST_CLAIMS[e.c or ""] then return "The Great Heist: " .. (e.c == "heistcut" and "your cut" or "loot") .. " (+" .. e.amt .. ")" end
         if e.c == M.WELCOME.c then return "Welcome gift: thanks for updating (+" .. e.amt .. ")" end
         if tostring(e.c or ""):match("^free:") then return "Reward: free season track (+" .. e.amt .. ")" end
         if tostring(e.c or ""):match("^pass:") then return "Reward: season pass (+" .. e.amt .. ")" end
