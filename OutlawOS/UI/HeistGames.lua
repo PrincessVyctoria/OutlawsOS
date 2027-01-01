@@ -427,7 +427,7 @@ GAMES[2] = {
 
 -- Muscle: a mark swings back and forth; swing the crowbar while it is in the green. Four good hits.
 GAMES[3] = {
-    help = "Swing when the mark is in the green. Five good hits break the ice. For the last two, the green moves!", lives = 3, secs = 30, press = "Swing!",
+    help = "Swing when the mark is in the green. Five good hits break the ice. After the first one, the green moves!", lives = 3, secs = 25, press = "Swing!",
     build = function(f, g)
         f.cold = KU.glow(f, 640, 0.5, 0.8, 1, 0.4, "BORDER", 1); f.cold:SetPoint("CENTER", f, "TOPLEFT", 672, -340)
         f.ice = G.Reel(f, 430, "ARTWORK", 1)
@@ -439,11 +439,12 @@ GAMES[3] = {
         f.zone = fill(f, 0.30, 0.80, 0.38, 1, "ARTWORK", 2); f.zone:SetHeight(32)
         f.mark = fill(f, 1, 0.95, 0.8, 1, "OVERLAY", 3); f.mark:SetSize(6, 46)
     end,
-    set = function(f, s)
-        s.w = ({ 84, 72, 62, 52, 44 })[s.hit]; s.x = random(20, 460 - s.w); s.v = ({ 2, 2.4, 2.8, 3.1, 3.4 })[s.hit]; s.d = ({ 0, 0, 0, 42, 60 })[s.hit] * (random() < 0.5 and -1 or 1)
+    set = function(f, s, g)
+        -- hard on purpose; from the fourth lost try in a row on, the green gets a little wider each time
+        s.w = ({ 60, 50, 42, 36, 30 })[s.hit] * min(2, 1 + 0.12 * max(0, (g.lost or 0) - 2)); s.x = random(20, floor(460 - s.w)); s.v = ({ 2.5, 3, 3.5, 4, 4.4 })[s.hit]; s.d = ({ 0, 30, 50, 75, 105 })[s.hit] * (random() < 0.5 and -1 or 1)
         f.zone:SetWidth(s.w); f.zone:ClearAllPoints(); at(f.zone, f, 432 + s.x, 574); if s.hit == 1 then f.ice.run = nil; f.ice:Set("ice", 1) end
     end,
-    start = function(f, s) s.hit, s.u = 1, 0; GAMES[3].set(f, s) end,
+    start = function(f, s, g) s.hit, s.u = 1, 0; GAMES[3].set(f, s, g) end,
     tick = function(f, s, el)
         s.u = s.u + el * s.v; s.m = 240 - 237 * cos(s.u)
         if s.d ~= 0 and not s.over then
@@ -459,11 +460,11 @@ GAMES[3] = {
     end,
     hit = function(f, s, g)
         s.swing = 0.3
-        if s.m >= s.x - 3 and s.m <= s.x + s.w + 3 then
+        if s.m >= s.x - 2 and s.m <= s.x + s.w + 2 then
             g.Spark("rock", 700, 330, 12, 60)
             f.ice:Play("ice", ({ { 3, 3, 2 }, { 3, 3, 4 }, { 5, 5, 6 }, { 7, 7, 8 }, { 9, 9, 10, 11, 12, 12, 12 } })[s.hit], 9, true, s.hit == 5 and function() g:End(true) end or nil); s.jolt = 0.25; sound("heavy")
             if s.hit == 5 then s.over = true; g:Say("Through!", GOLD) return end
-            s.hit = s.hit + 1; g:Say(({ "Crack!", "It's coming loose!", "Keep going!", "One more!" })[s.hit - 1], GOLD); GAMES[3].set(f, s)
+            s.hit = s.hit + 1; g:Say(({ "Crack!", "It's coming loose!", "Keep going!", "One more!" })[s.hit - 1], GOLD); GAMES[3].set(f, s, g)
         else g:Miss("Clang! Right off the edge.") end
     end,
 }
@@ -582,7 +583,7 @@ function G.New(parent)
     function g:Dark(h, t, go) o.h:SetText(h); o.t:SetText(t); self.go.start = go ~= nil; self.go.label:SetText((go or "Done"):upper()); o:Show() end
     -- title: what it is called. done(won) once it is over. again: the text of the button for another go, nil for none.
     function g:Play(role, title, done, again)
-        self.role, self.done, self.again, self.s = role, done, again, nil
+        self.role, self.done, self.again, self.s, self.lost = role, done, again, nil, 0
         for r, p in pairs(self.parts) do p:SetShown(r == role) end
         for _, t in ipairs(self.lock) do t:SetShown(role == 1) end
         self.front:SetShown(role ~= 1); self.back:SetShown(role ~= 1); if role ~= 1 then G.Pic(self.back, "game" .. role) end
@@ -607,7 +608,7 @@ function G.New(parent)
         return true
     end
     function g:End(won, text)
-        self.s = nil
+        self.s = nil; self.lost = won and 0 or (self.lost or 0) + 1
         if won then self.cheer:Go(self.top, W / 2, 600) end
         sound(won and "win" or "lose"); self:Say("")
         self:Dark(won and "You did it!" or "Not this time", text or (won and "Smooth as butter." or "Take a breath and have another go. You can try as often as you like."), won and self.again or not won and "Again!" or nil)

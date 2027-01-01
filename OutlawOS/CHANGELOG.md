@@ -1,3 +1,8 @@
+## 3.12.03 (1 Jan 2027) — [Improvement] Much tougher ice in The Great Heist
+
+- **"Break the ice" is much harder.** The green is smaller, the mark is faster, and after the first hit the green moves. You have 25 seconds.
+- **Stuck?** From the fourth lost try in a row on, the green gets a little wider each time.
+
 ## 3.12.02 (1 Jan 2027) — [Improvement] Tougher ice in The Great Heist
 
 - **"Break the ice" is harder.** It takes five good hits now, the green is narrower, the mark is faster, and you have 30 seconds. For the last two hits the green moves too.
