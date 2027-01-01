@@ -1,3 +1,7 @@
+## 3.12.05 (1 Jan 2027) — [Improvement] The last hit on the ice is easier
+
+- **"Break the ice" in The Great Heist:** the fifth hit is about as hard as the fourth now, no longer a big step up.
+
 ## 3.12.04 (1 Jan 2027) — [Improvement] The ice, a touch easier
 
 - **"Break the ice" in The Great Heist:** the green is a little wider, and the mark and the green are a little slower.
