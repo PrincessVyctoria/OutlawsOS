@@ -39,7 +39,7 @@ function G:Guest()
         f.heart = f:CreateTexture(nil, "OVERLAY"); B.Item(f.heart, "auras_heart", 18); f.heart:Hide()
         f:SetScript("OnClick", function(_, btn)
             if btn == "RightButton" then L:SendHome(); f:Hide(); if GameTooltip then GameTooltip:Hide() end return end
-            if IsShiftKeyDown and IsShiftKeyDown() then local ok, why = L:Send(f.info.who, f.info.e.id); if GuildOS.Print then GuildOS:Print(why) end
+            if IsShiftKeyDown and IsShiftKeyDown() then local ok, why = L:Send(f.info.who, f.info.e.id, f.info.e); if GuildOS.Print then GuildOS:Print(why) end; G:Bubble(why); if ok then G.hop = clock() end
             else G.hop = clock(); voice(f.info.e.id) end
         end)
         f:SetScript("OnEnter", function()
@@ -56,6 +56,24 @@ function G:Guest()
     f.info = v; f:Show()
     self:Stand()
 end
+-- What the visitor answers, in a bubble over its head.
+function G:Bubble(t)
+    local f = self.v
+    if not (f and f:IsShown() and type(t) == "string") then return end
+    if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(f) then GameTooltip:Hide() end      -- it would cover the bubble
+    local b = self.b
+    if not b then
+        b = CreateFrame("Frame", nil, f); self.b = b; b:SetFrameLevel(f:GetFrameLevel() + 3)
+        b.edge = b:CreateTexture(nil, "BACKGROUND"); b.edge:SetAllPoints(); b.edge:SetColorTexture(0.80, 0.62, 0.28, 1)
+        b.bg = b:CreateTexture(nil, "BORDER"); b.bg:SetPoint("TOPLEFT", 1, -1); b.bg:SetPoint("BOTTOMRIGHT", -1, 1); b.bg:SetColorTexture(0.05, 0.08, 0.15, 0.97)
+        b.t = txt(b, 14, IVORY, "CENTER", true); b.t:SetPoint("CENTER"); b.t:SetWidth(204); b.t:SetWordWrap(true)
+    end
+    b.t:SetText(t); b:SetSize(224, (b.t:GetStringHeight() or 16) + 18)
+    local half, w = 112, host():GetWidth() or 0      -- never past the edge of the window
+    local off = max(half - (self.x or half), min(0, w - half - (self.x or 0)))
+    b:ClearAllPoints(); b:SetPoint("BOTTOM", f, "TOP", off, 2); b:Show(); self.bt = clock()
+end
+L.tell[#L.tell + 1] = function(t, good) if good and G.v and G.v:IsShown() then G.hop = clock(); voice(G.v.info.e.id) end G:Bubble(t) end
 -- Beside the companion, on the side where there is room; at the companion's usual spot when there is none.
 function G:Stand()
     local f, w, c = self.v, host(), C.f
@@ -76,6 +94,7 @@ function G:GuestTick(el)
     self.acc = 0
     local f, t = self.v, clock()
     if not f.key then return end
+    if self.b and self.b:IsShown() and t - (self.bt or 0) > 6 then self.b:Hide() end
     local both = C.f and C.f:IsShown() and not C.roam
     -- a hello when it arrives, and again now and then
     local u = t - (self.came or 0) - 1.2

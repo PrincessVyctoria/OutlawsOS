@@ -115,7 +115,11 @@ function H:Treat()
     local ok, t = L:Send(self.who, d.id, d)
     self:Say(t, not ok)
 end
-L.onSent = function(ok) if H.f and H.f:IsShown() and H.who and ok then local p = H.f.pets[H.sel or 1]; if p then p.joy = clock() end H:Paint(); H:Say("It loved the treat!") end end
+L.tell[#L.tell + 1] = function(t, good)
+    if not (H.f and H.f:IsShown() and H.who) then return end
+    if good then local p = H.f.pets[H.sel or 1]; if p then p.joy = clock() end H:Paint(); t = "It loved the treat!" end
+    H:Say(t, good == false)
+end
 
 ----------------------------------------------------------------------
 -- Furniture
@@ -185,6 +189,7 @@ local function cell(f, i)
 end
 -- The first click on something new asks, the second buys.
 function H:Buy(key, name, price)
+    price = GuildOS.Marks:PetPrice(key) or price      -- it may be on sale this week
     if self.ask ~= key or clock() - (self.askAt or 0) > 5 then
         self.ask, self.askAt = key, clock()
         self:Say(name .. " costs " .. price .. " Marks. Click again to buy it.")
@@ -225,11 +230,12 @@ function H:Paint()
             local g = self.mode == "g"
             local own = g and L:HasRoom(e[1]) or not g and L:HasDecor(e[1])
             local on = g and h.bg == e[1]
+            local price, was = GuildOS.Marks:PetPrice((g and "g:" or "d:") .. e[1]); price = price or e[3]
             if g then B.Item(c.ic, nil); c.ic:SetTexture(MEDIA .. e[4]); c.ic:SetTexCoord(0.15, 0.85, 0.05, 0.95); c.ic:SetSize(74, 44) else B.Item(c.ic, e[4], 44) end
             c.ic:SetAlpha(own and 1 or 0.6)
-            c.t:SetText(own and (g and (on and "Here" or "Yours") or "Put it in") or e[3] .. " Marks"); local k = on and GREEN or own and IVORY or GOLD; c.t:SetTextColor(k[1], k[2], k[3])
+            c.t:SetText(own and (g and (on and "Here" or "Yours") or "Put it in") or price .. (was and " (sale)" or " Marks")); local k = on and GREEN or own and IVORY or GOLD; c.t:SetTextColor(k[1], k[2], k[3])
             c.edge:SetColorTexture(on and 0.4 or 0.30, on and 0.75 or 0.34, on and 0.45 or 0.42, 1)
-            c.tip = { e[2], own and (g and "Click to move in." or "Click to put one in the room.") or "Bought once, " .. e[3] .. " Marks." }
+            c.tip = { e[2], own and (g and "Click to move in." or "Click to put one in the room.") or "Bought once, " .. price .. " Marks" .. (was and " instead of " .. was .. " this week." or ".") }
             c.go = function()
                 if g then if L:HasRoom(e[1]) or H:Buy("g:" .. e[1], e[2], e[3]) then h.bg = e[1]; H:Changed() end
                 elseif L:HasDecor(e[1]) or H:Buy("d:" .. e[1], e[2], e[3]) then H:Add(e[1]) end

@@ -5,11 +5,12 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "3.10.00",
-    text = [[- My Pets has its own tab, and higher-level pets are stronger. Restart WoW fully after updating.
+    version = "3.11.00",
+    text = [[- New: pet things on sale in the Shop every week.
+- My Pets has its own tab, and higher-level pets are stronger. Restart WoW fully after updating.
 - New: pet battle items for 10 to 100 Marks (/petitems), and new effects, all painted.
 - The guild pet boss shows everybody the same health.
-- Your companion wanders around the OutlawOS window. Settings can keep it still.
+- Your companion wanders around the OutlawOS window.
 - Fewer hitches: guild messages are read a little at a time, and My Toon opens faster.
 - New pets from eggs: a raccoon, a duck, an armadillo and a three-headed pup.
 - New: pet eggs from dungeon and raid bosses, traits, several of the same pet, weather, draft battles and a first lesson.

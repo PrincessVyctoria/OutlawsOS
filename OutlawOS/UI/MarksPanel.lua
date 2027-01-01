@@ -499,6 +499,25 @@ local TILE_NAME = { pin4 = "4th Showcase Slot", pin5 = "5th Showcase Slot", fram
 local PROFILE_TILES = { "pin4", "pin5", "frame", "line", "tag", "wish" }
 local SOCIAL_TILES = { "boost", "swap", "rollup", "shout", "bounty" }
 
+-- A pet thing on the shelf: its name, what it is, its rarity by price, and how to draw it. nil when it is unknown.
+local PETKIND = { h = "Hat", f = "Face", a = "Aura", r = "Frame", e = "Entrance", v = "Victory", g = "Home", d = "Furniture" }
+local PETWHAT = { h = "Any of your pets can wear it.", f = "Any of your pets can wear it.", a = "Floats around any of your pets.", r = "Around a pet's picture in your collection and on your member card.",
+    e = "How your pet comes into a battle.", v = "What your pet does when it wins.", g = "A room for your pets' home.", d = "A piece for your pets' home." }
+local function petThing(id)
+    local Pt = GuildOS.Pets
+    if not (Pt and Pt.WEAR_BY and GuildOS.PetBattle) then return nil end
+    local b = id:match("^item:(.+)$")
+    local w = b and Pt.ITEM_BY[b] or not b and Pt.WEAR_BY[id]
+    if not w then return nil end
+    local full = w.price or 0
+    local o = { rar = full >= 200 and "epic" or full >= 120 and "rare" or full >= 80 and "uncommon" or "common" }
+    if b then
+        o.name, o.kind, o.what, o.art, o.stock = w[2], "Battle item", w[3] .. " Used up when you use it.", "bag_" .. b, Pt:Stock(b)
+    else o.name, o.kind, o.what, o.art, o.have, o.slot = w.name, PETKIND[w.slot] or "Look", PETWHAT[w.slot] or "", w.art, Pt:HasWear(id), w.slot end
+    return o
+end
+local function petName(id) local o = petThing(id); return o and o.name or id end
+
 local function buildShop(f)
     local v = CreateFrame("Frame", nil, f)
     v.shelf = panel(v, "parch")
@@ -514,7 +533,7 @@ local function buildShop(f)
     tip(v.reroll, function(t)
         local used, max, price = M:RollInfo()
         t:AddLine("Re-roll the shop", 1, 0.85, 0.4)
-        t:AddLine("Shows a new set of six items (keepsakes and Style items) for you this week. Only you see it. It replaces your current set, so buy what you like first.", 1, 1, 1, true)
+        t:AddLine("Shows a new set (keepsakes, Style items and something for your pets) for you this week. Only you see it. It replaces your current set, so buy what you like first.", 1, 1, 1, true)
         t:AddLine("Used " .. used .. " of " .. max .. " this week. 1st free, then " .. M:RollPrice(2) .. ", " .. M:RollPrice(3) .. ", " .. M:RollPrice(4) .. " Marks. The Extra Re-roll item adds more.", 0.8, 0.8, 0.8, true)
     end)
     v.hint1 = txt(v.shelf, 13, INKSOFT, "LEFT"); v.hint1:SetPoint("TOPLEFT", v.shelf, "TOPLEFT", 350, -12); v.hint1:SetWordWrap(false)
@@ -529,6 +548,7 @@ local function buildShop(f)
             for _, r in ipairs(M:Shelf(w)) do
                 local nm
                 if r.opt then local o = M.OPT_BY[r.id]; nm = o and o.name or r.id
+                elseif r.pet then nm = petName(r.id)
                 else local k = K0 and K0.BY_ID[r.id]; nm = k and k.name or r.id end
                 names[#names + 1] = nm
             end
@@ -612,7 +632,7 @@ local function layoutShop(f)
     local shelfH = math.floor(math.max(330, math.min(470, bh * 0.58)))
     v.shelf:ClearAllPoints(); v.shelf:SetPoint("TOPLEFT", 0, 0); v.shelf:SetSize(bw, shelfH)
     local gap = 18
-    local nc = M:Limited() and 7 or 6
+    local nc = math.max(6, math.min(#v.cards, #M:MyRotation() + (M:Limited() and 1 or 0)))
     local cw = math.floor(math.min(270, (bw - 60 - gap * (nc - 1)) / nc))
     local ch = shelfH - 98
     local x0 = math.floor((bw - (cw * nc + gap * (nc - 1))) / 2)
@@ -678,7 +698,7 @@ local function paintShop(f)
         local bd, save = M:BestDeal()
         if bd then
             local nm
-            if bd.opt then local o = M.OPT_BY[bd.id]; nm = o and o.name else local k0 = K() and K().BY_ID[bd.id]; nm = k0 and k0.name end
+            if bd.opt then local o = M.OPT_BY[bd.id]; nm = o and o.name elseif bd.pet then nm = petName(bd.id) else local k0 = K() and K().BY_ID[bd.id]; nm = k0 and k0.name end
             v.hint2:SetText("Best deal you can afford: " .. tostring(nm) .. ", save " .. save .. " Marks (" .. bd.price .. ").")
         else v.hint2:SetText("") end
         local items = {}
@@ -704,14 +724,15 @@ local function paintShop(f)
     end
     local rot = {}
     for i, r in ipairs(M:MyRotation()) do rot[i] = r end
-    do local L = M:Limited(); if L then rot[7] = { id = L.id, price = L.price, lim = true } else rot[7] = nil end end
+    do local L = M:Limited(); if L then rot[math.min(#rot + 1, #v.cards)] = { id = L.id, price = L.price, lim = true } end end
     for i, c in ipairs(v.cards) do
         local r = rot[i]
-        local k = r and not r.opt and K().BY_ID[r.id]
+        local k = r and not r.opt and not r.pet and K().BY_ID[r.id]
+        local pt = r and r.pet and petThing(r.id)
         local o = r and r.opt and M.OPT_BY[r.id]
         c.k, c.optTip, c.saleTip, c.kTip = k or nil, nil, nil, nil
-        c.vtxt:SetText(""); c.icon:SetVertexColor(1, 1, 1); c.icon:SetTexCoord(0, 1, 0, 1)
-        if not (k or o) then c:Hide() else
+        c.vtxt:SetText(""); c.icon:SetVertexColor(1, 1, 1); c.icon:SetTexCoord(0, 1, 0, 1); c.icon.item = nil
+        if not (k or o or pt) then c:Hide() else
             c:Show()
             local have, full = false, r.was
             if k then
@@ -723,6 +744,18 @@ local function paintShop(f)
                 c.name:SetText("|cff" .. rarityHex(k) .. k.name .. "|r")
                 c.src:SetWordWrap(true); c.src:SetText("|cffffd070KEEPSAKE|r  -  " .. ((k.rarity or "common"):gsub("^%l", string.upper)))
                 c.kTip = "A collectible for your Keepsakes Collection and Showcase. It is not a game item: you cannot use, wear or trade it in the game. From " .. (k.src or "the Guild") .. "."
+            elseif pt then
+                have = pt.have or false
+                local rar = K().RARITY[pt.rar] or K().RARITY.common
+                local hx = rar[4] or "ffffff"
+                c.bg:Skin(CARD[pt.rar] or "card_common")
+                c.glow:SetVertexColor(tonumber(hx:sub(1, 2), 16) / 255, tonumber(hx:sub(3, 4), 16) / 255, tonumber(hx:sub(5, 6), 16) / 255, 1)
+                local isz = (c.slot:GetWidth() or 100) * 0.74
+                if pt.slot == "g" then c.icon:SetTexture(MEDIA .. "Pets\\" .. pt.art); c.icon:SetTexCoord(0.25, 0.75, 0, 1); c.icon:SetSize(isz, isz)
+                else GuildOS.PetBattle.Item(c.icon, pt.art, isz) end
+                c.name:SetText("|cff" .. hx .. pt.name .. "|r")
+                c.src:SetWordWrap(true); c.src:SetText("|cffffd070PETS|r  -  " .. pt.kind .. ((pt.stock or 0) > 0 and ", you have " .. pt.stock or ""))
+                c.optTip = { pt.name .. " (" .. pt.kind .. ")", pt.what }
             else
                 have = M:OptOwned(o.slot, o.id)
                 local CO = GuildOS.CrateOpen
@@ -785,7 +818,12 @@ local function paintShop(f)
                 local nm = tostring(c.name:GetText() or "this item"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
                 P:Confirm("Buy " .. tostring(nm) .. " for " .. tostring(r.price) .. " Marks?", "Yes, buy it", function()
                     local ok, a2
-                    if r.opt then ok, a2 = M:BuyShelfOpt(r.id) else ok, a2 = M:BuyKeepsake(r.id) end
+                    if r.opt then ok, a2 = M:BuyShelfOpt(r.id)
+                    elseif r.pet then
+                        local b = r.id:match("^item:(.+)$")
+                        if b then ok, a2 = M:BuyPetItem(b) else ok, a2 = M:BuyPetWear(r.id) end
+                        if ok then a2 = pt.name .. (b and " is in your bag" or " is yours, on My Pets") end
+                    else ok, a2 = M:BuyKeepsake(r.id) end
                     report(ok, a2)
                 end)
             end)

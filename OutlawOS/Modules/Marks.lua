@@ -559,7 +559,7 @@ local function now() return (GetServerTime and GetServerTime()) or time() end
 local function wk(t) return math.floor(((t or now()) + 3 * DAY) / WEEK) end
 local function dy(t) return math.floor((t or now()) / DAY) end
 -- Which drop holds Marks week w: { id, price, week, first = its first week, last = its last week, endsAt = exact end or nil }.
-function M:Limited(w)
+function M:Limited(w, allWeek)      -- allWeek: whether the week has one, also after its last day
     w = w or wk()
     if w < M.LIMITED_W0 then return nil end
     local k, start = 1, M.LIMITED_W0
@@ -568,7 +568,7 @@ function M:Limited(w)
         local len = hold and hold.weeks or 1
         if w < start + len then
             local r = M.LIMITED[k]
-            if hold and hold.endsAt and now() >= hold.endsAt then return nil end   -- past its last day
+            if hold and hold.endsAt and not allWeek and now() >= hold.endsAt then return nil end   -- past its last day
             return { id = r[1], price = M.LIMITED_PRICES[r[1]] or M.LIMITED_PRICE, week = w, first = start, last = start + len - 1, endsAt = hold and hold.endsAt }
         end
         start = start + len; k = k + 1
@@ -681,9 +681,46 @@ end
 -- Earlier weeks keep the old 4 + 2 shelf, so what was bought from them still checks out. Same on every client.
 M.SHELF3_WEEK = 2973
 -- (The old keepsake-only shelf above stays as "legacy" so earlier purchases still count.)
-function M:Shelf(w, again)
+-- From Marks week 2974 (3.11.00) the six are: one to three pet things, at most two keepsakes (the limited drop counts as one,
+-- and it is a seventh card), and Style items for the rest. Week 2974 had already begun: there one pet thing took a keepsake's
+-- place and nothing else moved. Never change this list: what was bought on sale is checked
+-- against it. For new pieces, add a second list with the week it starts.
+M.PETSALE_WEEK, M.KEEP_MAX = 2974, 2
+M.PETSALE = "a:bubble a:ember a:feather a:flame a:goldleaf a:heart a:mist a:petal a:redleaf a:snow a:sparkle a:star d:banner d:books d:candles d:chest d:cushion d:fire d:gold d:owl " ..
+    "d:rack d:tomb e:dash e:drop e:smoke e:stars e:storm f:bandana f:masque f:monocle f:patch f:shades f:specs g:canyon g:clearing g:deck g:forge g:grave g:hideout g:snow " ..
+    "g:vault h:chef h:crown h:flowers h:halo h:knight h:outlaw h:party h:pirate h:pumpkin h:top h:winter h:wizard r:bronze r:gold r:iron r:royal r:silver r:wood v:bow v:leap " ..
+    "v:moonwalk v:spin"
+M.PETSALE_ITEMS = { "herbs", "tonic", "vial", "drum", "ember", "feast" }      -- battle items: those of 25 Marks and up
+M.PETSALE_COUNT = { 45, 35, 20 }      -- out of 100: one, two, three
+-- plain: the six without the pet things, as an older OutlawOS still shows them. What was bought from those counts as well.
+function M:PetSale(w, seed0)
+    local Pt = GuildOS.Pets
+    if not (Pt and Pt.WEAR_BY and Pt.ITEM_BY) then return nil end
+    local rnd, out, keys = lcg(seed0 + 4242), {}, {}
+    for k in M.PETSALE:gmatch("%S+") do keys[#keys + 1] = k end
+    local r100, n = rnd(100), 1
+    if r100 > M.PETSALE_COUNT[1] then n = 2 end
+    if r100 > M.PETSALE_COUNT[1] + M.PETSALE_COUNT[2] then n = 3 end
+    if w == M.PETSALE_WEEK then n = 1 end
+    local battle = false
+    for _ = 1, n do
+        local id, full
+        if not battle and rnd(100) <= 30 then
+            battle = true
+            local k = M.PETSALE_ITEMS[rnd(#M.PETSALE_ITEMS)]
+            id, full = "item:" .. k, Pt.ITEM_BY[k] and Pt.ITEM_BY[k].price
+        else
+            id = table.remove(keys, rnd(#keys))
+            full = Pt.WEAR_BY[id] and Pt.WEAR_BY[id].price
+        end
+        local pct = M.SalePct(rnd(100))
+        if full then out[#out + 1] = { id = id, pet = true, price = M.SalePrice(full, pct), was = full, pct = pct } end
+    end
+    return out
+end
+function M:Shelf(w, again, plain)
     self._shelf = self._shelf or {}
-    local ck = w .. "s" .. tostring(again or 0)
+    local ck = w .. (plain and "p" or "s") .. tostring(again or 0)
     local nK = #((GuildOS.Keepsakes or {}).CATALOG or {})
     local cached = self._shelf[ck]
     if cached and cached.n == nK then return cached.list end
@@ -709,10 +746,10 @@ function M:Shelf(w, again)
     local slots = {}
     for _, sl in ipairs(M.OPT_SLOTS) do if not M.OPT_OFF[sl.key] then slots[#slots + 1] = sl end end
     local used = {}
-    for _ = 1, (three and 3 or 2) do
+    local function style()
         local pool = {}
         for _, sl in ipairs(slots) do if not used[sl.key] then pool[#pool + 1] = sl end end
-        if #pool == 0 then break end
+        if #pool == 0 then return nil end
         local sl = pool[rnd(#pool)]
         used[sl.key] = true
         local bl = {}
@@ -720,7 +757,24 @@ function M:Shelf(w, again)
         local o = bl[rnd(#bl)]
         local pct = M.SalePct(prnd(100))
         local op = M.OptPrice(sl.key .. ":" .. o[1]) or sl.price
-        list[#list + 1] = { id = sl.key .. ":" .. o[1], opt = true, price = M.SalePrice(op, pct), was = op, pct = pct }
+        return { id = sl.key .. ":" .. o[1], opt = true, price = M.SalePrice(op, pct), was = op, pct = pct }
+    end
+    for _ = 1, (three and 3 or 2) do
+        local r = style(); if not r then break end
+        list[#list + 1] = r
+    end
+    if w >= M.PETSALE_WEEK and not plain then
+        local ps = self:PetSale(w, seed0)
+        if not ps then return list end      -- the pets are not loaded yet: do not remember it
+        local keeps, styles, mix = {}, {}, lcg(seed0 + 8080)
+        for _, r in ipairs(list) do local t = r.opt and styles or keeps; t[#t + 1] = r end
+        local most = w > M.PETSALE_WEEK and self:Limited(w, true) and M.KEEP_MAX - 1 or M.KEEP_MAX
+        while #keeps > most do table.remove(keeps, mix(#keeps)) end
+        local want = 6 - most - #ps
+        while #styles < want do local r = style(); if not r then break end styles[#styles + 1] = r end
+        while #styles > want do table.remove(styles) end
+        list = {}
+        for _, t in ipairs({ keeps, styles, ps }) do for _, r in ipairs(t) do list[#list + 1] = r end end
     end
     self._shelf[ck] = { n = nK, list = list }
     return list
@@ -739,15 +793,27 @@ local function inRotation(id, price, at, a)
         for _, r in ipairs(list) do if r.id == id and (r.price == price or (r.was and r.was == price) or (r.was and M.SalePrice(r.was) == price) or (r.opt and M.DuoPrice(r.price) == price)) then return true end end
     end
     for _, ww in ipairs({ w, w - 1 }) do
-        if hit(M:Rotation(ww, nil, true)) or hit(M:Shelf(ww)) then return true end
+        if hit(M:Rotation(ww, nil, true)) or hit(M:Shelf(ww)) or hit(M:Shelf(ww, nil, true)) then return true end
         local n = a and a.reroll and a.reroll[ww]
         if n then
             for k = 1, (n == true and 1 or n) do
-                if hit(M:Rotation(ww, k, true)) or hit(M:Shelf(ww, k)) then return true end
+                if hit(M:Rotation(ww, k, true)) or hit(M:Shelf(ww, k)) or hit(M:Shelf(ww, k, true)) then return true end
             end
         end
         local L = M:Limited(ww)
         if L and L.id == id and (L.price == price or price == M.LIMITED_PRICE) then return true end
+    end
+    return false
+end
+
+-- A pet thing at the sale price: exactly what a shelf of this week or the last showed, nothing looser.
+local function petSale(id, price, at, a)
+    local w = wk(at)
+    for _, ww in ipairs({ w, w - 1 }) do
+        local n = a and a.reroll and a.reroll[ww]
+        for k = 0, (n == true and 1 or n or 0) do
+            for _, r in ipairs(M:Shelf(ww, k > 0 and k or nil)) do if r.pet and r.id == id and r.price == price then return true end end
+        end
     end
     return false
 end
@@ -1281,14 +1347,14 @@ function M:_Build(sliced)
                     elseif it == "petitem" then
                         -- a battle item (3.00.43): how many were bought; the bag counts what was used (Modules/Pets.lua, P:Stock)
                         local w1 = GuildOS.Pets and GuildOS.Pets.ITEM_BY and GuildOS.Pets.ITEM_BY[e.arg or ""]
-                        if w1 and w1.price and e.amt == w1.price then
+                        if w1 and w1.price and (e.amt == w1.price or petSale("item:" .. e.arg, e.amt, e.at, a)) then
                             a.petBag = a.petBag or {}; a.petBag[e.arg] = (a.petBag[e.arg] or 0) + 1
                             a.spent = a.spent + e.amt; a.history[#a.history + 1] = e
                         end
                     elseif it == "petwear" then
                         -- a piece for the pets (Modules/PetWear.lua); dyes only come out of crates and have no price
                         local w1 = GuildOS.Pets and GuildOS.Pets.WEAR_BY and GuildOS.Pets.WEAR_BY[e.arg or ""]
-                        if w1 and w1.price and e.amt == w1.price and not (a.wear and a.wear[e.arg]) then
+                        if w1 and w1.price and (e.amt == w1.price or petSale(e.arg, e.amt, e.at, a)) and not (a.wear and a.wear[e.arg]) then
                             a.wear = a.wear or {}; a.wear[e.arg] = e.at
                             a.spent = a.spent + e.amt; a.history[#a.history + 1] = e
                         end
@@ -2229,13 +2295,24 @@ function M:BuyItem(it, arg)
     return true, def.name
 end
 
+-- What a pet thing costs me now: the sale price while it is on my shelf. key: "h:outlaw" and so on, or "item:drum".
+-- Returns the price and, when it is on sale, the usual one.
+function M:PetPrice(key)
+    local Pt = GuildOS.Pets
+    local b = tostring(key or ""):match("^item:(.+)$")
+    local w = Pt and (b and Pt.ITEM_BY[b] or not b and Pt.WEAR_BY[key or ""]) or nil
+    if not (w and w.price) then return nil end
+    for _, r in ipairs(self:MyRotation()) do if r.pet and r.id == key then return r.price, r.was end end
+    return w.price
+end
 -- A hat, an aura or the like for the pets, once (Modules/PetWear.lua).
 function M:BuyPetWear(key)
     local w = GuildOS.Pets and GuildOS.Pets.WEAR_BY[key or ""]
     if not (w and w.price) then return false, "That one is not for sale." end
     if GuildOS.Pets:HasWear(key) then return false, "You already have that." end
-    local ok, why = enough(w.price); if not ok then return false, why end
-    local done, res = self:Append({ k = "buy", it = "petwear", arg = key, amt = w.price })
+    local price = self:PetPrice(key)
+    local ok, why = enough(price); if not ok then return false, why end
+    local done, res = self:Append({ k = "buy", it = "petwear", arg = key, amt = price })
     if done and M.onChange then pcall(M.onChange) end      -- an open Shop shows what is left
     return done, res
 end
@@ -2243,8 +2320,9 @@ end
 function M:BuyPetItem(key)
     local w = GuildOS.Pets and GuildOS.Pets.ITEM_BY[key or ""]
     if not (w and w.price) then return false, "That one is not for sale." end
-    local ok, why = enough(w.price); if not ok then return false, why end
-    local done, res = self:Append({ k = "buy", it = "petitem", arg = key, amt = w.price })
+    local price = self:PetPrice("item:" .. key)
+    local ok, why = enough(price); if not ok then return false, why end
+    local done, res = self:Append({ k = "buy", it = "petitem", arg = key, amt = price })
     if done and M.onChange then pcall(M.onChange) end
     return done, res
 end
@@ -3884,6 +3962,10 @@ local function saleOf(e)
         elseif it == "crate" then
             local cr = M.CRATES[tonumber(e.arg) or 0]
             return "Crates", cr and cr.name or "Crate", "crate:" .. tostring(e.arg), e.amt
+        elseif it == "petwear" or it == "petitem" then
+            local Pt = GuildOS.Pets
+            local w1 = Pt and (it == "petwear" and Pt.WEAR_BY[e.arg or ""] or it == "petitem" and Pt.ITEM_BY[e.arg or ""])
+            return "Pets", w1 and (w1.name or w1[2]) or tostring(e.arg), it .. ":" .. tostring(e.arg), e.amt
         elseif it == "pass" then return "Season Pass", (M.SEASONS[e.arg or ""] and M.SEASONS[e.arg].name or "Season") .. " Pass", "pass:" .. tostring(e.arg), e.amt
         elseif it == "reroll" or it == "rollup" then return "Shop re-rolls", it == "rollup" and "Extra re-roll" or "Shop re-roll", "item:" .. it, e.amt
         elseif it == "spick" then return "Shards", "Took with Shards", "spick", 0
@@ -3906,6 +3988,8 @@ local function discountOf(e, key)
     if e.it == "keep" then id = e.arg; full = M.PRICE_BY_ID[id or ""] or nil
         if not full then local K = GuildOS.Keepsakes; local c = K and K.BY_ID[id or ""]; full = c and M.KEEP_PRICE[c.rarity] end
     elseif e.it == "opt" then id = e.arg; full = M.OptPrice(id or "")
+    elseif e.it == "petwear" then id = e.arg; local w1 = GuildOS.Pets and GuildOS.Pets.WEAR_BY[id or ""]; full = w1 and w1.price
+    elseif e.it == "petitem" then id = "item:" .. tostring(e.arg); local w1 = GuildOS.Pets and GuildOS.Pets.ITEM_BY[e.arg or ""]; full = w1 and w1.price
     else return 0 end
     local w = wk(e.at)
     for _, ww in ipairs({ w, w - 1 }) do
@@ -3944,7 +4028,7 @@ function M:SalesData(days)
                     local I = R.items[key]; if not I then I = { name = name, cat = cat, n = 0, spent = 0, who = {} }; R.items[key] = I end
                     I.n = I.n + 1; I.spent = I.spent + amt; I.who[f] = true
                     if amt > 0 then R.spent = R.spent + amt end
-                    if e.k == "buy" and (e.it == "keep" or e.it == "opt") and amt > 0 then
+                    if e.k == "buy" and (e.it == "keep" or e.it == "opt" or e.it == "petwear" or e.it == "petitem") and amt > 0 then
                         local d = discountOf(e, key)
                         if d > 0 then
                             R.sale.n = R.sale.n + 1; R.sale.pct = R.sale.pct + d
@@ -4031,7 +4115,7 @@ function M:SalesLines(days)
     add("")
     local SA = R.sale
     if SA.n + SA.full > 0 then
-        add("|cffffd070Sales|r  (keepsakes and Style items)")
+        add("|cffffd070Sales|r  (keepsakes, Style items and pet things)")
         add("   " .. string.format("%.0f", pct(SA.n, SA.n + SA.full)) .. "% were bought on sale, average " .. (SA.n > 0 and string.format("%.0f", SA.pct / SA.n) or "0") .. "% off.  By discount: 5-15% " .. SA.bands[1] .. ",  20-30% " .. SA.bands[2] .. ",  35-50% " .. SA.bands[3] .. ".  At full price: " .. SA.full .. ".")
         add("")
     end
@@ -4245,7 +4329,7 @@ function M:BestDeal()
     local owned = K and K:Owned(me0) or {}
     local best, bs
     for _, r in ipairs(self:MyRotation()) do
-        local have = r.opt and a.opts[r.id] or (not r.opt and owned[r.id])
+        local have = r.opt and a.opts[r.id] or (r.pet and GuildOS.Pets:HasWear(r.id)) or (not r.opt and owned[r.id])
         local save = (r.was or r.price) - r.price
         if not have and r.price <= bal and save > 0 and (not bs or save > bs) then best, bs = r, save end
     end

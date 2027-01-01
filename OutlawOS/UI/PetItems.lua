@@ -56,9 +56,9 @@ function I:Paint()
     local bal = M:Balance(M.me())
     f.bal:SetText("You have " .. (BreakUpLargeNumbers and BreakUpLargeNumbers(bal) or bal) .. " Marks")
     for _, c in ipairs(f.cards) do
-        local n, price = P:Stock(c.key), P.ITEM_BY[c.key].price
+        local n, price, was = P:Stock(c.key), M:PetPrice("item:" .. c.key)
         c.have:SetText(n > 0 and "In your bag: " .. n or "None in your bag"); local q = n > 0 and GREEN or SOFT; c.have:SetTextColor(q[1], q[2], q[3])
-        c.buy.label:SetText(bal >= price and "Buy for " .. price .. " Marks" or "Needs " .. price .. " Marks"); c.buy:SetEnabled(bal >= price)
+        c.buy.label:SetText(bal >= price and (was and "On sale: " or "Buy for ") .. price .. " Marks" or "Needs " .. price .. " Marks"); c.buy:SetEnabled(bal >= price)
     end
 end
 function I:Buy(key)

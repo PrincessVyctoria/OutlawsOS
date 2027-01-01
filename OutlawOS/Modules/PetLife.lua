@@ -105,8 +105,33 @@ end
 L.SEND, L.GET = 3, 5
 local waiting
 local function publish(act, data) local S = GuildOS.SyncService; if S then pcall(S.Publish, S, "keepsake", act, data, { priority = "ALERT" }) end end
+-- Tells it where it was clicked (the visitor on the window, a guildmate's home), not only in chat. good: true, false or nil (on its way).
+L.tell = {}
+local function tell(t, good) say(t); for _, f in ipairs(L.tell) do pcall(f, t, good) end end
+-- Whether a guildmate is online: true, false, or nil when the roster is not known.
+local function on(who)
+    local n = GetNumGuildMembers and GetNumGuildMembers() or 0
+    for i = 1, n do
+        local full, _, _, _, _, _, _, _, online = GetGuildRosterInfo(i)
+        if low(full) == who then return online and true or false end
+    end
+end
+-- Treats for somebody who is offline wait here: d.later[who] = { id, lv, n, at }. They go over once we are both on (3.11.00).
+L.WAITS, L.KEEPFOR = 3, 7 * 86400
+local function later(d)
+    if type(d.later) ~= "table" then d.later = {} end
+    local n = 0
+    for k, x in pairs(d.later) do if type(x) ~= "table" or now() - (tonumber(x.at) or 0) > L.KEEPFOR then d.later[k] = nil else n = n + 1 end end
+    return d.later, n
+end
+local function keep(d, to, id, seen, treat)
+    local l, n = later(d)
+    if not l[to] and n >= L.WAITS then return false, proper(to) .. " is offline, and " .. L.WAITS .. " treats are waiting already." end
+    l[to] = { id = id, lv = seen and seen.lv or nil, n = seen and seen.name or nil, at = now() }
+    return true, proper(to) .. " is offline. I'll bring the " .. P.TREAT_NAME[treat]:lower() .. " when you're both on."
+end
 function L:Left() local d = P:DB(); return L.SEND - (d and type(d.gave) == "table" and d.gave.d == today() and d.gave.n or 0) end
-function L:Send(who, id, seen)
+function L:Send(who, id, seen, quiet)
     local d, to = P:DB(), low(who)
     if not (d and to and P.SPECIES[id]) or to == me() then return false, "Pick a guildmate's pet." end
     if waiting then return false, "One moment." end
@@ -115,11 +140,17 @@ function L:Send(who, id, seen)
     local have, best = P:Treats(), nil
     if have[P.FAV[id]] > 0 then best = P.FAV[id] else for _, t in ipairs(P.TREATS) do if have[t] > 0 and (not best or have[t] > have[best]) then best = t end end end
     if not best then return false, "You have no treats to give." end
+    if on(to) == false then return keep(d, to, id, seen, best) end
     waiting = { to = to, k = best, id = id }
     local w = waiting
     publish("ptreat", { to = to, k = best, id = id, lv = seen and seen.lv or nil, n = seen and seen.name or nil })
-    GuildOS.Compat.After(8, function() if waiting == w then waiting = nil; say(proper(to) .. " is not online right now, so you kept the treat.") if L.onSent then pcall(L.onSent) end end end)
-    return true, "Sending a " .. P.TREAT_NAME[best]:lower() .. "..."
+    GuildOS.Compat.After(8, function() if waiting == w then
+        waiting = nil
+        if quiet then return end
+        local _, t = keep(d, to, id, seen, best)
+        tell(on(to) and proper(to) .. " doesn't answer. I'll try again later." or t, false)
+    end end)
+    return true, "Bringing the " .. P.TREAT_NAME[best]:lower() .. " over...", true
 end
 function L:Heard(act, sender, x)
     local d, who = P:DB(), low(sender)
@@ -127,13 +158,13 @@ function L:Heard(act, sender, x)
     if act == "ptreatok" then
         if not (waiting and waiting.to == who) then return end
         local w = waiting; waiting = nil
-        if x.no then say(proper(who) .. "'s pet has had enough treats for today. You kept yours.") if L.onSent then pcall(L.onSent) end return end
+        later(d)[who] = nil
+        if x.no then tell(proper(who) .. "'s pet has had enough treats for today. You kept yours.", false) return end
         if type(d.gave) ~= "table" or d.gave.d ~= today() then d.gave = { d = today(), n = 0, to = {} } end
         d.gave.n = d.gave.n + 1; d.gave.to[who] = true
         d.tout = d.tout or {}; d.tout[w.k] = (d.tout[w.k] or 0) + 1
-        say(proper(who) .. "'s pet loved the " .. P.TREAT_NAME[w.k]:lower() .. "!")
+        tell(proper(who) .. "'s pet loved the " .. P.TREAT_NAME[w.k]:lower() .. "!", true)
         if P.Note then P:Note("gift") end
-        if L.onSent then pcall(L.onSent, true) end
     elseif act == "ptreat" then
         if not (P.TREAT_NAME[x.k] and type(x.id) == "string") then return end
         if type(d.got) ~= "table" or d.got.d ~= today() then d.got = { d = today(), n = 0, from = {} } end
@@ -151,6 +182,17 @@ function L:Heard(act, sender, x)
         if GuildOS.PetsPage and GuildOS.PetsPage:IsOpen() then GuildOS.PetsPage:Paint() end
     end
 end
+
+-- The ones that wait: every minute, one to somebody who is on. Who does not answer is asked again ten minutes later.
+function L:Bring()
+    local d = P:DB()
+    if not d or waiting or self:Left() < 1 or (InCombatLockdown and InCombatLockdown()) then return end
+    for to, x in pairs((later(d))) do
+        if type(d.gave) == "table" and d.gave.d == today() and d.gave.to[to] then d.later[to] = nil; return end
+        if now() - (x.try or 0) >= 600 and on(to) then x.try = now(); return self:Send(to, x.id, { lv = x.lv, name = x.n }, true) end
+    end
+end
+if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(60, function() GuildOS:SafeCall(L.Bring, L) end) end
 
 ----------------------------------------------------------------------
 -- Who comes by today: one pet from the guild's showcases, the same all day

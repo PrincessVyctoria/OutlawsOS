@@ -1,3 +1,12 @@
+## 3.11.00 (1 Jan 2027) — [Feature] Something for your pets on the Shop's weekly shelf
+
+- **One to three pet things are on sale every week:** hats, auras, frames, entrances, home rooms and furniture, and now and then a battle item. They're 5% to 50% off, like the rest of the shelf.
+- **The sale price counts everywhere:** in the Shop, under Dress Up, in Pet Home and in the Battle Items window.
+- **At most two keepsakes at a time.** A limited drop counts as one of them.
+- **Treats for a visiting pet:** the pet answers in a bubble over its head, not only in chat. Is its owner offline? The treat waits, up to three for a week, and goes over once you're both on.
+- The Shop's sales report counts what is bought for the pets.
+- **Update before you buy a pet thing on sale.** An older OutlawOS doesn't know these prices, so it shows a guildmate's balance a little too high.
+
 ## 3.10.00 (31 Dec 2026) — [Feature] New pictures for items, effects and the Inner Circle button
 
 - **Painted pictures for all eleven battle items,** in the shop window, on the buttons, in the log and in How it works. A satchel marks the Item and Buy items buttons.
