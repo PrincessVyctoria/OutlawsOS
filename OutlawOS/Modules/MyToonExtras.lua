@@ -1965,7 +1965,7 @@ function MySpecs.BuildArtPage(panel, x)
   local petBtn
   if GuildOS.PetsPage then
     petBtn = btn(hero, 110, 30, "ld_btn_gold", "My Pets", 15)
-    petBtn:SetScript("OnClick", function() if GuildOS.PetsPage.open then GuildOS.PetsPage.open() end end)
+    petBtn:SetScript("OnClick", function() GuildOS.PetsPage:Go() end)
     tip(petBtn, "My Pets", "Your collection, stats, evolutions and names. Practice, or pick a pet to keep you company.")
   end
   tip(custBtn, "Customize Profile", "Change what you wear on your profile: effects, colours, titles, mascot and the rest. Shows only what you own. Drag your mascot to move it.")
@@ -2145,7 +2145,7 @@ function MySpecs.BuildArtPage(panel, x)
     L2.bountyV:ClearAllPoints(); L2.bountyV:SetPoint("TOPLEFT", L2.bountyL, "BOTTOMLEFT", 0, -8)
     L2.howBtn:ClearAllPoints(); L2.howBtn:SetPoint("BOTTOMRIGHT", L2.hero, "BOTTOMRIGHT", -20, 18)
     custBtn:ClearAllPoints(); custBtn:SetPoint("RIGHT", L2.howBtn, "LEFT", -10, 0)
-    if petBtn then L2.petBtn = petBtn; GuildOS.PetsPage.open = function() GuildOS:SafeCall(function() GuildOS.PetsPage:Open(panel, L2) end) end end
+    if petBtn then L2.petBtn = petBtn end
     if GuildOS.Keepsakes and not L2.colWired then
       L2.colWired = true
       L2.colBtn:SetScript("OnClick", function() GuildOS:SafeCall(function() GuildOS.Keepsakes:ToggleInMyToon(panel, L2) end) end)
@@ -2916,7 +2916,7 @@ function MySpecs.BuildArtPage(panel, x)
         local W = panel:GetWidth() or 1600
         local hw = W - 24
         local on = H >= 860
-        if ( K.view and K.view.root and K.view.root:IsShown()) or (GuildOS.PetsPage and GuildOS.PetsPage:IsOpen()) then keep:Hide(); if GuildOS.PetsPage and GuildOS.PetsPage.strip then GuildOS.PetsPage.strip:Hide() end return end   -- the collection is open: it has its own count
+        if K.view and K.view.root and K.view.root:IsShown() then keep:Hide(); if GuildOS.PetsPage and GuildOS.PetsPage.strip then GuildOS.PetsPage.strip:Hide() end return end   -- the collection is open: it has its own count
         keep:SetShown(on)
         if not on and GuildOS.PetsPage and GuildOS.PetsPage.strip then GuildOS.PetsPage.strip:Hide() end
         local colBtn = L2.colBtn

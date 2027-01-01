@@ -5,8 +5,9 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "3.00.43",
-    text = [[- New: pet battle items for 10 to 100 Marks (/petitems), and new effects. Restart WoW fully after updating.
+    version = "3.00.44",
+    text = [[- My Pets has its own tab, and higher-level pets are stronger. Restart WoW fully after updating.
+- New: pet battle items for 10 to 100 Marks (/petitems), and new effects.
 - The guild pet boss shows everybody the same health.
 - Your companion wanders around the OutlawOS window. Settings can keep it still.
 - Fewer hitches: guild messages are read a little at a time, and My Toon opens faster.
@@ -14,8 +15,7 @@ GuildOS.RELEASE_NOTES = {
 - New: pet eggs from dungeon and raid bosses, traits, several of the same pet, weather, draft battles and a first lesson.
 - 5 free Pet Crates for updating! /petcrate
 - New: pet battle replays, cheers, pick a winner, Find a Battle, recaps and Mastery badges.
-- The Dreadfire Dragon has attacks of its own.
-- New: Outlaw Pets. Pick your free first pet. /pets
+- New: Outlaw Pets. Your first is free. /pets
 - New: Pet Adventures on My Pets: a story, a ladder, survival, a daily challenge, puzzles and quests.
 - New: the Pet Arena: seasons, a weekly cup, a guild boss, teams, and battles to watch.
 - New: pet homes to decorate and visit, diaries, treats for guildmates' pets, and trading.

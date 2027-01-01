@@ -1041,6 +1041,7 @@ function K:OnSync(env, sender)
     if env.act == "ptreat" or env.act == "ptreatok" then if GuildOS.PetLife then GuildOS.PetLife:Heard(env.act, sender, env.data) end return end
     if env.act == "ptrade" then if GuildOS.PetTrade then GuildOS:SafeCall(GuildOS.PetTrade.Heard, GuildOS.PetTrade, sender, env.data) end return end
     if env.act == "daily" then if GuildOS.PetSolo then GuildOS.PetSolo:Heard(sender, env.data) end return end
+    if env.act == "pdaily" then if GuildOS.PetSolo then GuildOS:SafeCall(GuildOS.PetSolo.DayHeard, GuildOS.PetSolo, env.data) end return end
     if env.act == "ptrial" then if GuildOS.PetNews then GuildOS.PetNews:HeardTrial(sender) end return end
     if env.act == "pboss" then if GuildOS.PetRank then GuildOS:SafeCall(GuildOS.PetRank.BossHeard, GuildOS.PetRank, env.data) end return end
     if env.act == "pover" then if GuildOS.PetRank and type(env.data) == "table" then GuildOS.PetRank:Ended(sender, env.data.id) end return end

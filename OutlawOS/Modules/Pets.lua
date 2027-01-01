@@ -279,7 +279,8 @@ end
 ----------------------------------------------------------------------
 -- Rules 6 (3.00.33): traits, stats that differ a little, weather, and an Ultimate of its own for every legendary.
 -- Rules 7 (3.00.43): more effects, bad and good, a second special for each pet instead of each type, and items to buy.
-P.RULES = 7
+P.RULES = 8      -- 8 (3.00.44): a higher level counts for more (P.EDGE)
+P.EDGE, P.EDGE_MAX = 0.006, 20      -- for every level it is ahead, a pet hits this much harder; one that is behind hits that much weaker
 -- What a pet can be, in the order it is shown: { key, name, what it does, good }. The number on a pet is the turns left.
 P.STATES = {
     { "burn", "Burning", "Loses 4% of its health at the end of each turn. Rain puts it out." }, { "bleed", "Bleeding", "Loses 7% of its health after every turn it attacks. Guarding is safe." },
@@ -435,7 +436,7 @@ local function enter(b, w, i, log, ko)
 end
 function P.NewBattle(seed, idA, lvA, idB, lvB, optA, optB, arena)
     if not (P.SPECIES[idA] and P.SPECIES[idB]) then return nil end
-    local b = { turn = 1, a = side(idA, lvA, optA), b = side(idB, lvB, optB), at = P.ARENA[arena or ""] or {} }
+    local b = { turn = 1, edge = true, a = side(idA, lvA, optA), b = side(idB, lvB, optB), at = P.ARENA[arena or ""] or {} }
     b.rng = floor(tonumber(seed) or 1) % 2147483646 + 1
     for _ = 1, 3 do roll(b) end
     return b
@@ -464,6 +465,11 @@ local function base(b, from, to, mult)
     if (from.rage or 0) > 0 then mult = mult * P.RAGE end
     if (to.crack or 0) > 0 then mult = mult * P.CRACK end
     if (to.tough or 0) > 0 then mult = mult * P.TOUGH end
+    if b.edge and from.level and to.level then
+        local n = max(-P.EDGE_MAX, min(P.EDGE_MAX, from.level - to.level))
+        local w = from == b.a and "a" or "b"
+        if b.edge == true or (b.edge == w) == (n > 0) then mult = mult * (1 + P.EDGE * n) end
+    end
     if from.q == "brave" and from.hp < from.max * 0.4 then mult = mult * 1.08 end
     return from.pow * mult * k * (b.at.all or 1) * (30 / (30 + to.grd)), k
 end
@@ -595,7 +601,11 @@ function P.Turn(b, moveA, moveB)
             mv[w] = "rest"
         end
         s.guarding, s.thorns = mv[w] == "guard", nil
-        if mv[w] == "guard" then log[#log + 1] = { who = w, move = "guard" }; charge(b, s, P.CHARGE.guard); if s.q == "lazy" and s.hp > 0 then s.hp = min(s.max, s.hp + floor(s.max * 0.03 + 0.5)) end end
+        if mv[w] == "guard" then log[#log + 1] = { who = w, move = "guard" }; charge(b, s, P.CHARGE.guard); if s.q == "lazy" and s.hp > 0 then 
+            local d = min(s.max - s.hp, floor(s.max * 0.03 + 0.5))
+            s.hp = s.hp + d
+            if d > 0 then log[#log + 1] = { who = w, move = "mend", dmg = d } end
+        end end
         if mv[w] == "special" then
             s.ready = b.turn + 3
             if s.type == "shell" and not s.alt then s.thorns, s.guarding = true, true end
@@ -893,7 +903,7 @@ function P:AddXP(id, n)
 end
 
 -- half: gave up. Some experience, never more than a loss.
-function P:Learn(id, won, practice, k, half)
+function P:Learn(id, won, practice, k, half, behind)
     local d, o = self:DB(), self:Own(id)
     if not o then return 0, 1, 1 end
     local before = P.LevelOf(o.x)
@@ -905,6 +915,7 @@ function P:Learn(id, won, practice, k, half)
         n = n + P.CARE.first
         self.firstWin = self:AddTreat(P.TREATS[math.random(1, #P.TREATS)])
     end
+    if won and not practice and (behind or 0) >= 5 then n = n + min(30, 2 * behind) end      -- beat a pet that is well ahead
     if self:Happy(id) then n = floor(n * P.CARE.xp + 0.5) end
     if half then n = floor(n / 2) end
     if practice then

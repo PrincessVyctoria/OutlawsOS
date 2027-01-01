@@ -25,6 +25,7 @@ T.TEXT = {
     calendar = "Every event in one place. Click one to sign up; the time shown is yours.",
     mentorship = "New? Ask for a Mentor here. Been around a while? Apply to be one.",
     newsroom = "The Outlaw Gazette, the puzzle and the polls. Something to tell the guild? Send a tip.",
+    pets = "Your pets: what they can do, how they look, their battles, adventures and items.",
     mychar = "Your own page: roles, specs, titles and what you have done with the guild.",
     settings = "Not sure where something is? Type it in the search box. Every page can be put back with Reset this page.",
 }

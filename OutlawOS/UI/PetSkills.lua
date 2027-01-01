@@ -92,11 +92,12 @@ local function hud(f)
     f.item:SetScript("OnClick", function() f.bag = not f.bag; B:PaintHud() end)
     f.goods = {}
     for i, k in ipairs(P.ITEMS) do
-        local b = button(f.hud, k[2], 128, 30, "gold", 13); f.goods[i] = b; b:SetFrameLevel(f.hud:GetFrameLevel() + 8); b.key = k[1]
+        local b = button(f.hud, k[2], 152, 36, "gold", 13); f.goods[i] = b; b.pad = 38; b.Look()
+        b.pic = b:CreateTexture(nil, "OVERLAY"); b.pic:SetPoint("CENTER", b, "LEFT", 24, 0); B.Item(b.pic, "bag_" .. k[1], 30); b:SetFrameLevel(f.hud:GetFrameLevel() + 8); b.key = k[1]
         b:SetScript("OnClick", function() f.bag = nil; B:Choose(k[1]); B:PaintHud() end)
         b:SetScript("OnEnter", function() b.over = true; b.Look(); if GameTooltip then GameTooltip:SetOwner(b, "ANCHOR_TOP"); GameTooltip:SetText(k[2], 1, 0.84, 0.47); GameTooltip:AddLine(k[3] .. " Takes your turn.", 1, 1, 1, true); if k.price then GameTooltip:AddLine("In your bag: " .. P:Stock(k[1]), 0.62, 0.92, 0.62) end; GameTooltip:Show() end end)
     end
-    f.more = button(f.hud, "Buy items", 128, 30, "dark", 13); f.more:SetFrameLevel(f.hud:GetFrameLevel() + 8)
+    f.more = button(f.hud, "Buy items", 152, 36, "dark", 13); f.more:SetFrameLevel(f.hud:GetFrameLevel() + 8)
     f.more:SetScript("OnClick", function() if GuildOS.PetItems then GuildOS.PetItems:Open() end end)
     f.eyes = txt(f.hud, 13, IVORY); f.eyes:SetPoint("TOP", 0, -48)
     f.hudDone = true
@@ -152,7 +153,7 @@ function B:PaintHud()
     local at = 0
     local function put(b, on)
         b:SetShown(on)
-        if on then local row = floor(at / 5); b:ClearAllPoints(); b:SetPoint("BOTTOMLEFT", 12 + (at % 5) * 134, row == 0 and 40 or 70 + row * 34); at = at + 1 end
+        if on then local row = floor(at / 5); b:ClearAllPoints(); b:SetPoint("BOTTOMLEFT", 12 + (at % 5) * 156, row == 0 and 38 or 66 + row * 40); at = at + 1 end
     end
     for _, b in ipairs(f.goods) do
         local it = P.ITEM_BY[b.key]

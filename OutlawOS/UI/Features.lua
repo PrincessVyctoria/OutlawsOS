@@ -166,6 +166,13 @@ UI:RegisterFeature({
     id = "web", label = L["Web"], order = 130, tab = false, opens = { "settings", "web" },
 })
 
+-- Pets have a tab of their own, right of My Toon (3.00.44). It was a page inside My Toon.
+UI:RegisterFeature({
+    id = "pets", label = "My Pets", order = 30.5,
+    condition = function() return GuildOS.PetsPage ~= nil end,
+    build = function(c) return GuildOS.PetsPage:BuildTab(c) end,
+})
+
 -- 1.51.30: Mentorship left Gilded Feather for a tab of its own, beside My Toon; the Newsroom (the Gazette's
 -- team) sits beside Gilded Feather and the Calendar.
 UI:RegisterFeature({

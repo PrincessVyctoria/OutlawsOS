@@ -20,7 +20,7 @@ local TAB_ICON = {
     home = "navicon_home", roster = "navicon_ledger", guild = "icon_feather", groups = "navicon_recruit",
     bank = "navicon_bank", raids = "navicon_raid", loot = "navicon_raffle", shop = "navicon_shop", recruitment = "navicon_recruit",
     web = "navicon_web", settings = "navicon_settings",
-    recipes = "navicon_crafts", market = "navicon_market", mychar = "navicon_mychar",
+    recipes = "navicon_crafts", market = "navicon_market", mychar = "navicon_mychar", pets = "navicon_pets",
     alliance = "navicon_alliance", management = "navicon_circle",
     mentorship = "navicon_mentor", newsroom = "navicon_news", winterveil = "navicon_veil", lunar = "navicon_lunar",
     love = "navicon_love", festivals = "navicon_festivals",

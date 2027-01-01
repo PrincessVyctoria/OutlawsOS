@@ -221,11 +221,13 @@ function PAGE.daily(f, s)
     text(5, 500, 26, 340, "Today's scores", GOLD)
     local bd = S:Board()
     for i = 1, 8 do
-        local e = bd[i]
-        if e then text(5 + i, 500, 28 + i * 27, 340, i .. ".  " .. e[1] .. ":  " .. e[2], e[3] and GREEN or IVORY) end
+        local at = i
+        if i == 8 then for k = 9, #bd do if bd[k][3] then at = k end end end      -- you, if you are further down
+        local e = bd[at]
+        if e then text(5 + i, 500, 28 + i * 27, 340, at .. ".  " .. e[1] .. ":  " .. e[2], e[3] and GREEN or IVORY) end
     end
     if #bd == 0 then text(6, 500, 56, 340, "Nobody yet. Be the first!", SOFT) end
-    text(14, 500, 290, 340, "Scores of guildmates who were online when you were.", SOFT)
+    text(14, 500, 290, 340, (#bd > 8 and #bd .. " guildmates played today. " or "") .. "Scores made while you were away arrive within a minute or two of logging in, from anybody who is on.", SOFT)
 end
 function PAGE.puzzle(f, s)
     local NAME = { "Warm-up", "Tricky", "Brain teaser" }

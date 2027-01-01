@@ -452,6 +452,30 @@ local function createWindow()
         t:AddLine("Features, sounds, the window and more.", 1, 1, 1, true)
     end)
     f.settingsButton = settingsBtn
+
+    -- Inner Circle: a brass button beside Settings, for the officers who have that tab. It left the tab bar (3.00.44).
+    local circleBtn
+    if GuildOS.MarksPanel and GuildOS.MarksPanel.mkBtn then
+        circleBtn = GuildOS.MarksPanel.mkBtn(bar, "Inner Circle", 148, 32, "gold", 15)
+        circleBtn.pad = 32; circleBtn.Look()
+        local ic = circleBtn:CreateTexture(nil, "OVERLAY")
+        ic:SetTexture("Interface\\AddOns\\OutlawOS\\Media\\navicon_circle"); ic:SetSize(20, 20); ic:SetPoint("CENTER", circleBtn, "LEFT", 23, 0); ic:SetVertexColor(0.30, 0.17, 0.05)
+        local glow = circleBtn:CreateTexture(nil, "OVERLAY", nil, 2)
+        glow:SetTexture("Interface\\AddOns\\OutlawOS\\Media\\mt_slot_glow"); glow:SetBlendMode("ADD"); glow:SetVertexColor(1, 0.72, 0.30); glow:SetPoint("TOPLEFT", -12, 10); glow:SetPoint("BOTTOMRIGHT", 12, -10); glow:Hide()
+        circleBtn:SetScript("OnClick", function() f:SetActiveTab("management", true) end)
+        circleBtn:HookScript("OnEnter", function() glow:SetAlpha(0.35); glow:Show() end)
+        function circleBtn:Lit() glow:SetAlpha(0.35); glow:SetShown(f.activeTab == "management") end
+        circleBtn:HookScript("OnLeave", function() circleBtn:Lit() end)
+        tip(circleBtn, function(t)
+            t:AddLine("Inner Circle", C.gold.r, C.gold.g, C.gold.b)
+            t:AddLine("The leadership's tools: people, admin and the office.", 1, 1, 1, true)
+        end)
+        function circleBtn:Fit(full)
+            self.label:SetShown(full ~= false); self:SetWidth(full == false and 46 or 148)
+        end
+        circleBtn:Hide()
+    end
+    f.circleButton = circleBtn
     f.bellButton = bellBtn
 
     local sync = text((GuildOS.Art and GuildOS.Art.Active()) and 13 or 10, "caption", C.label)
@@ -811,6 +835,7 @@ local function createWindow()
             self.beforeWatch = nil
         end
         for _, tab in ipairs(self.tabs) do tab:SetActive(tab.key == key) end
+        if self.circleButton then self.circleButton:Lit() end
         for k, p in pairs(self.tabPanels) do p:SetShown(k == key) end
         self:LayoutTabs()
         if GuildOS.PageTips then GuildOS:SafeCall(GuildOS.PageTips.Opened, GuildOS.PageTips, self, key) end
@@ -845,7 +870,7 @@ local function createWindow()
         for _, tab in ipairs(self.tabs) do
             tab:Hide()
             -- Settings lives in the header (the cog), not on the bar.
-            if allowed(tab.key) and tab.key ~= "settings" then shown[#shown + 1] = tab end
+            if allowed(tab.key) and tab.key ~= "settings" and not (tab.key == "management" and self.circleButton) then shown[#shown + 1] = tab end
         end
         UI:NarrowSort(shown, function(t) return t.key end)
         self.overflow = {}
@@ -1094,6 +1119,7 @@ local function createWindow()
         { key = "sync",   frame = syncBtn,   priority = 80 },
         { key = "settings", frame = settingsBtn, priority = 95 },
     }
+    if circleBtn then TITLE_ITEMS[#TITLE_ITEMS + 1] = { key = "circle", frame = circleBtn, priority = 94 } end
     function f:LayoutTitle(w)
         w = w or self:GetWidth() or 0
         local isBar = self.band == "bar"
@@ -1139,6 +1165,11 @@ local function createWindow()
                 math.ceil(hdr.officers:GetStringWidth()) + 28
             settingsBtn:Fit()
             local setW = settingsBtn:GetWidth() + 14
+            local circle = circleBtn and allowed("management") or false
+            if circleBtn then
+                circleBtn:SetShown(circle)
+                if circle then circleBtn:Fit(roomRight - x0 > 360 + setW); circleBtn:Lit(); setW = setW + circleBtn:GetWidth() + 10 end
+            end
             local iconsW = 64 + 56 + setW   -- bell + Search + candle + Settings
             local avail = roomRight - x0 - iconsW
             local showOnline, showOfficers = true, showOff
@@ -1182,6 +1213,10 @@ local function createWindow()
             else settingsBtn:SetPoint("RIGHT", hdr.pill, "LEFT", -10, 0) end
             settingsBtn:Show()
             local usedR = (fits and 64 or 0) + settingsBtn:GetWidth() + 12
+            if circle then
+                circleBtn:ClearAllPoints(); circleBtn:SetPoint("RIGHT", settingsBtn, "LEFT", -10, 0)
+                usedR = usedR + circleBtn:GetWidth() + 10
+            end
             if bar.artCandle then
                 bar.candleWide = true
                 bar.artCandle:ClearAllPoints()
@@ -1190,7 +1225,7 @@ local function createWindow()
             end
             -- a running festival's countdown, right of the status line, where it fits
             if GuildOS.Ambience and GuildOS.Ambience.TitleChip then
-                local before = (bar.artCandle and bar.artCandle:IsShown()) and bar.artCandle or settingsBtn
+                local before = (bar.artCandle and bar.artCandle:IsShown()) and bar.artCandle or circle and circleBtn or settingsBtn
                 pcall(GuildOS.Ambience.TitleChip, GuildOS.Ambience, bar, lastRight, before)
             end
             return
@@ -1206,7 +1241,8 @@ local function createWindow()
         for _, item in ipairs(TITLE_ITEMS) do
             local on = true
             if item.key == "needs" then on = item.frame.hasNeeds == true
-            elseif item.key == "event" then on = f.hasNextEvent == true end
+            elseif item.key == "event" then on = f.hasNextEvent == true
+            elseif item.key == "circle" then on = allowed("management") end
             if on then active[#active + 1] = item else item.frame:Hide() end
         end
         local spec = {}

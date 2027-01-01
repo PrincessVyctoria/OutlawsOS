@@ -55,8 +55,8 @@ local OPTIONS = {
     { "petNoWatch", "Guildmates can watch", true }, { "petNoTalk", "Battle chat", true }, { "petNoCrowd", "Cheers from the crowd", true }, { "petNoFightNews", "Pop-up: battles to watch", true }, { "petNoCheer", "Companion cheers for you", true }, { "petNoVisit", "Guildmates' pets visit", true }, { "petNoWander", "Companion wanders around", true },
 }
 local function H(t) return "|cffffd678" .. t .. "|r\n" end
-local function states(good) local out = {}; for _, k in ipairs(P.STATES) do if (k[4] or false) == good then out[#out + 1] = "|cffbfe0ff" .. k[2] .. ":|r " .. k[3] end end return table.concat(out, "\n") end
-local function goods(price) local out = {}; for _, k in ipairs(P.ITEMS) do if k.price == price then out[#out + 1] = "|cffbfe0ff" .. k[2] .. ":|r " .. k[3] end end return table.concat(out, "\n") end
+local function states(good) local out = {}; for _, k in ipairs(P.STATES) do if (k[4] or false) == good then out[#out + 1] = B.IconText("status_" .. k[1], 16) .. " |cffbfe0ff" .. k[2] .. ":|r " .. k[3] end end return table.concat(out, "\n") end
+local function goods(price) local out = {}; for _, k in ipairs(P.ITEMS) do if k.price == price then out[#out + 1] = B.IconText("bag_" .. k[1], 16) .. " |cffbfe0ff" .. k[2] .. ":|r " .. k[3] end end return table.concat(out, "\n") end
 -- One page each, so that a page never runs out of the window.
 local HELP = {
     { "Basics", function() return table.concat({
@@ -68,6 +68,7 @@ local HELP = {
     { "Items", function() return "One item a battle, instead of a move. What you buy is used up.\n\n" .. H"Free, in every battle" .. goods(nil) .. "\n\n" .. H"10 Marks" .. goods(10) .. "\n\n" .. H"25 Marks" .. goods(25) .. "\n\n" .. H"50 and 100 Marks" .. goods(50) .. "\n" .. goods(100) end },
     { "More", function() return table.concat({
         H"Types" .. "Fang is strong against Feather, Feather against Shell, Shell against Fang.",
+        H"Levels" .. "A higher level means more of everything, and it counts in a battle too: five levels ahead wins about two in three, ten ahead about three in four. Beating a pet five or more levels above yours gives extra experience. Even Levels in the setup makes it fair.",
         H"Arenas and weather" .. "Every arena has one small rule, the same for both. Some battles get rain, fog, snow or sun for three turns.",
         H"Teams" .. "Click a pet under your health bar to swap: that takes your turn. When one is knocked out the next steps in.",
         H"Even levels and drafts" .. "Only the three free items can be used there.",
@@ -78,7 +79,7 @@ local function logLine(s, l)
     local q = (l.who == s.me and s.mine or s.his)
     local who = { name = l.nm or q.name, id = l.pid or q.id }
     local n = "|cffb8ad99" .. l.turn .. "|r  " .. (l.who == s.me and "|cff9fd4ff" or "|cffffb0a0") .. who.name .. "|r "
-    if l.move == "enters" then return n .. "steps in." elseif l.move == "item" then return n .. "uses " .. P.ITEM_BY[l.what][2] .. ((l.dmg or 0) > 0 and ": +" .. l.dmg or "") .. "." end
+    if l.move == "enters" then return n .. "steps in." elseif l.move == "item" then return n .. "uses " .. B.IconText("bag_" .. l.what, 15) .. " " .. P.ITEM_BY[l.what][2] .. ((l.dmg or 0) > 0 and ": +" .. l.dmg or "") .. "." end
     if l.move == "gets" then local k = P.STATE_BY[l.what]; return n .. "is now " .. (k and k[1] ~= "ember" and k[2]:lower() or "carrying an ember") .. "." elseif l.move == "burn" then return n .. (l.what == "bleed" and "bleeds for " or l.what == "poison" and "loses " or "burns for ") .. l.dmg .. (l.what == "poison" and " to the poison." or ".") end
     if l.move == "mend" then return n .. "heals " .. l.dmg .. "." elseif l.move == "rise" then return n .. "gets back up with " .. l.dmg .. " health!" end
     if l.move == "guard" then return n .. "guards." elseif l.move == "thorns" then return n .. "throws back " .. l.dmg .. "." end

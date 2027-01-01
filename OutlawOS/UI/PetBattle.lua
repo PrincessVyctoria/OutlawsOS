@@ -86,6 +86,12 @@ function B.Item(tex, key, h)
     tex:SetSize(a[4] * k, a[5] * k)
 end
 
+-- The same picture inside a line of text.
+function B.IconText(key, h)
+    local p, a = B.ICON[key or ""], ART.items[key or ""]
+    if a then return "|T" .. MEDIA .. a[1] .. ":" .. h .. ":" .. h .. ":0:0:512:512:" .. a[2] .. ":" .. a[2] + a[4] .. ":" .. a[3] .. ":" .. a[3] + a[5] .. "|t" end
+    return p and "|T" .. p .. ":" .. h .. ":" .. h .. ":0:0:64:64:5:59:5:59|t" or ""
+end
 function B.Put(tex, area, key, frame, x, foot, size, mirror)
     local a = ART.pets[key]
     if not a then return end
@@ -999,6 +1005,13 @@ local ACROSS = { 0, 0, 0.5, 0.96, 1, 0.85, 0.5, 0 }
 local HIT = 0.44
 local HEAVY = 1.9
 
+-- "Level 24 against 12: the higher one hits 12% harder and takes 12% less."
+function B.EdgeText(s)
+    local x, y = s.b.a, s.b.b
+    local n = min(P.EDGE_MAX, abs(x.level - y.level))
+    if n < 3 or s.b.edge ~= true then return "" end
+    return "Level " .. max(x.level, y.level) .. " against " .. min(x.level, y.level) .. ": the higher one hits " .. floor(n * P.EDGE * 100 + 0.5) .. "% harder, the lower one as much weaker.\n"
+end
 function B:Begin(seed)
     local s, f = self.s, self.f
     s.mine, s.his = s.mineT and s.mineT[1] or s.mine, s.hisT and s.hisT[1] or s.his
@@ -1024,6 +1037,7 @@ function B:Begin(seed)
     if s.host and not s.practice and not s.watch then self:Air(seed) end
     if s.mode and s.mode.det then s.b.noItems = true end
     if s.mode and s.mode.det then s.b.rng = s.mode.det % 2147483646 + 1 end
+    if s.mode and s.mode.kind ~= "puzzle" then s.b.edge = s.me end      -- alone, only your own head start counts
     if s.mode and s.mode.setup then s.mode.setup(s.b) end
     s.phase, s.at = "fight", tnow()
     s.hp = { a = s.b.a.hp, b = s.b.b.hp }; s.shown = { a = s.hp.a, b = s.hp.b }
@@ -1040,7 +1054,7 @@ function B:Begin(seed)
         self:Front(w, d)
     end
     f.sub:SetText(""); f.banner:SetText(s.need == 2 and ("Round " .. s.round) or "Fight!"); f.banner:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
-    f.sub:SetText((s.mode and s.mode.line and "\"" .. s.mode.line .. "\"\n" or "") .. (s.match and A.lv ~= D.lv and "Even levels: both fight at level " .. even .. ".\n" or "") .. (P.ARENA[s.place] and P.ARENA[s.place].text or ""))
+    f.sub:SetText((s.mode and s.mode.line and "\"" .. s.mode.line .. "\"\n" or "") .. (s.match and A.lv ~= D.lv and "Even levels: both fight at level " .. even .. ".\n" or "") .. B.EdgeText(s) .. (P.ARENA[s.place] and P.ARENA[s.place].text or ""))
     s.giving, s.gave, s.left, s.flash, s.bonus, s.rank, s.belt, s.trial = nil, nil, nil, nil, nil, nil, nil, nil
     self:States(true)
     s.intro = s.round == 1 and (self.clock or 0) or nil
@@ -1374,7 +1388,7 @@ function B:Effects()
         if not e.done then
             e.done = true
             if (e.dmg or 0) > 0 then s.hp[e.who] = min(seen(s, e.who).max, s.hp[e.who] + e.dmg) end
-            number(o, (e.dmg or 0) > 0 and "+" .. e.dmg or P.ITEM_BY[it][2] .. "!", { 0.6, 0.95, 0.6 }, x)
+            number(o, B.IconText("bag_" .. it, 34) .. " " .. ((e.dmg or 0) > 0 and "+" .. e.dmg or P.ITEM_BY[it][2] .. "!"), { 0.6, 0.95, 0.6 }, x)
         end
         local fx = it == "smoke" and "smoke" or "level"
         if e.t < 0.6 then fxFile(o.fx, fx); o.fx:Show(); putFx(o.fx, self.f.area, fx, min(6, floor(e.t / 0.1) + 1), x, FOOT - 120, 250, false) else o.fx:Hide() end
@@ -1414,6 +1428,7 @@ function B:Next()
     if s.e then s.e.t = 0; s.e.si = 1; return end
     s.guard.a, s.guard.b = nil, nil
     if s.phase == "fight" then
+        if not s.b.over then for _, w in ipairs({ "a", "b" }) do s.hp[w] = seen(s, w).hp end end      -- the bars never drift from the fight itself
         if s.b.over then self:Finish() elseif s.busy then
             s.busy = nil; s.at = tnow(); snd("turn")
             local wt, ws; if GuildOS.PetWeather then wt, ws = GuildOS.PetWeather:Turn(s) end
@@ -1450,7 +1465,7 @@ function B:Finish()
     end
     s.mine, s.his = s.mineT and s.mineT[1] or s.mine, s.hisT and s.hisT[1] or s.his
     if not s.practice and GuildOS.PetRank then GuildOS:SafeCall(GuildOS.PetRank.Result, GuildOS.PetRank, s, win, draw); if GuildOS.PetRank.Trial then GuildOS:SafeCall(GuildOS.PetRank.Trial, GuildOS.PetRank, s, win) end end
-    if not s.loan then gain, before, after = P:Learn(s.mine.id, win, s.practice, s.practice and B.SKILL[s.skill][3] * (s.his.gold and 2 or 1), s.gave) end
+    if not s.loan then gain, before, after = P:Learn(s.mine.id, win, s.practice, s.practice and B.SKILL[s.skill][3] * (s.his.gold and 2 or 1), s.gave, not s.match and not s.draft and (s.his.lv or 0) - (s.mine.lv or 0) or 0) end
     if not s.preview and P.Note and not (s.mode and s.mode.mine) then
         P:Note("battle"); if win then P:Note("win"); P:Note(P.SPECIES[s.mine.id][1]) end
     end

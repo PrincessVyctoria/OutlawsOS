@@ -102,7 +102,7 @@ end
 function P:Earned(id)
     if not self:Give(id) then return false end
     if GuildOS.PetNews and GuildOS.PetNews.Mine then GuildOS:SafeCall(GuildOS.PetNews.Joined, GuildOS.PetNews, id) end
-    if GuildOS.Print then GuildOS:Print("A new pet has joined you: |cffffd070" .. P.NameOf(id, 1) .. "|r! See it on My Toon > My Pets.") end
+    if GuildOS.Print then GuildOS:Print("A new pet has joined you: |cffffd070" .. P.NameOf(id, 1) .. "|r! See it on the My Pets tab.") end
     return true
 end
 -- Called for every battle won.

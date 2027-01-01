@@ -1,3 +1,15 @@
+## 3.00.44 (31 Dec 2026) — [Feature] My Pets has its own tab, and levels count for more
+
+- **My Pets is a tab of its own,** right of My Toon.
+- **Inner Circle is a button beside OutlawOS Settings,** for the officers who have it. It left the tab bar.
+- **Higher-level pets are stronger.** Five levels ahead wins about two battles in three, ten ahead about three in four, twenty ahead nine in ten. It was 58%, 65% and 77%.
+- **Beat a pet five or more levels above yours for extra experience.** For a fair fight, choose Even Levels. In Pet Adventures only your own head start counts, so nothing there got harder.
+- **Fixed: a knocked-out pet that could still attack.** A Lazy pet heals a little when it guards, and the bar didn't show that: it said 0 while there was some health left.
+- **The Daily Challenge's scores reach everybody,** also those made while you were away. Alts share one score.
+- **Battle items show their pictures:** on the buttons, when one is used, in the log and in How it works. So do the effects.
+- **Both players need this version to battle each other.** Older replays can't be played any more.
+- **Do this:** restart WoW fully after updating (there are new files). `/reload` is not enough.
+
 ## 3.00.43 (31 Dec 2026) — [Feature] New effects, and battle items to buy
 
 - **Eight battle items for 10 to 100 Marks:** Soothing Salve, Hot Pepper, Mending Herbs, Iron Tonic, Venom Vial, War Drum, Phoenix Ember and Royal Feast. Buy them under Items on My Pets, from the Item button in a battle, or with `/petitems`. Each is used up when you use it.

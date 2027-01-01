@@ -433,7 +433,7 @@ function S:Never()
     local d = P:DB()
     if d then d.offered = MAX_OFFERS end
     self:Close()
-    if GuildOS.Print then GuildOS:Print("Okie, you won't be asked again. Your free pet waits at My Toon > My Pets. To turn pets off, go to Settings.") end
+    if GuildOS.Print then GuildOS:Print("Okie, you won't be asked again. Your free pet waits on the My Pets tab. To turn pets off, go to Settings.") end
 end
 local ev = CreateFrame("Frame"); ev:RegisterEvent("PLAYER_LOGIN")
 ev:SetScript("OnEvent", function(e) e:UnregisterAllEvents(); GuildOS.Compat.After(25, function() S:Offer(30) end) end)

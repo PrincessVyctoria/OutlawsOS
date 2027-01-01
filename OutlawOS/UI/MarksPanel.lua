@@ -150,7 +150,7 @@ local function mkBtn(parent, label, w, h, style, size)
         if not b.on then c = { 0.82, 0.80, 0.76 } end
         b.label:SetTextColor(c[1], c[2], c[3])
         b.label:SetShadowOffset((b.style == "gold" and b.on) and 0 or 1, (b.style == "gold" and b.on) and 0 or -1)
-        b.label:SetPoint("LEFT", 8, b.down and -1 or 0)
+        b.label:SetPoint("LEFT", b.pad or 8, b.down and -1 or 0)      -- pad: room for a picture
     end
     b.Look = look
     if b.SetMotionScriptsWhileDisabled then b:SetMotionScriptsWhileDisabled(true) end

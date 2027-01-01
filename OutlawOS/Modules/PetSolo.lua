@@ -286,9 +286,53 @@ function S:Heard(sender, d)
     if (s.day.board[who] or -1) < d.s then s.day.board[who] = d.s end
     if S.onBoard then pcall(S.onBoard) end
 end
+-- Today's scores reach everybody, also who was away when they were made (3.00.44). Who logs in or sets a score tells all
+-- they know of today; somebody who knows more answers once, a few seconds later, unless another did by then. A player's
+-- score goes out under the character that set it, whoever they are on.
+local function myName() return (tostring(GuildOS.Compat.PlayerName() or ""):match("^([^-]+)")) or "You" end
+local function member(n) local M = GuildOS.Marks; return not M or not M.Member or M:Member(n) ~= nil end
+local function today(s)
+    local out = {}
+    for n, v in pairs(type(s.day.board) == "table" and s.day.board or {}) do if member(n) then out[n] = v end end
+    if s.day.try > 0 and (s.day.best or 0) > 0 then out[s.day.by or myName()] = s.day.best end
+    return out
+end
+local told, answering = {}, false
+local function more(s, than) for n, v in pairs(today(s)) do if v > (than[n] or -1) then return true end end end
+function S:DayTell(ask)
+    local s, l = self:DB(), {}
+    if not (s and GuildOS.SyncService) or (IsInGuild and not IsInGuild()) then return end
+    for n, v in pairs(today(s)) do if #l < 150 then l[#l + 1] = n .. "=" .. v; told[n] = max(told[n] or -1, v) end end
+    if #l > 0 or ask then pcall(GuildOS.SyncService.Publish, GuildOS.SyncService, "keepsake", "pdaily", { d = S.Day(), l = table.concat(l, ";") }, { priority = "NORMAL" }) end
+end
+function S:DayHeard(x)
+    local s = self:DB()
+    if not (s and type(x) == "table" and x.d == S.Day() and type(x.l) == "string" and #x.l < 9000) then return end
+    if told.d ~= x.d then told = { d = x.d } end
+    s.day.board = s.day.board or {}
+    local theirs, new, mine = {}, false, s.day.by or myName()
+    for n, v in x.l:gmatch("([^=;]+)=(%d+)") do
+        v = tonumber(v)
+        if #n <= 48 and v <= S.TOP then
+            theirs[n] = v
+            if n ~= mine and member(n) and v > (s.day.board[n] or -1) then s.day.board[n] = v; new = true end
+        end
+    end
+    if answering then for n, v in pairs(theirs) do told[n] = max(told[n] or -1, v) end
+    elseif more(s, theirs) then
+        answering, told = true, theirs; told.d = x.d
+        GuildOS.Compat.After(3 + math.random() * 9, function()
+            answering = false
+            local q = S:DB()
+            if q and told.d == S.Day() and more(q, told) then GuildOS:SafeCall(S.DayTell, S) end
+        end)
+    end
+    if new and S.onBoard then pcall(S.onBoard) end
+end
+if GuildOS.Compat and GuildOS.Compat.After then GuildOS.Compat.After(50 + math.random() * 40, function() GuildOS:SafeCall(S.DayTell, S, true) end) end
 function S:Board()
     local s, out = self:DB(), {}
-    local me = GuildOS.Compat.PlayerName() or "You"
+    local me = s.day.by or myName()
     for who, v in pairs(s.day.board or {}) do if who ~= me then out[#out + 1] = { who, v } end end
     if s.day.try > 0 then out[#out + 1] = { me, s.day.best, true } end
     table.sort(out, function(x, y) if x[2] ~= y[2] then return x[2] > y[2] end return x[1] < y[1] end)
@@ -388,9 +432,10 @@ function S:Done(b, win)
         out[1] = "Score " .. v
         if win and not s.day.won then s.day.won = true; self:Note("dailywin"); out[2] = "You found " .. self:Treats(2) end
         if v > (s.day.best or 0) then
-            s.day.best = v
+            s.day.best, s.day.by = v, myName()
             local Y = GuildOS.SyncService
-            if Y then pcall(Y.Publish, Y, "keepsake", "daily", { d = S.Day(), s = v }, { priority = "NORMAL" }) end
+            if Y then pcall(Y.Publish, Y, "keepsake", "daily", { d = S.Day(), s = v }, { priority = "NORMAL" }) end      -- for who has an older version
+            self:DayTell()
         end
     elseif m.kind == "puzzle" then
         if win and not s.week.puz[m.at] then

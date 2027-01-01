@@ -1,4 +1,4 @@
--- UI/PetsPage.lua: My Toon > My Pets. Everybody's pets: the collection, the one that is picked on its stage, what it grows
+-- UI/PetsPage.lua: the My Pets tab. Everybody's pets: the collection, the one that is picked on its stage, what it grows
 -- into, its stats and its moves. Laid out once at 1296 x 612 and scaled to the page, so it looks the same at every size.
 -- Made when it is first opened; its pictures are let go when it closes, and it only moves while it can be seen.
 local GuildOS = _G.GuildOS
@@ -139,14 +139,13 @@ function V:Build(panel)
     r:SetSize(DW, DH); r:Hide(); r:SetFrameLevel(panel:GetFrameLevel() + 4); r:EnableMouse(true)
     local paw = icon(r, "i_paw", 38); paw:SetPoint("TOPLEFT", 2, -4)
     local ti = txt(r, 34, GOLD, "LEFT", true); ti:SetPoint("LEFT", paw, "RIGHT", 10, 0); ti:SetText("My Pets")
-    local back = GuildOS.MarksPanel.mkBtn(r, "Back to My Toon", 150, 32, "dark", 13); back:SetPoint("TOPRIGHT", 0, -10); back:SetScript("OnClick", function() V:Hide() end)
 
     -- the four big doors, from the right
-    local side = back
+    local side
     for _, q in ipairs({ { "adv", "Pet Adventures", 160, function() if GuildOS.PetAdventures then GuildOS.PetAdventures:Open() end end }, { "arena", "Pet Arena", 126, function() if GuildOS.PetArena then GuildOS.PetArena:Open() end end },
         { "boss", "Guild Boss", 130, function() if GuildOS.PetArena then GuildOS.PetArena:Open("boss") end end }, { "quests", "Quests", 96, function() if GuildOS.PetAdventures then GuildOS.PetAdventures:Open("quests") end end }, { "items", "Items", 84, function() if GuildOS.PetItems then GuildOS.PetItems:Open() end end } }) do
         local b = GuildOS.MarksPanel.mkBtn(r, q[2], q[3], 38, "gold", 15); r[q[1]] = b
-        b:SetPoint("RIGHT", side, "LEFT", side == back and -10 or -5, 0); b:SetScript("OnClick", q[4]); side = b
+        if side then b:SetPoint("RIGHT", side, "LEFT", -5, 0) else b:SetPoint("TOPRIGHT", 0, -7) end; b:SetScript("OnClick", q[4]); side = b
     end
 
     local c = panelBox(r, 0, 376); r.col = c
@@ -646,18 +645,31 @@ end
 
 
 function V:IsOpen() return self.r and self.r:IsShown() or false end
-function V:Open(panel, L2)
-    if GuildOS.PetStarter and GuildOS.PetStarter:Open(function() V:Open(panel, L2) end) then return end
+function V:Open(panel)
     if not self.r then self:Build(panel) end
-    self.L2, self.panel = L2, panel
+    self.panel = panel
     local r, W, H = self.r, (panel:GetWidth() or 0) - 24, (panel:GetHeight() or 0) - 20
     if W < 100 or H < 100 then W, H = DW, DH end
-    local k = min(W / DW, H / DH)
-    r:SetScale(k); r:ClearAllPoints(); r:SetPoint("CENTER", panel, "CENTER", 0, 0)
-    for _, c in ipairs({ L2.hero, L2.ready, L2.stand, L2.weekC, L2.guildC }) do c:Hide() end
-    if L2.keep then L2.keep:Hide() end
-    if self.strip then self.strip:Hide() end
+    r:SetScale(min(W / DW, H / DH)); r:ClearAllPoints(); r:SetPoint("CENTER", panel, "CENTER", 0, 0)
     r:Show(); self:Load()
+end
+-- Its own tab (3.00.44), next to My Toon. Without a pet: the way to the free first one.
+function V:BuildTab(panel)
+    local n = CreateFrame("Frame", nil, panel); n:SetSize(520, 190); n:SetPoint("CENTER"); n:Hide()
+    local pic = icon(n, "i_paw", 70); pic:SetPoint("TOP")
+    local t = txt(n, 24, GOLD, "CENTER", true); t:SetPoint("TOP", 0, -84); t:SetText("Your first pet is free")
+    local go = GuildOS.MarksPanel.mkBtn(n, "Meet the pets", 190, 42, "gold", 16); go:SetPoint("TOP", 0, -126)
+    local function show()
+        local St = GuildOS.PetStarter
+        local none = St and St:Needs() or false
+        n:SetShown(none)
+        if none then if self.r then self.r:Hide() end else self:Open(panel) end
+    end
+    go:SetScript("OnClick", function() GuildOS:SafeCall(function() GuildOS.PetStarter:Open(function() if panel:IsShown() then show() end end) end) end)
+    panel:HookScript("OnShow", function() GuildOS:SafeCall(show) end)
+    panel:HookScript("OnHide", function() GuildOS:SafeCall(function() V:Hide() end) end)
+    panel:HookScript("OnSizeChanged", function() if V:IsOpen() then GuildOS:SafeCall(V.Open, V, panel) end end)
+    if panel:IsShown() then GuildOS:SafeCall(show) end
 end
 function V:Load()
     local r = self.r
@@ -665,16 +677,12 @@ function V:Load()
     self:Paint()
 end
 function V:Hide()
-    if not self:IsOpen() then return end
+    if not self.r or not self.r:IsShown() then return end
     self.r:Hide(); self:Release()
-    local L2 = self.L2
-    for _, c in ipairs({ L2.hero, L2.ready, L2.stand, L2.weekC, L2.guildC }) do c:Show() end
-    if GuildOS.MySpecs and GuildOS.MySpecs.ArtPaint then pcall(GuildOS.MySpecs.ArtPaint) end
 end
 
 function V:Go()
-    GuildOS.UI:OpenWindow("mychar")
-    if self.open and not self:IsOpen() then self.open() end
+    GuildOS.UI:OpenWindow("pets")
 end
 
 
@@ -706,9 +714,9 @@ function V:Strip(card, T, btn, gold, soft)
         b:SetScript("OnEnter", function() if b.id and GameTooltip then GameTooltip:SetOwner(b, "ANCHOR_TOP"); GameTooltip:SetText(P:Called(b.id), 1, 0.84, 0.47); GameTooltip:AddLine("Click to put it in front.", 1, 1, 1); GameTooltip:Show() end end)
         b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     end
-    s.b1 = btn(s, 140, 30, "ld_btn_gold", "My Pets", 15); s.b1:SetScript("OnClick", function() if V.open then V.open() end end)
+    s.b1 = btn(s, 140, 30, "ld_btn_gold", "My Pets", 15); s.b1:SetScript("OnClick", function() V:Go() end)
     s.b2 = btn(s, 140, 30, "ld_btn_gold", "Battle", 15); s.b2:SetScript("OnClick", function() B:AskWho() end)
-    s.pal:SetScript("OnClick", function() V.wave = V.st; if V.open and IsShiftKeyDown and IsShiftKeyDown() then V.open() end end)
+    s.pal:SetScript("OnClick", function() V.wave = V.st; if IsShiftKeyDown and IsShiftKeyDown() then V:Go() end end)
     s:SetScript("OnUpdate", function(_, el) V:StripTick(el) end)
     s:SetScript("OnHide", function() s.tex:SetTexture(nil); s.key = nil; for _, b in ipairs(s.cells) do b.face:SetTexture(nil) end end)
     s:SetScript("OnShow", function() V:PaintStrip() end)
