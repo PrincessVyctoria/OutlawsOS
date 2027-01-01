@@ -1,3 +1,7 @@
+## 3.11.01 (1 Jan 2027) — [Fix] The Winter Veil tab closes after January 7
+
+- **The Winter Veil tab goes away after Thursday, January 7.** It was the 15th. What you collected stays yours.
+
 ## 3.11.00 (1 Jan 2027) — [Feature] Something for your pets on the Shop's weekly shelf
 
 - **One to three pet things are on sale every week:** hats, auras, frames, entrances, home rooms and furniture, and now and then a battle item. They're 5% to 50% off, like the rest of the shelf.

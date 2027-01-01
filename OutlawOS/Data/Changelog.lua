@@ -5,7 +5,7 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "3.11.00",
+    version = "3.11.01",
     text = [[- New: pet things on sale in the Shop every week.
 - My Pets has its own tab, and higher-level pets are stronger. Restart WoW fully after updating.
 - New: pet battle items for 10 to 100 Marks (/petitems), and new effects, all painted.
