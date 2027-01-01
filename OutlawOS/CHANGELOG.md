@@ -1,3 +1,8 @@
+## 3.14.04 (1 Jan 2027) — [Bugfix] Discord raid sign-ups land in the right seat
+
+- **Changing roles on Discord:** when somebody leaves a seat and somebody else takes it, the game gives them that seat right away. Before, they could end up on standby.
+- **Off standby:** somebody Discord moves from standby into the raid is moved in the game too. What a raid leader sets in the game still stays.
+
 ## 3.14.03 (1 Jan 2027) — [Bugfix] The Great Heist, tidied up before it starts
 
 - **Door 2 stays open.** The Guard Hall said "Open" but its door had swung shut again.

@@ -32,6 +32,15 @@ function M:Seats(d, r)
     end
     local added, off, own = 0, 0, 0
     d.seen = d.seen or {}
+    -- Who leaves the seat they have in this same list: that seat is free for the others, whoever comes first in it.
+    local leaving = {}
+    for _, p in ipairs(r.signups) do
+        local m = type(p.n) == "string" and members[p.n:lower()]
+        local key = m and GuildOS:KeyOfRosterName(m[1])
+        local had = key and e.rsvps and e.rsvps[key]
+        if had and had.status == "yes" and math.min(tonumber(p.at) or 0, now) > (tonumber(had.by and had.q or had.ts) or 0)
+            and (p.s ~= "yes" or (not e.noRole and ROLE[p.r] ~= had.role)) then leaving[key] = true end
+    end
     for _, p in ipairs(r.signups) do
         local m = type(p.n) == "string" and members[p.n:lower()]
         local at = math.min(tonumber(p.at) or 0, now)
@@ -41,7 +50,11 @@ function M:Seats(d, r)
             -- how new the seat they have is: the reaction it came from, or when a leader set it
             local since = had and (had.by and had.status ~= "no" and had.q or had.ts) or 0
             if had and had.status == "no" and (d.seen[p.n] or ""):find("|no|", 1, true) then since = 0 end     -- we took them off ourselves, for Discord
+            -- The same reaction, but Discord moved them on or off standby since, and nobody touched the seat here: that counts as new.
+            local was = had and had.by and at == since and (d.seen[p.n] or ""):match("^[^|]*|([^|]*)|")
+            if was and was ~= p.s and was == had.status then since = at - 1 end
             d.seen[p.n] = mark
+            leaving[GuildOS:KeyOfRosterName(m[1])] = nil
             local role = not e.noRole and ROLE[p.r] or nil
             if had and not had.by and at <= (tonumber(had.ts) or 0) then own = own + 1      -- their own answer in OutlawOS is newer
             elseif had and at <= (tonumber(since) or 0) then      -- already in, or changed by a leader since
@@ -52,7 +65,7 @@ function M:Seats(d, r)
                 local kept = had and had.status == "yes" and had.role == role
                 if st == "yes" and not kept then
                     local taken = 0
-                    for _, x in pairs(e.rsvps or {}) do if x.status == "yes" and x.role == role then taken = taken + 1 end end
+                    for k, x in pairs(e.rsvps or {}) do if x.status == "yes" and x.role == role and not leaving[k] then taken = taken + 1 end end
                     if cal.IsLocked(e) or (role and e.slots and e.slots[role] and taken >= e.slots[role]) then st = "wait" end
                 end
                 if not (had and had.status == st and had.role == role) then
