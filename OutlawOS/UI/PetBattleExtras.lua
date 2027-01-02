@@ -173,7 +173,7 @@ function B:Emote(i, theirs)
     end
     local X = GuildOS.PetEmotes
     local pic = X and X.Key(i, X:SetOf(s, theirs)) or B.EMOTES[i][1]
-    b.tex.item = nil; B.Item(b.tex, pic, 88); if theirs then local c = GuildOS.PetArt.items[pic]; b.tex:SetTexCoord((c[2] + c[4]) / 512, c[2] / 512, c[3] / 512, (c[3] + c[5]) / 512) end
+    b.tex.item = nil; B.Item(b.tex, pic, pic == B.EMOTES[i][1] and 88 or 118); if theirs then local c = GuildOS.PetArt.items[pic]; b.tex:SetTexCoord((c[2] + c[4]) / 512, c[2] / 512, c[3] / 512, (c[3] + c[5]) / 512) end
     b.t = 0; b:SetAlpha(1); b:Show()
     if not theirs and f.bEmo and f.bEmo.Look then      -- dim while the next one has to wait
         local e = f.bEmo; e.rest = t; e.Look()

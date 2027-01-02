@@ -1,4 +1,5 @@
--- Modules/PetEggs.lua: pet eggs. A dungeon boss leaves one 3 times in 100, a raid boss 10 times in 100. The first egg in the
+-- Modules/PetEggs.lua: pet eggs. A dungeon boss leaves one 3 times in 100, a raid boss 10 times in 100, and every recruit of
+-- yours who is still in the guild after a week brings one (the Marks claim). The first egg in the
 -- nest warms up with every battle won and every boss beaten, and then it hatches into a pet with a trait and numbers of its own.
 local GuildOS = _G.GuildOS
 local P, S = GuildOS and GuildOS.Pets, GuildOS and GuildOS.PetSolo
@@ -12,7 +13,7 @@ local function say(m) if GuildOS.Print then GuildOS:Print(m) end end
 
 E.CHANCE = { party = 3, raid = 10 }
 E.NEST = 5
-E.KIND = { party = { "Dungeon Egg", need = 20 }, raid = { "Raid Egg", need = 30 } }
+E.KIND = { party = { "Dungeon Egg", need = 20 }, raid = { "Raid Egg", need = 30 }, recruit = { "Recruit Egg", need = 20 } }
 E.WARM = { win = 3, practice = 1, boss = 3 }
 E.PRACTICE_DAY = 10                                  -- from practice, in one day
 -- How often each group comes out, and who is in it. Festival, raid and secret pets are never in an egg.
@@ -20,6 +21,8 @@ E.POOL = {
     party = { { 50, { "coon", "duck", "dillo" } }, { 25, { "cat", "crow", "turtle" } }, { 25, { "fox", "owl", "hog" } } },
     raid = { { 30, { "coon", "duck", "dillo" } }, { 45, { "fox", "owl", "hog" } }, { 17, { "wolf", "gryphon", "drake", "toad", "whelp" } }, { 8, { "pup" } } },
 }
+
+E.POOL.recruit = E.POOL.party
 
 function E:DB()
     local d = P:DB()
@@ -40,9 +43,18 @@ function E:Add(kind)
     if not d or not E.KIND[kind] then return false end
     if #d.list >= E.NEST then say("You saw a " .. E.KIND[kind][1] .. ", but your nest is full. Hatch one on My Pets first."); return false end
     d.list[#d.list + 1] = { k = kind, at = now(), p = 0 }
-    say("You found a |cffffd070" .. E.KIND[kind][1] .. "|r! Win pet battles and beat bosses to hatch it. It waits on My Pets, under Eggs.")
+    say("You have a funny feeling you're being followed... You received a |cffffd070" .. E.KIND[kind][1] .. "|r! Win pet battles and beat bosses to hatch it. It waits on My Pets, under Eggs.")
     changed()
+    if E.onEgg then GuildOS:SafeCall(E.onEgg, kind) end      -- UI/EggNotice.lua
     return true
+end
+-- One egg for each recruit who stayed a week. n: how many there are so far. The first look only takes a note, so nobody gets a
+-- heap of eggs for the past; with a full nest the egg waits.
+function E:Recruits(n)
+    local d, own = self:DB(), P:DB()
+    if not d or P.Off() then return end
+    if not d.rec then d.rec = n; return end      -- it never goes down: the list may just not be all here yet
+    if n > d.rec and next(own.own or {}) and #d.list < E.NEST and self:Add("recruit") then d.rec = d.rec + 1 end
 end
 -- Warmth for the egg in front.
 function E:Warm(n)

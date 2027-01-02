@@ -64,7 +64,7 @@ function N:Build()
             local q = E:DB().list[i]
             if not GameTooltip then return end
             GameTooltip:SetOwner(c, "ANCHOR_TOP"); GameTooltip:SetText(q and E.KIND[q.k][1] or "Empty place", 1, 0.84, 0.47)
-            GameTooltip:AddLine(q and ((q.p or 0) .. " of " .. E:Need(q) .. " warmth. " .. (i == 1 and "You carry this one." or "Click to carry this one.")) or "Dungeon and raid bosses sometimes leave an egg.", 1, 1, 1, true); GameTooltip:Show()
+            GameTooltip:AddLine(q and ((q.p or 0) .. " of " .. E:Need(q) .. " warmth. " .. (i == 1 and "You carry this one." or "Click to carry this one.")) or "Dungeon and raid bosses sometimes leave an egg. So do recruits who stay.", 1, 1, 1, true); GameTooltip:Show()
         end)
         c:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     end

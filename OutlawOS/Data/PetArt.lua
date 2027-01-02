@@ -104,7 +104,7 @@ GuildOS.PetArt = {
 }
 
 
-GuildOS.PetArt.emo = {}      -- the emote sets that have a picture, Media\Pets\emo_<id> (UI/PetEmotes.lua)
+GuildOS.PetArt.emo = { fox = true, tavern = true, frost = true, dragon = true, bandit = true, ghost = true, royal = true, phoenix = true }      -- the emote sets that have a picture, Media\Pets\emo_<id> (UI/PetEmotes.lua)
 GuildOS.PetArt.items = {
     frames_founder = { "phoenixui", 0, 304, 206, 201 },
     ui_founder = { "phoenixui", 214, 304, 189, 200 },

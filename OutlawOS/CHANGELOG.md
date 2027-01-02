@@ -1,3 +1,11 @@
+## 3.15.00 (1 Jan 2027) — [New] Emote sets for pet battles, and eggs that follow you
+
+- **Eight emote sets:** foxes, tavern mugs, snowfolk, dragons, bandits, ghosts, toads and phoenix chicks, each with six poses of its own. Four cost Marks, four come with a pet achievement. Everybody in the battle sees the set you use.
+- **To change your set,** click the emote button in a battle and then the pencil, open it from Battle Items, or type `/petemotes`.
+- **A window for new eggs:** "You have a funny feeling you're being followed..." tells you which egg you received. In a fight it waits until the fight is over.
+- **Recruit Eggs:** every recruit of yours who is still in the guild after a week brings you an egg, from now on.
+- Restart WoW fully after updating, or the new pictures stay blank.
+
 ## 3.14.08 (1 Jan 2027) — [Improvement] A smaller download
 
 - **About 12 MB less to download,** with every picture, song and sound still in it. The pictures are packed better and look the same.

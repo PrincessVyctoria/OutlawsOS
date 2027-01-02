@@ -118,14 +118,17 @@ function P:CheckEarned()
     if not d then return end
     if not d.own.phoenix and next(d.own) and P.IsMatriarch() then self:Earned("phoenix") end      -- after her first pet, so that one can still be picked
     if not d.own.golem and count("raid|") >= P.RAIDS then self:Earned("golem") end
-    if not d.own.badger and count("rec|") >= 1 then self:Earned("badger") end
+    local M, E = GuildOS.Marks, GuildOS.PetEggs
+    local n = count("rec|")
+    if E and M and M.MyFam and M:MyFam() then E:Recruits(n) end
+    if not d.own.badger and n >= 1 then self:Earned("badger") end
 end
 -- What the collection says about a pet you do not have.
 function P:HowText(id)
     local kind = P.SPECIES[id][7]
     if P.Base(id) == "pup" then return "Hatches from raid eggs only. Raid bosses leave one 10% of the time." end
     if kind == "heist" then return "Loot from the Great Heist, January 2027: for jobs on ten days." end
-    if kind == "dungeon" then return "Hatches from eggs. Dungeon bosses leave one 3% of the time, raid bosses 10%." end
+    if kind == "dungeon" then return "Hatches from eggs. Dungeon bosses leave one 3% of the time, raid bosses 10%, and so does every recruit of yours who stays a week." end
     if kind == "festival" then
         local w, now_ = festNow()
         local M, name = GuildOS.Marks, nil

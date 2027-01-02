@@ -102,7 +102,7 @@ function E:Build()
         local cb = c:CreateTexture(nil, "BACKGROUND", nil, 3); cb:SetPoint("TOPLEFT", 2, -2); cb:SetPoint("BOTTOMRIGHT", -2, 2); cb:SetColorTexture(0.07, 0.11, 0.19, 1)
         c.name = txt(c, 18, GOLD); c.name:SetPoint("TOP", 0, -10); c.name:SetWidth(CW - 12); c.name:SetText(s[2])
         c.face = {}
-        for i = 1, 6 do local t = c:CreateTexture(nil, "ARTWORK"); c.face[i] = t; t:SetPoint("CENTER", c, "TOP", ((i - 1) % 3 - 1) * 62, -62 - math.floor((i - 1) / 3) * 54) end
+        for i = 1, 6 do local t = c:CreateTexture(nil, "ARTWORK"); c.face[i] = t; t:SetPoint("CENTER", c, "TOP", ((i - 1) % 3 - 1) * 62, -66 - math.floor((i - 1) / 3) * 55) end
         c.how = txt(c, 12, SOFT); c.how:SetPoint("BOTTOM", 0, 46); c.how:SetWidth(CW - 16)
         c.go = GuildOS.MarksPanel.mkBtn(c, "", 180, 32, "gold", 14); c.go:SetPoint("BOTTOM", 0, 9)
         c.go:SetScript("OnClick", function() E:Click(s) end)
@@ -123,7 +123,7 @@ function E:Paint()
     for _, c in ipairs(f.cards) do
         local s, mine, on = c.set, self:Mine(c.set[1]), c.set[1] == cur
         c.edge:SetColorTexture(on and 0.95 or 0.45, on and 0.74 or 0.36, on and 0.32 or 0.20, 1)
-        for i, t in ipairs(c.face) do B.Item(t, E.Key(i, s[1]), 52); t:SetAlpha(mine and 1 or 0.6) end
+        for i, t in ipairs(c.face) do B.Item(t, E.Key(i, s[1]), s[1] == "classic" and 52 or 57); t:SetAlpha(mine and 1 or 0.6) end
         local a = s[4] and So and So.ACH_BY[s[4]]
         local d = a and not mine and So:DB()
         c.how:SetText(a and not mine and (a[3] .. "  " .. math.min(a[4], d and a[5](d) or 0) .. " of " .. a[4]) or s[5])
