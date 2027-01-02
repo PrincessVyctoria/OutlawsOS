@@ -47,6 +47,8 @@ function I:Build()
     f.bal = txt(f, 16, GOLD, "LEFT"); f.bal:SetPoint("BOTTOMLEFT", 26, 20)
     f.msg = txt(f, 14, GREEN); f.msg:SetPoint("BOTTOM", 0, 22); f.msg:SetWidth(W - 480)
     f.x = GuildOS.MarksPanel.mkBtn(f, "Close", 120, 34, "dark", 14); f.x:SetPoint("BOTTOMRIGHT", -22, 14); f.x:SetScript("OnClick", function() f:Hide() end)
+    f.emo = GuildOS.MarksPanel.mkBtn(f, "Emote Sets", 120, 34, "dark", 14); f.emo:SetPoint("RIGHT", f.x, "LEFT", -8, 0)
+    f.emo:SetScript("OnClick", function() f:Hide(); GuildOS.PetEmotes:Open() end); f.emo:SetShown(GuildOS.PetEmotes and #GuildOS.PetEmotes:List() > 1 or false)
     f:Hide()
     if UISpecialFrames then table.insert(UISpecialFrames, "OutlawOSPetItems") end
 end

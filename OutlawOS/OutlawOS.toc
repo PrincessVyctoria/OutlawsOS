@@ -301,6 +301,7 @@ UI\PetEggs.lua
 UI\PetWardrobe.lua
 UI\PetSkills.lua
 UI\PetTalk.lua
+UI\PetEmotes.lua
 UI\PetCrowd.lua
 UI\PetReplay.lua
 UI\PetAdventures.lua

@@ -171,7 +171,9 @@ function B:Emote(i, theirs)
         b:SetSize(92, 92); b:SetPoint("CENTER", f.area, "TOPLEFT", theirs and 510 or 304, -140)
         b.tex = b:CreateTexture(nil, "ARTWORK"); b.tex:SetPoint("CENTER")
     end
-    B.Item(b.tex, B.EMOTES[i][1], 88); if theirs then local c = GuildOS.PetArt.items[B.EMOTES[i][1]]; b.tex:SetTexCoord((c[2] + c[4]) / 512, c[2] / 512, c[3] / 512, (c[3] + c[5]) / 512) end
+    local X = GuildOS.PetEmotes
+    local pic = X and X.Key(i, X:SetOf(s, theirs)) or B.EMOTES[i][1]
+    b.tex.item = nil; B.Item(b.tex, pic, 88); if theirs then local c = GuildOS.PetArt.items[pic]; b.tex:SetTexCoord((c[2] + c[4]) / 512, c[2] / 512, c[3] / 512, (c[3] + c[5]) / 512) end
     b.t = 0; b:SetAlpha(1); b:Show()
     if not theirs and f.bEmo and f.bEmo.Look then      -- dim while the next one has to wait
         local e = f.bEmo; e.rest = t; e.Look()
@@ -230,23 +232,32 @@ function B:Extras(f)
     e:SetScript("OnLeave", function() e.over = nil; e.Look(); if GameTooltip then GameTooltip:Hide() end end)
     e:SetScript("OnMouseDown", function() e.Look(true) end); e:SetScript("OnMouseUp", function() e.Look() end)
     e:SetScript("OnHide", function() e.over = nil; if f.emo then for _, b in ipairs(f.emo) do b:Hide() end end end)
+    -- the row: my six emotes, and the way to the other sets
+    local function open() return f.emo and f.emo[1] and f.emo[1]:IsShown() end
+    function e.Fill()
+        local X, on = GuildOS.PetEmotes, open()
+        for i, b in ipairs(f.emo or {}) do
+            B.Item(b.ring, on and "ui_ci_plain" or nil, 54)
+            B.Item(b.tex, on and (i > #B.EMOTES and "ui_i_pencil" or X and X.Key(i, X:Current()) or B.EMOTES[i][1]) or nil, i > #B.EMOTES and 24 or 42)
+        end
+    end
     e:SetScript("OnClick", function()
         f.emo = f.emo or {}
-        local show = not (f.emo[1] and f.emo[1]:IsShown())
-        for i, t in ipairs(B.EMOTES) do
-            local b = f.emo[i]
+        local X, show = GuildOS.PetEmotes, not open()
+        for i = 1, #B.EMOTES + (X and #X:List() > 1 and 1 or 0) do
+            local b, t = f.emo[i], B.EMOTES[i]
             if not b then
                 b = CreateFrame("Button", nil, f.hud); f.emo[i] = b
                 b:SetSize(52, 52); b:SetPoint("LEFT", e, "RIGHT", 8 + (i - 1) * 56, 0)
                 b.ring = b:CreateTexture(nil, "BACKGROUND", nil, 3); b.ring:SetPoint("CENTER")
                 b.tex = b:CreateTexture(nil, "ARTWORK"); b.tex:SetPoint("CENTER")
-                b:SetScript("OnClick", function() B:Emote(i) end)
-                b:SetScript("OnEnter", function() B.Item(b.ring, "ui_ci_gold", 54); if GameTooltip then GameTooltip:SetOwner(b, "ANCHOR_TOP"); GameTooltip:SetText(t[2]); GameTooltip:Show() end end)
+                b:SetScript("OnClick", function() if t then B:Emote(i) else X:Open() end end)
+                b:SetScript("OnEnter", function() B.Item(b.ring, "ui_ci_gold", 54); if GameTooltip then GameTooltip:SetOwner(b, "ANCHOR_TOP"); GameTooltip:SetText(t and t[2] or "Change your emote set"); GameTooltip:Show() end end)
                 b:SetScript("OnLeave", function() B.Item(b.ring, "ui_ci_plain", 54); if GameTooltip then GameTooltip:Hide() end end)
             end
-            B.Item(b.ring, show and "ui_ci_plain" or nil, 54); B.Item(b.tex, show and t[1] or nil, 40)
             b:SetShown(show)
         end
+        e.Fill()
     end)
     e.Look()
     for i, m in ipairs(P.MOVES) do local b = f.moves[m]; b.key = label(b, 12, { 0.36, 0.22, 0.06 }, "LEFT"); b.key:SetPoint("TOPLEFT", 14, -6); b.key:SetText(i); b.key:SetShadowOffset(0, 0) end
