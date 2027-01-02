@@ -1,3 +1,7 @@
+## 3.14.07 (1 Jan 2027) — [Bugfix] Guild sync can no longer be switched off
+
+- **Missing raids, events or news?** The Comm System switch under Settings, Modules stopped OutlawOS from hearing the guild, without any warning. Guild sync is always on now, and it comes back by itself for anybody who had it off.
+
 ## 3.14.06 (1 Jan 2027) — [Improvement] A fox on the emote button
 
 - **The emote button** in pet battles has its own painted picture: a winking fox. Restart WoW fully after updating to see it.

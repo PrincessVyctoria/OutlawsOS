@@ -269,5 +269,8 @@ background("raidHUD",           L["Raid CD Tracker"],    L["Floating tracker for
 background("trialTracker",      L["Trial Tracker"],      L["Track trial member progress (officer)"], true)
 background("officerNotes",      L["Officer Notes"],      L["Private notes on guild members (officer)"], true)
 background("commSystem",        L["Comm System"],        L["Sync member data between addon users"])
+-- Always on (3.14.07): with it off OutlawOS still sent, but heard nothing from the guild: no events, no raids, no news. Who had it off
+-- gets it back; it has no switch in Settings any more.
+UI:GetFeature("commSystem").core = true
 -- WoW: Forever only: on by default since issue #289 (was off until tested, #232).
 background("founding",          L["Founding"],           L["The guild's founding and its founding members"], nil, false, false)
