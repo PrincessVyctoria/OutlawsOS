@@ -1,3 +1,9 @@
+## 3.16.00 (1 Jan 2027) — [New] Play from the Outlaws app
+
+- **The Outlaws app can do things now:** buy from your Shop, buy and open crates, pet, feed and rename your pets, pick a companion, and play the Great Heist's mini-game of the day. Your own game does it with the usual checks and tells you in chat. Nobody else's game can spend your Marks.
+- **Pet battles in the app** count as practice, within the same daily limit as practice here.
+- It happens while you are online with this version, once an officer's game has passed it on.
+
 ## 3.15.00 (1 Jan 2027) — [New] Emote sets for pet battles, and eggs that follow you
 
 - **Eight emote sets:** foxes, tavern mugs, snowfolk, dragons, bandits, ghosts, toads and phoenix chicks, each with six poses of its own. Four cost Marks, four come with a pet achievement. Everybody in the battle sees the set you use.

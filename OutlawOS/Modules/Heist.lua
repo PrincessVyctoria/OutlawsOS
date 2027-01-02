@@ -466,6 +466,27 @@ function H:Note(ev, n)
     end
 end
 
+-- The mini-game was won on the phone at that time (Modules/AppLink.lua): it counts for that day, like one won here, once.
+function H:PhoneGame(at)
+    local p, d = self:Mine(), self:Day(min(tonumber(at) or self:Now(), self:Now()))
+    if not p.r then return false, "Pick your role first." end
+    if not self:Open() then return false, self:Closed() and "The heist is over." or "The heist starts Jan 4." end
+    if not d then return false, "There was no job that day." end
+    local val = p.d[d] or 0
+    if val % 2 == 1 then return false, "That day's mini-game is done already." end
+    touch(function(q) q.d[d] = val + 1 end)
+    self:Check()
+    return true, "Your mini-game counts: +" .. self:JobPts(1, d) .. " for the vault."
+end
+function H:CollectAll()
+    local got, why = {}, nil
+    for _, i in ipairs({ 1, 2, 3, 4, 5, 6, "d3", "d5", "d10", "cut" }) do
+        if not self:Got(i) and self:MayCollect(i) then local ok, t = self:Collect(i); if ok then got[#got + 1] = t else why = t end end
+    end
+    if #got == 0 then return false, why or "Nothing to collect right now." end
+    return true, table.concat(got, " ")
+end
+
 ----------------------------------------------------------------------
 -- Crews. A crew is the key of whoever started it; the first four to join are in it.
 ----------------------------------------------------------------------

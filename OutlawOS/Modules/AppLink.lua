@@ -8,6 +8,10 @@
 --         Each action has an id and is done once, however often or through however many officers it comes in.
 --   Back  OutlawOSExport.app.receipts: what became of each.
 --
+-- What a member does in the app happens in that member's own game (3.16.00): nobody's Marks are ever spent by another game. So
+-- the officer's game passes it on to the guild (domain "petbox", act "act") while that member is on, the member's game does it
+-- with the same checks as a click in the Shop, and says what became of it ("rcpt"), which the officers' games note down.
+--
 -- Everybody's pets: the game only shares the few a member shows. So each client tells the guild its whole box of pets when it
 -- changed, and officers' games keep them (domain "petbox"). Nobody else stores any of it.
 ----------------------------------------------------------------------
@@ -144,7 +148,9 @@ local function waiting(M, f)
     local ok, a = pcall(M.CrateInbox, M)
     local ok2, b = pcall(M.PetInbox, M)
     M.MyFam = real
-    return ok and #a or 0, ok2 and #b or 0
+    local by
+    for _, g in ipairs(ok and a or {}) do by = by or {}; local k = "t" .. tostring(g.tier); by[k] = (by[k] or 0) + 1 end
+    return ok and #a or 0, ok2 and #b or 0, by
 end
 function AL:People()
     local M, s, N = GuildOS.Marks, store(), GuildOS.PetNews
@@ -152,8 +158,8 @@ function AL:People()
     for f, a in pairs(A.fam) do
         local m = type(f) == "string" and f ~= "" and M:Member(f)
         if m and m.name and not hidden(m.name) then
-            local c, pc = waiting(M, f)
-            local p = { key = f, name = m.name, bal = M:Balance(f) or 0, shards = max(0, (a.shards or 0) - (a.shardSpent or 0)), crates = c > 0 and c or nil, petCrates = pc > 0 and pc or nil, opened = a.crates and #a.crates > 0 and #a.crates or nil }
+            local c, pc, by = waiting(M, f)
+            local p = { key = f, name = m.name, bal = M:Balance(f) or 0, shards = max(0, (a.shards or 0) - (a.shardSpent or 0)), crates = c > 0 and c or nil, cratesBy = by, petCrates = pc > 0 and pc or nil, opened = a.crates and #a.crates > 0 and #a.crates or nil }
             local box = s and s.boxes and s.boxes[f]
             if box then p.pets, p.petsAt = box.l, box.at
             elseif N then      -- not heard yet: the ones they show
@@ -180,6 +186,8 @@ function AL:Festival()
         local h = H:Public()
         h.doors = {}
         for i, D in ipairs(H.DOORS) do h.doors[i] = { name = D.name, gift = D.gift, open = H:DoorOpen(i) or nil } end
+        h.roles = {}
+        for i, R in ipairs(H.ROLES) do h.roles[i] = { name = R.name, what = text(R.text, 120), game = text(R.game, 60) } end
         h.label, h.from_, h.big, h.ends, h.last = H.label, H.SHOW_FROM, H.FINALE_AT, H.CLOSE_AT, H.SHOW_UNTIL
         h.best = {}
         for _, c in ipairs(H:TopCrews(5)) do local w = {}; for _, k in ipairs(c.who) do local n = H:Called(k); if not hidden(n) then w[#w + 1] = n end end h.best[#h.best + 1] = { name = c.name, pts = c.pts, who = w } end
@@ -216,9 +224,145 @@ end
 -- What comes in. Each kind of action has one function: it gets the action and gives back "done" or "refused" and a line for the
 -- member. A kind this version does not know is left alone: a newer one will take it.
 ----------------------------------------------------------------------
+-- own: only the member's own game may do it. It gives nil while that game is still loading.
+local function best(box, kind, name)      -- the pet somebody means: kind and name, or else the strongest of that kind
+    local P, hit, top = GuildOS.Pets, nil, -1
+    for id, o in pairs(box) do
+        if type(o) == "table" and P.Base(id) == kind then
+            if name and P.CleanName(o.n) == name then return id end
+            if not name or not o.n then local x = tonumber(o.x) or 0; if x > top or (x == top and id < hit) then hit, top = id, x end end
+        end
+    end
+    return hit
+end
 AL.KINDS = {
     -- A test of the whole way round: the app says hello, the game hears it, the app is told.
-    hello = function(a) GuildOS:Print("|cffffd070The Outlaws app says hello|r, from " .. a.who .. "."); return "done", "The game heard you." end,
+    hello = { fn = function(a) GuildOS:Print("|cffffd070The Outlaws app says hello|r, from " .. a.who .. "."); return "done", "The game heard you." end },
+    -- { id, kind = petitem|petwear|style|keepsake, price }: never for more than the member saw
+    shop_buy = { own = true, fn = function(a)
+        local M, id, kind, seen = GuildOS.Marks, text(a.args.id, 60), a.args.kind, tonumber(a.args.price)
+        if not (id and seen) then return "refused", "The app did not say what to buy." end
+        local price
+        for _, q in ipairs(M:MyRotation()) do if q.id == id then price = q.price end end
+        local L = M:Limited()
+        if L and L.id == id then price = L.price end
+        if not price then return "refused", "That one is not on your shelf any more. Nothing was paid." end
+        if price > seen then return "refused", "It costs " .. price .. " Marks now. Nothing was paid." end
+        local item = id:match("^item:(.+)$")
+        local P, ok, why, name = GuildOS.Pets, nil, nil, nil
+        if kind == "petitem" and item then local w = P.ITEM_BY[item]; name = w and w[2]; ok, why = M:BuyPetItem(item)
+        elseif kind == "petwear" then local w = P.WEAR_BY[id]; name = w and w.name; ok, why = M:BuyPetWear(id)
+        elseif kind == "style" then ok, why = M:BuyShelfOpt(id); name = ok and why
+        elseif kind == "keepsake" then ok, why = M:BuyKeepsake(id); name = ok and why
+        else return "refused", "This OutlawOS does not know that." end
+        if not ok then return "refused", tostring(why or "That did not work.") end
+        if M.onChange then pcall(M.onChange) end
+        return "done", "You bought " .. tostring(name or "it") .. " for " .. price .. " Marks."
+    end },
+    -- { tier = 1 to 7, gift = true } opens one that waits, { tier, price } buys one
+    crate_open = { own = true, fn = function(a)
+        local M, tier, gift, seen = GuildOS.Marks, tonumber(a.args.tier), a.args.gift == true, tonumber(a.args.price)
+        if tier == 7 then
+            local P, key = GuildOS.Pets, nil
+            if gift then
+                local g = M:PetInbox()[1]
+                if not g then return "refused", "No Pet Crate is waiting for you any more." end
+                key = g.key
+            elseif not seen or P.CRATE.price > seen then return "refused", "It costs " .. P.CRATE.price .. " Marks now. Nothing was paid." end
+            local got, why = M:BuyPetCrate(nil, key)
+            if not got then return "refused", tostring(why or "That did not work.") end
+            local l, n = {}, {}
+            if got.pet then l[1] = "a new pet, " .. P.NameOf(got.pet, 1) end
+            for _, t in ipairs(type(got.treats) == "table" and got.treats or {}) do if P.TREAT_NAME[t] then n[t] = (n[t] or 0) + 1 end end
+            for _, t in ipairs(P.TREATS) do if n[t] then l[#l + 1] = n[t] .. " " .. P.TREAT_NAME[t] end end
+            local w = (got.dye and P.WEAR_BY["c:" .. got.dye]) or (got.look and P.WEAR_BY[got.look])
+            if w and w.name then l[#l + 1] = w.name end
+            return "done", "In your Pet Crate: " .. (#l > 0 and table.concat(l, ", ") or "a surprise. Look on My Pets") .. "."
+        end
+        local cr = tier and M.CRATES[tier]
+        if not cr then return "refused", "The app did not say which crate." end
+        local ok, name, prize, gold
+        if gift then
+            local key
+            for _, g in ipairs(M:CrateInbox()) do if g.tier == tier then key = g.key break end end
+            if not key then return "refused", "No " .. cr.name .. " is waiting for you any more." end
+            ok, name, prize, gold = M:OpenGift(key)
+        else
+            if not seen or cr.price > seen then return "refused", "It costs " .. cr.price .. " Marks now. Nothing was paid." end
+            ok, name, prize, gold = M:BuyCrate(tier)
+        end
+        if not ok then return "refused", tostring(name or "That did not work.") end
+        if M.onChange then pcall(M.onChange) end
+        local rar = prize and M:PrizeRarity(prize)
+        return "done", "In your " .. cr.name .. ": " .. tostring(name) .. (rar and " (" .. rar .. ")" or "") .. (gold and ", and gold" or "") .. "."
+    end },
+    -- { act = stroke|feed|pal|name, kind, name, to }
+    pet_care = { own = true, fn = function(a)
+        local P = GuildOS.Pets
+        local d = P and P:DB()
+        if not d or not next(d.own) then return "refused", "You have no pets yet. Pick your first in game with /pets." end
+        local id = type(a.args.kind) == "string" and best(d.own, a.args.kind, P.CleanName(a.args.name))
+        if not id then return "refused", "The game did not find that pet." end
+        local act, out = a.args.act, nil
+        if act == "stroke" then
+            local n, treat = P:Stroke(id)
+            if (n or 0) == 0 then return "refused", P:Called(id) .. " was petted today already. Come back tomorrow!" end
+            out = P:Called(id) .. " loved that." .. (treat and " It found a " .. P.TREAT_NAME[treat] .. " for you." or "")
+        elseif act == "feed" then
+            local have, t = P:Treats(), nil
+            local fav = P.FAV[id]
+            if fav and (have[fav] or 0) > 0 then t = fav else for _, k in ipairs(P.TREATS) do if (have[k] or 0) > 0 and (not t or have[k] > have[t]) then t = k end end end
+            if not t then return "refused", "You have no treats. Pet Crates have some inside." end
+            local n, like = P:Feed(id, t)
+            if not n then return "refused", tostring(like) end
+            out = P:Called(id) .. " ate a " .. P.TREAT_NAME[t] .. (like and ", its favorite!" or ".")
+        elseif act == "pal" then
+            d.pal = id
+            out = P:Called(id) .. " is your companion now."
+        elseif act == "name" then
+            local n = P.CleanName(a.args.to)
+            if not n then return "refused", "That name does not work. Letters and spaces, up to 24." end
+            d.own[id].n = n
+            out = "Your pet is called " .. n .. " now."
+        else return "refused", "This OutlawOS does not know that." end
+        if GuildOS.PetsPage and GuildOS.PetsPage.IsOpen and GuildOS.PetsPage:IsOpen() then GuildOS.PetsPage:Paint() end
+        if GuildOS.PetPal and GuildOS.PetPal.Refresh then pcall(GuildOS.PetPal.Refresh, GuildOS.PetPal) end
+        if GuildOS.PetNews and GuildOS.PetNews.Changed then pcall(GuildOS.PetNews.Changed, GuildOS.PetNews) end
+        return "done", out
+    end },
+    -- { role = 1 to 4 }: my part in the Great Heist
+    fest_role = { own = true, fn = function(a)
+        local H, n = GuildOS.Heist, tonumber(a.args.role)
+        if not (H and H.SetRole and n and H.ROLES[n]) then return "refused", "No festival is on." end
+        local ok, why = H:SetRole(n)
+        if not ok then return "refused", tostring(why or "That did not work.") end
+        return "done", "You are the " .. H.ROLES[n].name .. ". Your jobs for today are in game too: type /heist."
+    end },
+    -- the day's mini-game, won on the phone. { role }: whoever changed roles since plays the new one
+    fest_game = { own = true, fn = function(a)
+        local H = GuildOS.Heist
+        if not (H and H.PhoneGame) then return "refused", "No festival is on." end
+        if tonumber(a.args.role) ~= H:Mine().r then return "refused", "That was another role's mini-game." end
+        local ok, why = H:PhoneGame(a.at)
+        return ok and "done" or "refused", why
+    end },
+    -- everything that is open to me: doors, days, my cut
+    fest_collect = { own = true, fn = function()
+        local H = GuildOS.Heist
+        if not (H and H.CollectAll) then return "refused", "No festival is on." end
+        local ok, why = H:CollectAll()
+        return ok and "done" or "refused", why
+    end },
+    -- a battle against the computer on the phone: { kind, name, won, skill }. It counts as practice, with the day's limit of practice.
+    pet_battle = { own = true, fn = function(a)
+        local P = GuildOS.Pets
+        local d = P and P:DB()
+        local id = d and type(a.args.kind) == "string" and best(d.own, a.args.kind, P.CleanName(a.args.name))
+        if not id then return "refused", "The game did not find that pet." end
+        local n, before, lv = P:Learn(id, a.args.won == true, true, ({ easy = 0.6, normal = 1, hard = 1.5 })[a.args.skill] or 1)
+        if (n or 0) <= 0 then return "refused", P:Called(id) .. " has practiced enough for today." end
+        return "done", P:Called(id) .. " learned " .. n .. " experience." .. (lv > before and " It is level " .. lv .. " now!" or "")
+    end },
 }
 function AL:Receipts()
     local s, out = store(), {}
@@ -226,34 +370,103 @@ function AL:Receipts()
     table.sort(out, function(a, b) return a.at < b.at end)
     return #out > 0 and out or nil
 end
+local function good(a) return type(a) == "table" and type(a.id) == "string" and a.id:match("^[%w%-]+$") and #a.id <= 40 and type(a.who) == "string" and #a.who <= 48 and type(a.kind) == "string" end
+local function mine() local M = GuildOS.Marks; return M and M.MyFam and M:MyFam() or nil end
+-- Does one action here, once. Returns how it went, or nil when this game cannot do it (now).
+function AL:Run(a)
+    local s, K = store(), self.KINDS[a.kind]
+    if not (s and K) or s.done[a.id] then return nil end
+    local act = { id = a.id, who = text(a.who, 48) or "?", fam = famOf(a.who), kind = a.kind, args = type(a.args) == "table" and a.args or {}, at = tonumber(a.at) or now() }
+    if K.own and (not act.fam or act.fam ~= mine()) then return nil end
+    s.done[a.id] = now()      -- first: an error must not make it happen twice
+    local ok, st, line = pcall(K.fn, act)
+    if not ok then if GuildOS.RecordError then GuildOS:RecordError("app action " .. a.kind .. ": " .. tostring(st)) end st, line = "refused", "Something went wrong in the game." end
+    st, line = st == "done" and "done" or "refused", text(line, 200)
+    if K.own and line then GuildOS:Print("|cffffd070From your Outlaws app:|r " .. line) end
+    local q = { id = a.id, st = st, text = line, at = now() }
+    if K.own then s.mineR = s.mineR or {}; s.mineR[a.id] = q end      -- for whoever asks again: the first answer can get lost
+    return q
+end
+function AL:Note(q) local s = store(); if s and q and not (s.receipts[q.id] and s.receipts[q.id].st == "done") then s.receipts[q.id] = { st = q.st, text = q.text, at = q.at or now() } end end
 function AL:Take()
     local box, s = _G.OutlawOSAppInbox, store()
     if type(box) ~= "table" or box.v ~= self.V or type(box.actions) ~= "table" or not s then return 0 end
     if not officer() then return 0 end
+    if not mine() then return 0, true end      -- my own Marks are still loading: look again in a while
     local t, n = now(), 0
     for id, at in pairs(s.done) do if t - at > 60 * DAY then s.done[id] = nil end end
-    for id, r in pairs(s.receipts) do if t - r.at > 14 * DAY then s.receipts[id] = nil end end
+    for id, q in pairs(s.receipts) do if t - q.at > 14 * DAY then s.receipts[id] = nil end end
+    self.relay = {}
     for i = 1, min(#box.actions, 200) do
         local a = box.actions[i]
-        if type(a) == "table" and type(a.id) == "string" and a.id:match("^[%w%-]+$") and #a.id <= 40 and type(a.who) == "string" and #a.who <= 48 and type(a.kind) == "string" and not s.done[a.id] then
-            local fn = self.KINDS[a.kind]
-            if fn then
-                local act = { id = a.id, who = text(a.who, 48) or "?", fam = famOf(a.who), kind = a.kind, args = type(a.args) == "table" and a.args or {}, at = tonumber(a.at) or t }
-                s.done[a.id] = t      -- first: an error must not make it happen twice
-                local ok, st, line = pcall(fn, act)
-                if not ok then if GuildOS.RecordError then GuildOS:RecordError("app action " .. a.kind .. ": " .. tostring(st)) end st, line = "refused", "Something went wrong in the game. Nothing was taken." end
-                s.receipts[a.id] = { st = st == "done" and "done" or "refused", text = text(line, 120), at = t }
-                n = n + 1
+        if good(a) and not s.done[a.id] and not s.receipts[a.id] then
+            local K = self.KINDS[a.kind]
+            if K then
+                local q = self:Run(a)
+                if q then self:Note(q); n = n + 1
+                elseif K.own and famOf(a.who) then self.relay[#self.relay + 1] = a end      -- for somebody else's game
             end
         end
     end
+    self:Relay()
     return n
+end
+-- Passes on what is for others, while somebody of that family is on.
+local function online(f)
+    local R = GuildOS:RosterSnapshot()
+    for i = 1, R.n do local m = R.rows[i]; if m and m.online and famOf(m.name) == f then return true end end
+    return false
+end
+function AL:Relay()
+    local S, out, here = GuildOS.SyncService, {}, {}
+    if not (S and self.relay and self.relay[1] and officer()) then return 0 end
+    for _, a in ipairs(self.relay) do
+        local f = famOf(a.who)
+        if here[f] == nil then here[f] = online(f) end
+        if here[f] and #out < 15 and now() - (a.told or 0) > 240 then a.told = now(); out[#out + 1] = { id = a.id, who = a.who, kind = a.kind, args = a.args, at = a.at } end
+    end
+    if #out > 0 then S:Publish("petbox", "act", { l = out }) end
+    return #out
+end
+function AL:HearAct(env, sender)
+    local d = env.data
+    if env.act == "act" and officer(sender) and type(d.l) == "table" then
+        local out = {}
+        for i = 1, min(#d.l, 15) do
+            local a = d.l[i]
+            if good(a) and self.KINDS[a.kind] and self.KINDS[a.kind].own and mine() and famOf(a.who) == mine() then
+                local s = store()
+                out[#out + 1] = s and s.mineR and s.mineR[a.id] or self:Run(a)
+            end
+        end
+        if #out > 0 then GuildOS.SyncService:Publish("petbox", "rcpt", { r = out }) end
+    elseif env.act == "rcpt" and type(d.r) == "table" then
+        local s, f = store(), famOf(sender)
+        for i = 1, min(#d.r, 15) do
+            local q = d.r[i]
+            if type(q) == "table" and type(q.id) == "string" and q.id:match("^[%w%-]+$") and #q.id <= 40 and (q.st == "done" or q.st == "refused") then
+                if f and f == mine() and s then s.done[q.id] = s.done[q.id] or now() end      -- another computer of mine did it
+                if officer() then
+                    for j = #(self.relay or {}), 1, -1 do
+                        local a = self.relay[j]
+                        if a.id == q.id and famOf(a.who) == f then self:Note({ id = q.id, st = q.st, text = text(q.text, 200), at = now() }); table.remove(self.relay, j) end
+                    end
+                end
+            end
+        end
+    end
 end
 
 function AL:Initialize()
     local S = GuildOS.SyncService
-    if S then S.GUILD_ONLY_DOMAINS.petbox = true; S:On("petbox", function(env, sender) AL:Hear(env, sender) end) end
-    after(30, function() GuildOS:SafeCall(function() AL:Take() end) end)
+    if S then S.GUILD_ONLY_DOMAINS.petbox = true; S:On("petbox", function(env, sender)
+        if (env.act == "act" or env.act == "rcpt") and type(env.data) == "table" then AL:HearAct(env, sender) else AL:Hear(env, sender) end
+    end) end
+    local tries = 0
+    local function take() tries = tries + 1; GuildOS:SafeCall(function() local _, wait = AL:Take(); if wait and tries < 20 then after(15, take) end end) end
+    after(30, take)
+    GuildOS.Compat.NewIdleTicker(300, function() GuildOS:SafeCall(function() AL:Relay() end) end)
+    after(60, function() local s = store(); for id, q in pairs(s and s.mineR or {}) do if now() - (q.at or 0) > 21 * DAY then s.mineR[id] = nil end end end)
     after(70 + math.random() * 120, function() GuildOS:SafeCall(function() AL:SendBox() end) end)
     after(45 + math.random() * 20, function() GuildOS:SafeCall(function()
         local s = store()
