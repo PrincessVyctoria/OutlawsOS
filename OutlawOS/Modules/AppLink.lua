@@ -226,10 +226,29 @@ function AL:Kinds()
     for id, sp in pairs(P.SPECIES) do out[id] = { n = sp[2], t = sp[1], r = sp[7], hp = sp[3], pow = sp[4], grd = sp[5], spd = sp[6], s = P.SPECIAL and P.SPECIAL[id] } end
     return out
 end
+-- What is on, and what comes in the next weeks: { key, name, from, to, what, cmd }
+function AL:Festivals()
+    local G, M, t, out = GuildOS, GuildOS.Marks, now(), {}
+    local function add(key, name, from, to, what, cmd) if from and to and t < to and from < t + 45 * DAY then out[#out + 1] = { key = key, name = name, from = from, to = to, what = what, cmd = cmd } end end
+    local N, W, V, L, H = G.NewYear, G.WinterVeil, G.LoveIsInTheAir, G.LunarNewYear, G.Heist
+    if N and N.SHOW_FROM then add("newyear", "New Year at the Hideout", N.SHOW_FROM, N.CLOSE_AT, "Resolutions, daily games and the midnight countdown.", "/newyear") end
+    for _, w in ipairs(M and M.FEST_CRATES or {}) do
+        if w.key == "wv26" then add("veil", "Winter Veil", W and W.SHOW_FROM or w.from, w.to, "The Winter Veil crate is on sale, and everybody gets three free.", "/veil")
+        elseif not w.key:match("^lv") and not w.key:match("^ln") then add(w.key, w.name, w.from, w.to, "A festival crate of its own, and three free ones for everybody.") end
+    end
+    if H and H.SHOW_FROM then add("heist", H.label or "The Great Heist", H.SHOW_FROM, H.CLOSE_AT, "Pick a role and rob the Frozen Vault together.", "/heist") end
+    if V and V.SHOW_FROM then add("love", "Love is in the Air", V.SHOW_FROM, V.SHOW_UNTIL, "Send valentines to your guildmates.", "/valentine") end
+    if L and L.SHOW_FROM then add("lunar", "Lunar New Year", L.SHOW_FROM, L.SHOW_UNTIL, "Red envelopes, lantern wishes and a fortune a day.", "/lunar") end
+    table.sort(out, function(a, b) if a.from ~= b.from then return a.from < b.from end return a.key < b.key end)
+    return out
+end
 function AL:Festival()
     local H, out = GuildOS.Heist, {}
-    if H and H.Public and H:Visible() and not H.demo then
-        local h = H:Public()
+    local l = self:Festivals()
+    if #l > 0 then out.list = l end
+    local soon = H and H.SHOW_FROM and now() < H.SHOW_FROM and now() > H.SHOW_FROM - 14 * DAY      -- the app shows it, and its games to try
+    if H and H.Public and (H:Visible() or soon) and not H.demo then
+        local h = soon and { door = 1, pts = 0, from = 0, goal = H.DOORS[1].goal, n = 0, crews = 0 } or H:Public()
         h.doors = {}
         for i, D in ipairs(H.DOORS) do h.doors[i] = { name = D.name, gift = D.gift, open = H:DoorOpen(i) or nil } end
         h.roles = {}
@@ -394,6 +413,21 @@ AL.KINDS = {
         if GuildOS.PetPal and GuildOS.PetPal.Refresh then pcall(GuildOS.PetPal.Refresh, GuildOS.PetPal) end
         if GuildOS.PetNews and GuildOS.PetNews.Changed then pcall(GuildOS.PetNews.Changed, GuildOS.PetNews) end
         return "done", out
+    end },
+    -- { ev, s = yes|maybe|no, role }: an answer on the calendar. Like one from Discord: any officer's game enters it, and the newest
+    -- answer counts, wherever it was given (Modules/DiscordRaids.lua, Seats).
+    rsvp = { fn = function(a)
+        local Cal, D, id, s = GuildOS.Calendar, GuildOS.DiscordRaids, text(a.args.ev, 64), a.args.s
+        local e = id and Cal and Cal:GetEvents()[id]
+        if not (e and D and D.Seats) or e.canceled then return "refused", "That event is not on the calendar any more." end
+        if (tonumber(e.when) or 0) < now() - 3600 then return "refused", "That event is over." end
+        local role = ({ TANK = "T", HEALER = "H" })[a.args.role] or "D"
+        D:Seats({ ev = id, seen = {} }, { signups = { { n = a.who, r = role, s = s == "yes" and "yes" or s == "maybe" and "wait" or "no", at = a.at } } })
+        local r
+        for _, x in pairs(e.rsvps or {}) do if type(x) == "table" and x.name and x.name:lower() == a.who:lower() then r = x end end
+        local title = text(e.title, 60) or "the event"
+        if not r then if s == "no" then return "done", "You're not down for " .. title .. "." end return "refused", "The game did not find you on the roster." end
+        return "done", (r.status == "yes" and "You're going to " or r.status == "wait" and "You're on standby for " or "You're not coming to ") .. title .. "."
     end },
     -- { role = 1 to 4 }: my part in the Great Heist
     fest_role = { own = true, fn = function(a)

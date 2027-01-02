@@ -1,3 +1,8 @@
+## 3.17.01 (2 Jan 2027) — [New] Sign-ups and festivals in the Outlaws app
+
+- **The app shows who is coming** to each event, with roles and standby, and an answer given in the app now lands on the calendar and on Discord too.
+- **Every festival that is on or coming** shows in the app.
+
 ## 3.17.00 (2 Jan 2027) — [New] Crates that open on your phone
 
 - **Crates open right there in the Outlaws app,** with the same odds as in game. Your game adds exactly that prize the next time you are in it, and takes the Marks then.

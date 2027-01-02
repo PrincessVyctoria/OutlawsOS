@@ -154,12 +154,24 @@ function OE:Calendar()
             for _, r in pairs(type(e.rsvps) == "table" and e.rsvps or {}) do
                 if type(r) == "table" and r.status == "yes" then going = going + 1 end
             end
+            -- Who it is, for the app's members only (3.17.01): { k = key, n = name, c = class, r = role, s = yes|wait|no, t = when }
+            local who
+            if self:Sharing() then
+                who = {}
+                for k, r in pairs(type(e.rsvps) == "table" and e.rsvps or {}) do
+                    local n = type(r) == "table" and shortOf(r.name) or (type(k) == "string" and shortOf(k)) or nil
+                    if type(r) == "table" and type(k) == "string" and n and #who < 80 and not self:Hidden(n) then
+                        who[#who + 1] = { k = k, n = str(n, 48), c = str(r.class, 16), r = str(r.role, 8), s = r.status == "yes" and "yes" or r.status == "wait" and "wait" or "no", t = int(r.ts) }
+                    end
+                end
+                table.sort(who, function(a, b) return a.k < b.k end)
+            end
             out[#out + 1] = {
                 id = tostring(id), title = str(e.title, 100) or "Event", start = math.floor(when),
                 kind = str(e.kind, 12) or "OTHER", size = tonumber(e.size), note = str(e.note, 1000),
                 location = str(e.location, 100), author = str(e.author, 48), level = str(tostring(e.level or ""), 20),
                 lead = str(e.lead, 48), repeats = type(e.series) == "table", canceled = e.canceled and true or false,
-                going = going, alliance = e.shareAlliance and true or false,
+                going = going, signups = who, alliance = e.shareAlliance and true or false,
             }
         end
     end
