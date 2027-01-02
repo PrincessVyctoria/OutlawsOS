@@ -173,6 +173,10 @@ function B:Emote(i, theirs)
     end
     B.Item(b.tex, B.EMOTES[i][1], 88); if theirs then local c = GuildOS.PetArt.items[B.EMOTES[i][1]]; b.tex:SetTexCoord((c[2] + c[4]) / 512, c[2] / 512, c[3] / 512, (c[3] + c[5]) / 512) end
     b.t = 0; b:SetAlpha(1); b:Show()
+    if not theirs and f.bEmo and f.bEmo.Look then      -- dim while the next one has to wait
+        local e = f.bEmo; e.rest = t; e.Look()
+        GuildOS.Compat.After(4, function() if e.rest == t then e.rest = nil; e.Look() end end)
+    end
     if not theirs then self:SendEmote(i); if f.emo then for _, x in ipairs(f.emo) do x:Hide() end end end
 end
 function B:TickEmotes(el)
@@ -210,24 +214,41 @@ function B:Extras(f)
     f.bOpt = small("Options", 82, function() B:Panel("opt") end); f.bOpt:SetPoint("BOTTOMLEFT", 10, 8)
     f.bHelp = small("How it works", 104, function() B:Panel("help") end); f.bHelp:SetPoint("LEFT", f.bOpt, "RIGHT", 6, 0)
     f.bLog = small("Log", 60, function() B:Panel("log") end); f.bLog:SetPoint("LEFT", f.bHelp, "RIGHT", 6, 0)
-    f.bEmo = small("Emote", 70, function()
+    -- Emotes: a round button of its own, on the left above the small ones. They open beside it.
+    local e = CreateFrame("Button", nil, f.hud); f.bEmo = e
+    e:SetSize(58, 58); e:SetPoint("BOTTOMLEFT", 12, 40)
+    e.ring = e:CreateTexture(nil, "ARTWORK"); e.ring:SetPoint("CENTER")
+    e.tex = e:CreateTexture(nil, "OVERLAY"); e.tex:SetPoint("CENTER")
+    function e.Look(down)
+        local own = GuildOS.PetArt.items.ui_emote
+        local n = (down and 54 or e.over and 62 or 58)
+        e.ring.item, e.tex.item = nil, nil      -- the same picture at a new size
+        B.Item(e.ring, own and "ui_emote" or "ui_ci_gold", n); B.Item(e.tex, not own and "emotes_laugh" or nil, n * 0.64)
+        e:SetAlpha(e.rest and 0.5 or 1)
+    end
+    e:SetScript("OnEnter", function() e.over = true; e.Look(); if GameTooltip then GameTooltip:SetOwner(e, "ANCHOR_TOP"); GameTooltip:SetText("Emotes", 1, 0.84, 0.47); GameTooltip:AddLine("Your pet says it, and the other player sees it.", 1, 1, 1); GameTooltip:Show() end end)
+    e:SetScript("OnLeave", function() e.over = nil; e.Look(); if GameTooltip then GameTooltip:Hide() end end)
+    e:SetScript("OnMouseDown", function() e.Look(true) end); e:SetScript("OnMouseUp", function() e.Look() end)
+    e:SetScript("OnHide", function() e.over = nil; if f.emo then for _, b in ipairs(f.emo) do b:Hide() end end end)
+    e:SetScript("OnClick", function()
         f.emo = f.emo or {}
         local show = not (f.emo[1] and f.emo[1]:IsShown())
         for i, t in ipairs(B.EMOTES) do
             local b = f.emo[i]
             if not b then
                 b = CreateFrame("Button", nil, f.hud); f.emo[i] = b
-                b:SetSize(52, 52); b:SetPoint("BOTTOMLEFT", f.bOpt, "TOPLEFT", (i - 1) * 56, 8)
+                b:SetSize(52, 52); b:SetPoint("LEFT", e, "RIGHT", 8 + (i - 1) * 56, 0)
+                b.ring = b:CreateTexture(nil, "BACKGROUND", nil, 3); b.ring:SetPoint("CENTER")
                 b.tex = b:CreateTexture(nil, "ARTWORK"); b.tex:SetPoint("CENTER")
                 b:SetScript("OnClick", function() B:Emote(i) end)
-                b:SetScript("OnEnter", function() b.tex:SetAlpha(1); if GameTooltip then GameTooltip:SetOwner(b, "ANCHOR_TOP"); GameTooltip:SetText(t[2]); GameTooltip:Show() end end)
-                b:SetScript("OnLeave", function() b.tex:SetAlpha(0.85); if GameTooltip then GameTooltip:Hide() end end)
-                b.tex:SetAlpha(0.85)
+                b:SetScript("OnEnter", function() B.Item(b.ring, "ui_ci_gold", 54); if GameTooltip then GameTooltip:SetOwner(b, "ANCHOR_TOP"); GameTooltip:SetText(t[2]); GameTooltip:Show() end end)
+                b:SetScript("OnLeave", function() B.Item(b.ring, "ui_ci_plain", 54); if GameTooltip then GameTooltip:Hide() end end)
             end
-            B.Item(b.tex, show and t[1] or nil, 50)
+            B.Item(b.ring, show and "ui_ci_plain" or nil, 54); B.Item(b.tex, show and t[1] or nil, 40)
             b:SetShown(show)
         end
-    end); f.bEmo:SetPoint("LEFT", f.bLog, "RIGHT", 6, 0)
+    end)
+    e.Look()
     for i, m in ipairs(P.MOVES) do local b = f.moves[m]; b.key = label(b, 12, { 0.36, 0.22, 0.06 }, "LEFT"); b.key:SetPoint("TOPLEFT", 14, -6); b.key:SetText(i); b.key:SetShadowOffset(0, 0) end
     local NUM = { ["1"] = 1, ["2"] = 2, ["3"] = 3, ["4"] = 4, ["5"] = 5, NUMPAD5 = 5, NUMPAD1 = 1, NUMPAD2 = 2, NUMPAD3 = 3, NUMPAD4 = 4 }
     f:SetScript("OnKeyDown", function(_, key)

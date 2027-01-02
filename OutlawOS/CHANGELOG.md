@@ -1,3 +1,8 @@
+## 3.14.05 (1 Jan 2027) — [Improvement] Emotes get their own button in pet battles
+
+- **The emote button** is round, painted and easy to find, on the left of the battle screen. Click it and pick one of the six emotes beside it.
+- It dims for a few seconds after you send one, until you can send the next.
+
 ## 3.14.04 (1 Jan 2027) — [Bugfix] Discord raid sign-ups land in the right seat
 
 - **Changing roles on Discord:** when somebody leaves a seat and somebody else takes it, the game gives them that seat right away. Before, they could end up on standby.

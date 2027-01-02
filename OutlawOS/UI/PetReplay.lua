@@ -154,6 +154,6 @@ function B:PaintHud(...)
     paint(self, ...)
     local f, s = self.f, self.s
     if not (f and s and f.give) then return end
-    if not f.bRecap then f.bRecap = GuildOS.MarksPanel.mkBtn(f.hud, "Recap", 80, 24, "gold", 12); f.bRecap:SetPoint("LEFT", f.bEmo, "RIGHT", 6, 0); f.bRecap:SetScript("OnClick", function() B:Panel("recap") end) end
+    if not f.bRecap then f.bRecap = GuildOS.MarksPanel.mkBtn(f.hud, "Recap", 80, 24, "gold", 12); f.bRecap:SetPoint("LEFT", f.bLog, "RIGHT", 6, 0); f.bRecap:SetScript("OnClick", function() B:Panel("recap") end) end
     f.bRecap:SetShown(s.phase == "over" and s.b ~= nil and not s.evo and not s.watch and not s.preview and s.end_ ~= nil and not s.end_.more and s.said ~= nil and #s.said > 0)
 end

@@ -55,7 +55,7 @@ local function hud(f)
         local b = f.moves[m]
         b.combo = b:CreateTexture(nil, "OVERLAY"); b.combo:SetPoint("CENTER", b, "TOPRIGHT", -12, -4); b.combo:Hide()
     end
-    f.give = button(f.hud, "Give up", 80, 24); f.give:SetPoint("LEFT", f.bEmo, "RIGHT", 6, 0)
+    f.give = button(f.hud, "Give up", 80, 24); f.give:SetPoint("LEFT", f.bLog, "RIGHT", 6, 0)
     f.give:SetScript("OnClick", function() B:GiveUp() end)
     f.dnd = CreateFrame("Button", nil, f.hud); f.dnd:SetSize(28, 28); f.dnd:SetPoint("RIGHT", f.mute, "LEFT", -8, 0)
     f.dnd.tex = f.dnd:CreateTexture(nil, "ARTWORK"); f.dnd.tex:SetPoint("CENTER"); B.Item(f.dnd.tex, "status_dnd", 28)
@@ -150,6 +150,7 @@ function B:PaintHud()
     local can = free and P.CanUse(s.b, s.me, "snack")
     f.item:SetShown(fight and not s.watch and not s.b.noItems or false); f.item.on = can or false; f.item.Look()
     if not can then f.bag = nil end
+    f.bEmo:SetShown(s.b ~= nil and not s.evo and not f.bag)      -- the open bag lies where the emote button is
     -- the bag: the free ones, what was bought, and the way to the shop; five in a row, the next rows above the Item button
     local at = 0
     local function put(b, on)
