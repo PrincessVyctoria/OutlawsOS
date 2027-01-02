@@ -1,3 +1,8 @@
+## 3.17.00 (2 Jan 2027) — [New] Crates that open on your phone
+
+- **Crates open right there in the Outlaws app,** with the same odds as in game. Your game adds exactly that prize the next time you are in it, and takes the Marks then.
+- **Update before you open crates on your phone:** only 3.17.00 and later can keep the prize. Guildmates on an older version see another prize for those crates until they update. The Marks are the same for everybody.
+
 ## 3.16.00 (1 Jan 2027) — [New] Play from the Outlaws app
 
 - **The Outlaws app can do things now:** buy from your Shop, buy and open crates, pet, feed and rename your pets, pick a companion, and play the Great Heist's mini-game of the day. Your own game does it with the usual checks and tells you in chat. Nobody else's game can spend your Marks.

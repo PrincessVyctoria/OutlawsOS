@@ -136,7 +136,7 @@ function AL:Crates()
     local M, P, out = GuildOS.Marks, GuildOS.Pets, {}
     for t = 1, 6 do
         local c = M.CRATES[t]
-        if c and (t < 6 or M:FestNow()) then out[#out + 1] = { tier = t, name = c.name, price = c.price, what = c.what, odds = M.OddsFor(t) } end
+        if c and (t < 6 or M:FestNow()) then out[#out + 1] = { tier = t, name = c.name, price = c.price, what = c.what, odds = M.OddsFor(t), ends = t == 6 and M:FestNow().to or nil } end
     end
     if P and P.CRATE then out[#out + 1] = { tier = 7, name = "Pet Crate", price = P.CRATE.price, what = "Treats, colors and looks for your pets, and sometimes a new pet.", pet = P.CRATE.chance, sure = P.CRATE.sure } end
     return out
@@ -149,10 +149,24 @@ local function waiting(M, f)
     local ok2, b = pcall(M.PetInbox, M)
     M.MyFam = real
     local by
-    for _, g in ipairs(ok and a or {}) do by = by or {}; local k = "t" .. tostring(g.tier); by[k] = (by[k] or 0) + 1 end
+    for _, g in ipairs(ok and a or {}) do if not g.daily then by = by or {}; local k = "t" .. tostring(g.tier); by[k] = (by[k] or 0) + 1 end end
     return ok and #a or 0, ok2 and #b or 0, by
 end
+-- The newest OutlawOS somebody of each family was seen with: { [family] = "3.17.00" }
+local function versions()
+    local E, out = GuildOS.EKO, {}
+    local function num(v) local a, b, c = tostring(v or ""):match("^(%d%d?)%.(%d%d?)%.(%d%d?)$"); return a and a * 10000 + b * 100 + c or 0 end
+    local db = E and E.DB and E:DB()
+    for name in pairs(db and type(db.patchUsers) == "table" and db.patchUsers or {}) do
+        local f, v = famOf(name), E.OutlawVersionFor and E:OutlawVersionFor(name)
+        if f and num(v) > num(out[f]) then out[f] = v end
+    end
+    local me = GuildOS.Marks:MyFam()
+    if me and num(GuildOS.VERSION) > num(out[me]) then out[me] = GuildOS.VERSION end
+    return out
+end
 function AL:People()
+    local vers = versions()
     local M, s, N = GuildOS.Marks, store(), GuildOS.PetNews
     local A, out = M:Calc(), {}
     for f, a in pairs(A.fam) do
@@ -160,6 +174,22 @@ function AL:People()
         if m and m.name and not hidden(m.name) then
             local c, pc, by = waiting(M, f)
             local p = { key = f, name = m.name, bal = M:Balance(f) or 0, shards = max(0, (a.shards or 0) - (a.shardSpent or 0)), crates = c > 0 and c or nil, cratesBy = by, petCrates = pc > 0 and pc or nil, opened = a.crates and #a.crates > 0 and #a.crates or nil }
+            -- for the crates that are opened on the phone: what they have, how long since something good, the last free daily one
+            local own, day = {}, nil
+            for _, b in ipairs(M:PoolKeys()) do if a[b[2]] and a[b[2]][b[3]] then own[#own + 1] = b[1] end end
+            p.own = table.concat(own, ",")
+            if a.pityT and next(a.pityT) then p.pity = {}; for t = 1, 6 do p.pity[t] = a.pityT[t] or 0 end end
+            for k in pairs(a.cinUsed or {}) do local d = tonumber(tostring(k):match("^daily:(%d+)$")); if d and d > (day or 0) then day = d end end
+            p.day = day
+            local c2, wear = a.petc, {}
+            if c2 then
+                local got = {}
+                for k in pairs(c2.got) do got[#got + 1] = k end
+                p.pc = { got = table.concat(got, ","), miss = c2.miss, dry = c2.dry }
+            end
+            for k in pairs(a.wear or {}) do wear[#wear + 1] = k end
+            if #wear > 0 then p.wear = table.concat(wear, ",") end
+            p.ver = vers[f]
             local box = s and s.boxes and s.boxes[f]
             if box then p.pets, p.petsAt = box.l, box.at
             elseif N then      -- not heard yet: the ones they show
@@ -172,6 +202,22 @@ function AL:People()
     end
     table.sort(out, function(x, y) return x.key < y.key end)
     while #out > 600 do out[#out] = nil end
+    return out
+end
+-- Everything a crate can hold, and how it is drawn: the app's server opens crates with this (supabase/migrations, open_crate).
+function AL:Prizes()
+    local M, P = GuildOS.Marks, GuildOS.Pets
+    local out = { week = floor((now() + 3 * DAY) / (7 * DAY)), feat = M:FeaturedPrize(), mult = M.FEATURED_MULT, shards = M.DUPE_SHARDS, pity = M.PITY_BY, items = {} }
+    for _, b in ipairs(M:PoolKeys()) do local kp = b[2] == "keep" and M.SHOP_KEEP_BY[b[3]]; out.items[#out.items + 1] = { k = b[1], n = text(kp and kp[2] or M:PrizeNameRaw(b[1]), 60), r = kp and kp[3] or M:PrizeRarity(b[1]) } end
+    if P and P.CRATE then
+        local c, names = P.CRATE, {}
+        local q = { chance = c.chance, sure = c.sure, legend = c.legend, n = c.treats, dye = c.dye, hard = c.hard, dry = c.dry, look = c.look, rare = {}, leg = {}, dyes = P.DYES, looks = P.CRATE_LOOKS, treats = {}, names = names }
+        for _, k in ipairs(P.CRATE_PETS) do local l = P.SPECIES[k][7] == "legendary" and q.leg or q.rare; l[#l + 1] = k end
+        for _, k in ipairs(P.TREATS) do q.treats[#q.treats + 1] = P.TREAT_NAME[k] end
+        for _, k in ipairs(P.DYES) do names["c:" .. k] = P.WEAR_BY["c:" .. k].name end
+        for _, l in ipairs(P.CRATE_LOOKS) do for _, k in ipairs(l) do if P.WEAR_BY[k] then names[k] = P.WEAR_BY[k].name end end end
+        out.pet = q
+    end
     return out
 end
 -- The kinds of pets there are, so the app never needs a new version for a new one: { names by stage, type, rarity }
@@ -213,7 +259,7 @@ function AL:Export()
     local M = GuildOS.Marks
     if not (M and M.Calc and GuildOS.OutlawExport and GuildOS.OutlawExport:Sharing()) then return nil end
     local out = { v = self.V, at = now(), officer = officer() or nil }
-    for k, fn in pairs({ shop = "Shop", crates = "Crates", people = "People", kinds = "Kinds", fest = "Festival", doings = "Doings", receipts = "Receipts" }) do
+    for k, fn in pairs({ shop = "Shop", crates = "Crates", prizes = "Prizes", people = "People", kinds = "Kinds", fest = "Festival", doings = "Doings", receipts = "Receipts" }) do
         local ok, v = pcall(self[fn], self)
         if ok then out[k] = v elseif GuildOS.RecordError then GuildOS:RecordError("app export " .. k .. ": " .. tostring(v)) end
     end
@@ -234,6 +280,14 @@ local function best(box, kind, name)      -- the pet somebody means: kind and na
         end
     end
     return hit
+end
+local function petLine(got)
+    local P, l, n = GuildOS.Pets, {}, {}
+    if got.pet then l[1] = "a new pet, " .. P.NameOf(got.pet, 1) end
+    for _, t in ipairs(type(got.treats) == "table" and got.treats or {}) do if P.TREAT_NAME[t] then n[t] = (n[t] or 0) + 1 end end
+    for _, t in ipairs(P.TREATS) do if n[t] then l[#l + 1] = n[t] .. " " .. P.TREAT_NAME[t] end end
+    for _, k in ipairs({ got.dye and "c:" .. got.dye or "", got.look or "" }) do local w = P.WEAR_BY[k]; if w and w.name then l[#l + 1] = w.name end end
+    return "In your Pet Crate: " .. (#l > 0 and table.concat(l, ", ") or "a surprise. Look on My Pets") .. "."
 end
 AL.KINDS = {
     -- A test of the whole way round: the app says hello, the game hears it, the app is told.
@@ -271,13 +325,7 @@ AL.KINDS = {
             elseif not seen or P.CRATE.price > seen then return "refused", "It costs " .. P.CRATE.price .. " Marks now. Nothing was paid." end
             local got, why = M:BuyPetCrate(nil, key)
             if not got then return "refused", tostring(why or "That did not work.") end
-            local l, n = {}, {}
-            if got.pet then l[1] = "a new pet, " .. P.NameOf(got.pet, 1) end
-            for _, t in ipairs(type(got.treats) == "table" and got.treats or {}) do if P.TREAT_NAME[t] then n[t] = (n[t] or 0) + 1 end end
-            for _, t in ipairs(P.TREATS) do if n[t] then l[#l + 1] = n[t] .. " " .. P.TREAT_NAME[t] end end
-            local w = (got.dye and P.WEAR_BY["c:" .. got.dye]) or (got.look and P.WEAR_BY[got.look])
-            if w and w.name then l[#l + 1] = w.name end
-            return "done", "In your Pet Crate: " .. (#l > 0 and table.concat(l, ", ") or "a surprise. Look on My Pets") .. "."
+            return "done", petLine(got)
         end
         local cr = tier and M.CRATES[tier]
         if not cr then return "refused", "The app did not say which crate." end
@@ -295,6 +343,23 @@ AL.KINDS = {
         if M.onChange then pcall(M.onChange) end
         local rar = prize and M:PrizeRarity(prize)
         return "done", "In your " .. cr.name .. ": " .. tostring(name) .. (rar and " (" .. rar .. ")" or "") .. (gold and ", and gold" or "") .. "."
+    end },
+    -- A crate that was opened on the phone (3.17.00). The server drew what is in it, with the same odds: { tier, gift, daily, price, prize },
+    -- and for a Pet Crate (tier 7) { pet, treats = "021000", dye, look, more } instead of prize. a.at is when.
+    crate_app = { own = true, fn = function(a)
+        local M, q = GuildOS.Marks, a.args
+        local tier, price = tonumber(q.tier), tonumber(q.price)
+        if tier == 7 then
+            local function w(v, pat) return type(v) == "string" and v:match(pat) or "" end
+            local got, why = M:AppPetCrate({ at = a.at, gift = q.gift == true, price = price,
+                text = "app/" .. math.floor(a.at) .. "/" .. w(q.pet, "^%l+$") .. "/" .. w(q.treats, "^%d+$") .. "/" .. w(q.dye, "^%l+$") .. "/" .. w(q.look, "^%l:%l+$") .. "/" .. (q.more == true and 1 or 0) })
+            if not got then return "refused", tostring(why or "That did not work.") end
+            return "done", petLine(got)
+        end
+        local ok, name, prize, gold = M:AppCrate({ tier = tier, at = a.at, gift = q.gift == true, daily = q.daily == true, price = price, prize = q.prize })
+        if not ok then return "refused", tostring(name or "That did not work.") end
+        if M.onChange then pcall(M.onChange) end
+        return "done", "You got " .. tostring(name) .. "." .. (gold and " And there was gold in the crate too! Look in your Inventory." or "")
     end },
     -- { act = stroke|feed|pal|name, kind, name, to }
     pet_care = { own = true, fn = function(a)

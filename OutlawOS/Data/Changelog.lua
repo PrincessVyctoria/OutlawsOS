@@ -5,9 +5,9 @@
 -- every login, so keep them short (1500 characters at most, cut past that). Update them with each release.
 ----------------------------------------------------------------------
 GuildOS.RELEASE_NOTES = {
-    version = "3.16.00",
+    version = "3.17.00",
     text = [[- New: The Great Heist, Jan 4 to 18. Pick a role and rob the Frozen Vault together! Letters, crew hideouts, a traitor, daily twists. /heist. Restart WoW fully after updating.
-- New: Shop, crates, pets and heist in the Outlaws app.
+- New: Crates, Shop, pets and heist in the Outlaws app.
 - New: pet things on sale in the Shop every week.
 - My Pets has its own tab, and higher-level pets are stronger.
 - New: pet battle items for 10 to 100 Marks (/petitems), and new effects, all painted.

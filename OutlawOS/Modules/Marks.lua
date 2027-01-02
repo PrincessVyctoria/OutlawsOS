@@ -125,6 +125,8 @@ local SHOP_KEEPS = {
     { "scrown",   "Outlaw Crown",          "epic",     "Interface\\Icons\\INV_Crown_01",             "Not stolen. Earned. Mostly." },
 }
 M.SHOP_KEEPS = SHOP_KEEPS
+M.SHOP_KEEP_BY = {}      -- [id] = { id, name, rarity, ... }: there from the start, before the collection knows them
+for _, r in ipairs(SHOP_KEEPS) do M.SHOP_KEEP_BY[r[1]] = r end
 local function shopCatalog()
     local out = {}
     for _, r in ipairs(SHOP_KEEPS) do
@@ -857,6 +859,35 @@ end
 ----------------------------------------------------------------------
 -- Working everything out: the same answer on every client
 ----------------------------------------------------------------------
+-- A crate that was opened on the phone (3.17.00): the app's server drew the prize and showed it there, so the entry carries it, with
+-- the time it was opened: b = "app:<time>:<prize>", and for a Pet Crate text = "app/<time>/<pet>/<treats>/<dye>/<look>/<more>".
+-- Older versions keep both fields and count the same Marks; they only draw a prize of their own for it.
+local SEAL_MAX = 60 * DAY
+local function sealTime(t, at) t = tonumber(t); return t and t <= at + 600 and t >= at - SEAL_MAX and t or nil end
+function M.CrateSeal(e, tier)
+    local t, prize = tostring(e.b or ""):match("^app:(%d+):(%a+:%w+:?%w*)$")
+    t = sealTime(t, e.at)
+    if not t then return nil end
+    local kind, p1, p2 = prize:match("^(%a+):(%w+):?(%w*)$")
+    local there = kind == "shards" and M.DUPE_SHARDS[p1] or kind == "opt" and M.OPT_BY[p1 .. ":" .. p2] and not M.OPT_NOBUY[p1 .. ":" .. p2]
+        or kind == "frame" and M.FRAME_BY[p1] or kind == "keep" and M.SHOP_KEEP_BY[p1]
+    if not there then return { at = t } end
+    local rar = kind == "keep" and M.SHOP_KEEP_BY[p1][3] or M:PrizeRarity(prize)
+    if (M.OddsFor(tier, t)[rar] or 0) <= 0 then return { at = t } end
+    return { at = t, prize = prize, rar = rar, kind = kind, key = kind == "opt" and p1 .. ":" .. p2 or p1 }
+end
+function M.PetSeal(e)
+    local Pt = GuildOS.Pets
+    local t, pet, tr, dye, look, more = tostring(e.text or ""):match("^app/(%d+)/(%l*)/(%d+)/(%l*)/([%l:]*)/([01])$")
+    t = sealTime(t, e.at)
+    if not (Pt and t) or #tr ~= #Pt.TREATS then return nil end
+    local treats = {}
+    for i, k in ipairs(Pt.TREATS) do for _ = 1, math.min(6, tonumber(tr:sub(i, i))) do if #treats < 9 then treats[#treats + 1] = k end end end
+    local ok = false
+    for _, k in ipairs(Pt.CRATE_PETS) do ok = ok or k == pet end
+    return { at = t, pet = ok and pet or nil, treats = treats, dye = Pt.WEAR_BY["c:" .. dye] and dye or nil, look = Pt.WEAR_BY[look] and look or nil, more = more == "1" }
+end
+
 local function mentorGrads(fam)
     local Mt = GuildOS.Mentorship
     if not (Mt and Mt.DB and Mt.MainOf and Mt.key) then return 0 end
@@ -1238,15 +1269,17 @@ function M:_Build(sliced)
                         local tier = tonumber(e.arg)
                         local cr = tier and M.CRATES[tier]
                         local free = cr and tier ~= 6 and e.c == "bundle" and e.amt == 0 and (a.crateWk[w .. ":" .. tier] or 0) >= 4 and not a.bundleUsed[w]
+                        local seal = cr and M.CrateSeal(e, tier)      -- opened on the phone: what counts is when
+                        local vt = seal and seal.at or e.at
                         local gk = e.c and e.c:match("^g:(.+)$")
-                        local gc = gk and ((A.cin[f] and A.cin[f][gk]) or (main and A.cin[main] and A.cin[main][gk]) or M:GrantCrate(gk) or (M:FestGiftValid(gk, e.at) and M:FestGift(gk)) or (M:DailyGiftValid(gk, e.at) and M:DailyGift(gk)) or (a.bbc and a.bbc[gk]) or nil)
+                        local gc = gk and ((A.cin[f] and A.cin[f][gk]) or (main and A.cin[main] and A.cin[main][gk]) or M:GrantCrate(gk) or (M:FestGiftValid(gk, vt) and M:FestGift(gk)) or (M:DailyGiftValid(gk, vt) and M:DailyGift(gk)) or (a.bbc and a.bbc[gk]) or nil)
                         if gk and not gc then local dr = A.drops[gk]; if dr and (dr.to == "*" or dr.to == f or dr.to == main) then gc = dr end end
                         a.cinUsed = a.cinUsed or {}
                         local gifted = cr and gc and e.amt == 0 and gc.tier == tier and not a.cinUsed[gk]
                         local disc = cr and tier ~= 6 and e.c == "disc" and a.crateDisc and (e.amt == M:DiscPrice(cr.price) or e.amt == M:DiscPrice(M.CRATE_WAS[tier]))
                         -- the Festival crate is bought only while a festival is on sale (a gift can be opened in its grace time)
-                        local on6 = tier ~= 6 or gifted or (not e.c and M:FestAt(e.at) ~= nil)
-                        if cr and on6 and (M.CratePriceOk(tier, cr, e.amt, e.at) or free or gifted or disc) then
+                        local on6 = tier ~= 6 or gifted or (not e.c and M:FestAt(vt) ~= nil)
+                        if cr and on6 and (M.CratePriceOk(tier, cr, e.amt, vt) or free or gifted or disc) then
                             local v2 = e.at >= M.ODDS2_FROM
                             -- 2.12.06: under the current rules only the number of items left and those of the rolled rarity matter,
                             -- so the whole list (several hundred items, gone through four times) is not made for every crate
@@ -1275,7 +1308,12 @@ function M:_Build(sliced)
                                     h = (e.id * 48271 + (e.at % 2147483647) * 16807 + pool.n * 7919) % 2147483647
                                     for _ = 1, 3 do h = (h * 48271 + 12345) % 2147483647; h = (h * 16807 + 7) % 2147483647 end   -- mix well: the rarity roll uses the low digits
                                     pityOn = (a.pityT[tier] or 0) >= M:PityNeed(tier)
-                                    prize, rar2 = M:RollCrate(tier, list, h, pityOn, e.at, pool)
+                                    if seal and seal.prize then
+                                        prize, rar2 = seal.prize, seal.rar
+                                        -- found somewhere else in the meantime: Shards, like any double
+                                        local own = seal.kind == "opt" and a.opts or seal.kind == "frame" and a.frames or seal.kind == "keep" and a.keep or {}
+                                        if own[seal.key] then prize = "shards:" .. rar2 end
+                                    else prize, rar2 = M:RollCrate(tier, list, h, pityOn, e.at, pool) end
                                 else
                                     if (a.pity or 0) >= M.PITY then
                                         local hi = {}
@@ -1380,7 +1418,13 @@ function M:_Build(sliced)
                         if gd and (gd.to == "*" or gd.to == f or gd.to == main) and not (a.petGot and a.petGot[gk]) then
                             a.petGot = a.petGot or {}; a.petGot[gk] = true; free = true
                         end
-                        if Pt and (free or e.amt == M.ITEMS.petcrate.price) then pet, treats, dye, look, more = Pt.CrateRoll(e.id, e.at, pc.got, pc.miss, a.wear, e.b, pc.dry) end
+                        if Pt and (free or e.amt == M.ITEMS.petcrate.price) then
+                            local seal = M.PetSeal(e)
+                            if seal then
+                                pet, treats, dye, look, more = seal.pet, seal.treats, seal.dye, seal.look, seal.more or nil
+                                if pet and pc.got[pet] then pet = nil; for i = 1, 3 do treats[#treats + 1] = Pt.TREATS[(e.id + i) % #Pt.TREATS + 1] end end      -- found in the meantime
+                            else pet, treats, dye, look, more = Pt.CrateRoll(e.id, e.at, pc.got, pc.miss, a.wear, e.b, pc.dry) end
+                        end
                         if treats then
                             a.petc = pc
                             pc.n = pc.n + 1
@@ -3270,6 +3314,10 @@ function M:CratePool(tier, a, at)
     return out
 end
 
+function M:PoolKeys()      -- everything a crate can hold: { prize, where it is kept, its key there }
+    if not (self._poolBase and self._poolBase[5]) then self:CratePool(5, nil) end
+    return self._poolBase[5]
+end
 -- What family `a` could still get from the whole pool, without making the list: `n`, how many items, and Of(rarity), those of one
 -- rarity in the pool's order. The same items in the same order as CratePool(5, a), taken when the view is made: Of() keeps
 -- its answer, so a prize handed to the family afterwards still counts as one it could get.
@@ -3759,6 +3807,59 @@ function M:OpenGift(key)
         if g.key == key then return self:BuyCrate(g.tier, nil, key) end
     end
     return false, "That crate is already open."
+end
+
+-- The ones the app opened (Modules/AppLink.lua). q: { tier, at, prize, gift, daily, price }. Returns what BuyCrate does.
+function M:AppCrate(q)
+    local cr = M.CRATES[q.tier or 0]
+    if not (cr and type(q.prize) == "string" and q.at) then return false, "The app did not say which crate." end
+    local a = self:Calc().fam[self:MyFam() or ""] or blank()
+    local used, key = a.cinUsed or {}, nil
+    if q.daily then key = "daily:" .. math.floor(q.at / DAY); if used[key] then key = nil end
+    elseif q.gift then
+        for _, g in ipairs(self:CrateInbox()) do if g.tier == q.tier and not g.daily then key = g.key; break end end
+        -- a festival's ones, also when they ran out between the phone and here
+        if not key and q.tier == 6 then
+            for _, w in ipairs(M.FEST_CRATES) do for n = 1, M.FEST_GIFT_COUNT do
+                local k = "fest:" .. w.key .. (n > 1 and (":" .. n) or "")
+                if not key and M:FestGiftValid(k, q.at) and not used[k] then key = k end
+            end end
+        end
+    end
+    if (q.gift or q.daily) and not key then return false, "That crate was opened in game first." end
+    local price = not key and q.price or 0
+    if not key then
+        if not M.CratePriceOk(q.tier, cr, price, q.at) then return false, "It has another price now. Nothing was paid." end
+        if q.tier == 6 and not M:FestAt(q.at) then return false, "The Festival crate is on sale only while a festival runs." end
+        local ok, why = enough(price); if not ok then return false, why end
+    end
+    local before = #a.crates
+    local done, res = self:Append({ k = "buy", it = "crate", arg = tostring(q.tier), amt = price, c = key and "g:" .. key or nil, b = "app:" .. math.floor(q.at) .. ":" .. q.prize })
+    if not done then return false, res end
+    local a2 = self:Calc().fam[self:MyFam() or ""] or blank()
+    local got = a2.crates[#a2.crates]
+    if not (got and #a2.crates > before) then return false, "The crate did not open." end
+    local K = GuildOS.Keepsakes; if K and K.Forget then K:Forget() end
+    return true, self:PrizeName(got.prize), got.prize, got.gold
+end
+function M:AppPetCrate(q)      -- q: { at, gift, price, text }
+    local Pt, key = GuildOS.Pets, nil
+    if not (Pt and q.at and type(q.text) == "string") then return nil, "Pets are not loaded." end
+    if q.gift then
+        local g = self:PetInbox()[1]
+        if not g then return nil, "That crate was opened in game first." end
+        key = g.key
+    else
+        if q.price ~= M.ITEMS.petcrate.price then return nil, "It has another price now. Nothing was paid." end
+        local ok, why = enough(q.price); if not ok then return nil, why end
+    end
+    local n = Pt:Crates().n
+    local done, res = self:Append({ k = "buy", it = "petcrate", amt = key and 0 or q.price, c = key and "g:" .. key or nil, b = Pt.CRATE_RULE, text = q.text })
+    if not done then return nil, res end
+    local c = Pt:Crates()
+    if not (c.last and c.n > n) then return nil, "The crate did not open. Nothing was paid." end
+    Pt:Sync()
+    return c.last
 end
 
 -- Buy a crate for a guildmate; it waits in their Inventory. You get 10% off your next crate.
