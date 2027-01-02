@@ -1,3 +1,7 @@
+## 3.14.08 (1 Jan 2027) — [Improvement] A smaller download
+
+- **About 12 MB less to download,** with every picture, song and sound still in it. The pictures are packed better and look the same.
+
 ## 3.14.07 (1 Jan 2027) — [Bugfix] Guild sync can no longer be switched off
 
 - **Missing raids, events or news?** The Comm System switch under Settings, Modules stopped OutlawOS from hearing the guild, without any warning. Guild sync is always on now, and it comes back by itself for anybody who had it off.
