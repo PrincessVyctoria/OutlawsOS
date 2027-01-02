@@ -14,6 +14,9 @@ GuildOS.RosterColumns = RosterColumns
 -- The list as it was before anyone could change it.
 RosterColumns.DEFAULT = { "level", "class", "avgIlvl", "race", "lastSeen", "professions", "zone" }
 
+-- An officer's: also who has the addon, who is on Discord, and how many alts they have (3.17.02).
+RosterColumns.OFFICER = { "level", "class", "outlaw", "discord", "alts", "avgIlvl", "race", "lastSeen", "professions", "zone" }
+
 -- The stored choice, or a copy of the default. Anything but a list of strings reads as the default;
 -- repeats and Member are dropped.
 local function current()
@@ -27,7 +30,7 @@ local function current()
         if out then return out end
     end
     out = {}
-    for i, k in ipairs(RosterColumns.DEFAULT) do out[i] = k end
+    for i, k in ipairs(GuildOS.IsOfficer and GuildOS:IsOfficer() and RosterColumns.OFFICER or RosterColumns.DEFAULT) do out[i] = k end
     return out
 end
 

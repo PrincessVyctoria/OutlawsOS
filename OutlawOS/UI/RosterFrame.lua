@@ -174,6 +174,25 @@ local function shortRace(r)
     return out .. " " .. words[#words]
 end
 local function shortName(n) return n and (n:match("^([^-]+)") or n) or n end
+-- A tick or a cross in a cell; the same picture whether the row is greyed or not.
+local TICK, CROSS = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14:14|t", "|TInterface\\RaidFrame\\ReadyCheck-NotReady:14:14|t"
+-- Everybody's characters, for what counts for the player and not for one character (3.17.02): the keys of the same family.
+local function familyOf(ctx, key)
+    if not ctx.fam then
+        ctx.links, ctx.fam = GuildOS.db.altLinks or {}, {}
+        for i = 1, GetNumGuildMembers() or 0 do
+            local full = GetGuildRosterInfo(i)
+            local k = full and GuildOS:KeyOfRosterName(full)
+            if k then
+                local m = ctx.links[k] or k
+                local l = ctx.fam[m]
+                if not l then l = {}; ctx.fam[m] = l end
+                l[#l + 1] = k
+            end
+        end
+    end
+    return ctx.fam[ctx.links[key] or key] or { key }
+end
 
 local COLUMNS = {
     { key = "name",        label = L["MEMBER"],      name = L["Member"],      min = 150, weight = 3, align = "LEFT", asc = true,
@@ -360,12 +379,33 @@ local COLUMNS = {
       text = function(v) return "+" .. v, v >= 10 and C.green or (v > 0 and C.text or C.silver) end },
     { key = "discord",     label = "DISCORD",         name = "Discord", min = 56, weight = 0, align = "CENTER", asc = true,
       offered = function() return GuildOS.EKO ~= nil and GuildOS.EKO.DiscordOf ~= nil end,
-      value = function(d)
-          local ok, on = pcall(GuildOS.EKO.DiscordOf, GuildOS.EKO, d.name)
-          if ok and on == true then return "yes" elseif ok and on == false then return "no" end
-          return nil
+      hint = "On the guild's Discord, by their own mark on My Toon or an officer's. A dash: nobody has said. One of their characters is enough.",
+      value = function(d, ctx)
+          local said
+          for _, k in ipairs(familyOf(ctx, d.key)) do
+              local ok, on = pcall(GuildOS.EKO.DiscordOf, GuildOS.EKO, k)
+              if ok and on == true then return "yes" elseif ok and on == false then said = "no" end
+          end
+          return said
       end,
-      text = function(v) if v == "yes" then return "Joined", C.green end return "No", C.red end },
+      text = function(v) return v == "yes" and TICK or CROSS, C.text end },
+    -- 3.17.02 (asked for by the recruiters): who still needs OutlawOS, and how many characters somebody has here.
+    { key = "outlaw",      label = "ADDON",           name = "Has OutlawOS", min = 48, weight = 0, align = "CENTER", asc = true,
+      hint = "A tick: one of their characters was seen with OutlawOS lately. Click to put everybody without it on top.",
+      offered = function() return GuildOS.EKO ~= nil and GuildOS.EKO.OutlawVersionFor ~= nil end,
+      value = function(d, ctx)
+          for _, k in ipairs(familyOf(ctx, d.key)) do if GuildOS.EKO:OutlawVersionFor(k) then return "yes" end end
+          return "no"
+      end,
+      text = function(v) return v == "yes" and TICK or CROSS, C.text end },
+    { key = "alts",        label = "ALTS",            name = "Number of alts", min = 40, weight = 0, align = "CENTER", num = true,
+      hint = "How many alts of theirs are in the guild, as far as they are linked. Point at the member for the names.",
+      offered = function() return GuildOS.AltRoster ~= nil end,
+      value = function(d, ctx)
+          local n = #familyOf(ctx, d.key) - 1
+          return n > 0 and n or nil
+      end,
+      text = function(v) return v, C.text end },
     { key = "playtimes",   label = "PLAYS",           name = "Timezone and playtimes", min = 120, weight = 2, align = "LEFT", asc = true,
       offered = function() return GuildOS.EKO ~= nil and GuildOS.EKO.PlayOf ~= nil end,
       value = function(d)
@@ -7600,7 +7640,12 @@ function GuildOS:_ArtLedger(parent, host, r)
             local open = self.rankOpen[g.title] and true or false
             gb.artArrow.title = g.title
             if gb.artArrow.tex.SetRotation then pcall(gb.artArrow.tex.SetRotation, gb.artArrow.tex, open and -math.pi / 2 or 0) end
-            gb:SetScript("OnClick", function() host:SetSegment("group:" .. g.title) end)
+            -- A group opens its ranks when it is picked, so one rank is the next click; picked again, it folds them away.
+            gb:SetScript("OnClick", function()
+                host.rankOpen[g.title] = not (host.segment == "group:" .. g.title and host.rankOpen[g.title])
+                host:SetSegment("group:" .. g.title)
+                host:UpdateRail()
+            end)
             gb.artArrow:SetScript("OnClick", function()
                 host.rankOpen[g.title] = not host.rankOpen[g.title]
                 host:UpdateRail()

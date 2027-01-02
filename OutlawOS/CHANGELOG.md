@@ -1,3 +1,9 @@
+## 3.17.02 (2 Jan 2027) — [New] Who has the addon, Discord and alts, on the Ledger
+
+- **Three columns for officers on the Ledger:** a tick or a cross for OutlawOS and for Discord, and how many alts somebody has. Click a heading to sort: everybody without the addon goes on top. If you chose your own columns before, tick them under Columns; members can add them there too.
+- **One of a player's characters is enough** for a tick, so an alt does not look like somebody who still needs the addon.
+- **Filter the Ledger by rank:** click a group on the left (Prospects, say) and its ranks open under it; click the rank for only that one.
+
 ## 3.17.01 (2 Jan 2027) — [New] Sign-ups and festivals in the Outlaws app
 
 - **The app shows who is coming** to each event, with roles and standby, and an answer given in the app now lands on the calendar and on Discord too.
