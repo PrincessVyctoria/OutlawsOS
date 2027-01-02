@@ -1,3 +1,7 @@
+## 3.14.06 (1 Jan 2027) — [Improvement] A fox on the emote button
+
+- **The emote button** in pet battles has its own painted picture: a winking fox. Restart WoW fully after updating to see it.
+
 ## 3.14.05 (1 Jan 2027) — [Improvement] Emotes get their own button in pet battles
 
 - **The emote button** is round, painted and easy to find, on the left of the battle screen. Click it and pick one of the six emotes beside it.

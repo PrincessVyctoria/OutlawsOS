@@ -116,6 +116,7 @@ GuildOS.PetArt.items = {
     ui_ci_plain = { "petui", 92, 111, 88, 88 },
     ui_ci_gold = { "petui", 0, 111, 88, 89 },
     ui_ci_lock = { "petui", 184, 111, 88, 88 },
+    ui_emote = { "emotebtn", 0, 0, 512, 512 },      -- a picture of its own, whole
     ui_arrow = { "petui", 388, 246, 60, 26 },
     ui_b_navy = { "petui", 92, 202, 300, 40 },
     ui_b_gold = { "petui", 0, 245, 300, 40 },
